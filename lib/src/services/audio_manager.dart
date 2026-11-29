@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -103,6 +105,12 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> init() => _initialization ??= _initialize();
 
   Future<void> _initialize() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      // The default `playback` category ignores the silent switch; `ambient` obeys it.
+      await AudioPlayer.global.setAudioContext(AudioContext(
+        iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
+      ));
+    }
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getString(_preferencesKey);
     if (stored != null) {
