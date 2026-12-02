@@ -72,15 +72,16 @@ class MovementCommandParser {
     final behaviors = <ShapeBehavior>[];
 
     final parabolaMatch = RegExp(
-      r'^\s*P\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)\s*$',
+      r'^\s*(P|PX)\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)\s*$',
       multiLine: true,
     ).firstMatch(raw);
     if (parabolaMatch != null) {
       behaviors.add(
         ParabolaCommand(
-          velocityX: double.parse(parabolaMatch.group(1)!),
-          velocityY: double.parse(parabolaMatch.group(2)!),
-          gravity: double.parse(parabolaMatch.group(3)!),
+          velocityX: double.parse(parabolaMatch.group(2)!),
+          velocityY: double.parse(parabolaMatch.group(3)!),
+          gravity: double.parse(parabolaMatch.group(4)!),
+          horizontal: parabolaMatch.group(1) == 'PX',
           flipY: flipY,
           toPlayArea: toPlayArea,
           onMiss: onParabolaMiss,

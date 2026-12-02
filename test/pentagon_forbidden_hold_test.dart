@@ -469,6 +469,50 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('P and PX enter and leave through their launch edge', (tester) async {
+    final game = await _startGame(tester);
+    final sheet = SheetService();
+    final random = RandomContext();
+    final launches = [
+      (Vector2(350, game.size.y + 100), 'P(22, 840, 680)'),
+      (Vector2(450, -100), 'P(-22, -840, -680)'),
+      (Vector2(-100, 280), 'Wait 0.2\nPX(640, -100, 680)'),
+      (Vector2(game.size.x + 100, 280), 'PX(-640, -100, -680)'),
+    ];
+    for (final (start, movement) in launches) {
+      await _spawn(
+        tester,
+        game,
+        'Circle',
+        start.clone(),
+        1,
+        movement: sheet.resolveMovement(movement, random),
+      );
+    }
+
+    final circles = game.children.whereType<CircleShape>().toList();
+    expect(circles, hasLength(4));
+    await _advance(tester, 100);
+    expect(circles[2].position.x, closeTo(-100, 1e-6));
+    expect(game.penalties, isEmpty);
+
+    await _advance(tester, 750);
+    for (final circle in circles) {
+      expect(circle.position.x, inExclusiveRange(0, game.size.x));
+      expect(circle.position.y, inExclusiveRange(0, game.size.y));
+    }
+    expect(game.penalties, isEmpty);
+
+    await _advance(tester, 2400);
+    expect(circles[0].position.y, greaterThan(game.size.y));
+    expect(circles[1].position.y, lessThan(0));
+    expect(circles[2].position.x, lessThan(0));
+    expect(circles[3].position.x, greaterThan(game.size.x));
+    expect(game.children.whereType<CircleShape>(), isEmpty);
+    expect(game.penalties, [3.0, 3.0, 3.0, 3.0]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('C and CC orbit in opposite directions', (tester) async {
     final game = await _startGame(tester);
     await _spawn(

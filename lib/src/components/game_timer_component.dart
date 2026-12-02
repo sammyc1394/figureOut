@@ -12,6 +12,8 @@ class GameTimerComponent extends PositionComponent {
 
   bool _ready = false;
   double _flashPenaltyRemaining = 0.0;
+  Size? _outlineSize;
+  late Path _outlinePath;
 
   static const double _epsilon = 1e-3;
   static const double _textAreaWidth = 60.0;
@@ -136,6 +138,12 @@ class GameTimerComponent extends PositionComponent {
   void render(Canvas canvas) {
     final barLeft = _textAreaWidth;
     final barWidth = size.x - _textAreaWidth;
+    final barHeight = size.y;
+    if (_outlineSize?.width != barWidth || _outlineSize?.height != barHeight) {
+      _outlinePath = _buildWigglyPath(barLeft, barWidth, barHeight);
+      _outlineSize = Size(barWidth, barHeight);
+    }
+
     final ratio =
         totalTime > 0 ? (currentTime / totalTime).clamp(0.0, 1.0) : 0.0;
     // 100~50% green, 50% ~ 10s left yellow, last 10s red
@@ -147,13 +155,11 @@ class GameTimerComponent extends PositionComponent {
             ? const Color(0xFFF0C400)
             : const Color(0xFF78B263);
 
-    final wigglyPath = _buildWigglyPath(barLeft, barWidth, size.y);
-
     if (ratio > 0) {
       canvas.save();
-      canvas.clipPath(wigglyPath);
+      canvas.clipPath(_outlinePath);
       canvas.drawRect(
-        Rect.fromLTWH(barLeft, 0, barWidth * ratio, size.y),
+        Rect.fromLTWH(barLeft, 0, barWidth * ratio, barHeight),
         Paint()
           ..color = fillColor
           ..style = PaintingStyle.fill,
@@ -162,7 +168,7 @@ class GameTimerComponent extends PositionComponent {
     }
 
     canvas.drawPath(
-      wigglyPath,
+      _outlinePath,
       Paint()
         ..color = fillColor
         ..style = PaintingStyle.stroke

@@ -209,8 +209,6 @@ class OneSecondGame extends FlameGame
   List<StageData> _allStages = [];
 
   // temp data
-  late int maxMissionIndex;
-  late int maxStageIndex;
 
   // for Refresh
   Completer<void>? _refreshCompleter;
@@ -246,9 +244,6 @@ class OneSecondGame extends FlameGame
   final ValueNotifier<Map<String, int>> shapeCountNotifier = ValueNotifier({});
 
   // screen data
-  late final double screenWidth;
-  late final double screenHeight;
-
   late PositionComponent screenArea;
   late PositionComponent playArea;
 
@@ -264,10 +259,14 @@ class OneSecondGame extends FlameGame
 
 
   // gestures
-  Vector2? dragStart;
-  List<Vector2> userPath = [];
-  Vector2? currentCircleCenter;
-  double? currentCircleRadius;
+  final List<Vector2> _userPath = [];
+  List<Path>? _gestureDashes;
+  final Paint _gesturePathPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 4
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
+    ..color = const Color(0xFF757575);
 
   int _globalSpawnCounter = 100;
 
@@ -352,9 +351,6 @@ class OneSecondGame extends FlameGame
   Future<void> onLoad() async {
     await super.onLoad();
     if (!navigatorContext.mounted) return;
-
-    screenWidth = size.x;
-    screenHeight = size.y;
 
     screenArea = RectangleComponent(
       position: Vector2(size.x / 2, size.y / 2),
@@ -449,8 +445,7 @@ class OneSecondGame extends FlameGame
       // _allStages = await sheetService.fetchData();
       _allStages = stages;
 
-      maxStageIndex = _allStages.length;
-      maxMissionIndex = _allStages[stageIndex].missions.length;
+      IndexError.check(stageIndex, _allStages.length, indexable: _allStages);
 
       _selectedStageIndex = stageIndex;
       _selectedMissionIndex = missionIndex + 1;
@@ -1716,9 +1711,7 @@ class OneSecondGame extends FlameGame
       _isMissionRunning = false; // 이전 미션 강제 종료 허용
       _runToken++;
 
-      userPath.clear();
-      currentCircleCenter = null;
-      currentCircleRadius = null;
+      _resetPathState();
       blinkingMap.clear();
 
       // 결과 / 튜토리얼 화면도 제거
@@ -2000,9 +1993,8 @@ class OneSecondGame extends FlameGame
   }
 
   void _resetPathState() {
-    userPath.clear();
-    currentCircleCenter = null;
-    currentCircleRadius = null;
+    _userPath.clear();
+    _gestureDashes = null;
   }
 
   void _applyTouchPenalty(List<PositionComponent> comps) {
@@ -2040,10 +2032,9 @@ class OneSecondGame extends FlameGame
   @override
   void onDragStart(DragStartEvent event) {
     super.onDragStart(event);
-    dragStart = event.canvasPosition;
-    userPath.clear();
-    userPath.add(event.canvasPosition);
-    debugPrint("=== userPath added : ${userPath.last} =============");
+    _resetPathState();
+    _userPath.add(event.canvasPosition);
+    debugPrint("=== userPath added : ${_userPath.last} =============");
 
     _dragStartPos = event.canvasPosition;
     _dragLastPos = event.canvasPosition;
@@ -2064,7 +2055,7 @@ class OneSecondGame extends FlameGame
     // ─────────────────────────────
     if (durMs <= _tapWindowMs &&
         moved <= _tapMoveMax &&
-        gesture_geometry.calculatePathLength(userPath) <= _tapMoveMax) {
+        gesture_geometry.calculatePathLength(_userPath) <= _tapMoveMax) {
       final corner = size.x * _cornerRatio;
 
       if (endPos.x <= corner && endPos.y <= corner) {
@@ -2096,11 +2087,14 @@ class OneSecondGame extends FlameGame
     }
 
     // 2개 포인트(시작+끝)만 있어도 슬라이스 판정 가능
-    if (userPath.length < 2) {
+    if (_userPath.length < 2) {
       _resetPathState();
       return;
     }
-    final filtered = _filterDensePoints(userPath, minDistance: 3);
+    final filtered = gesture_geometry.filterDensePoints(
+      _userPath,
+      minDistance: 3,
+    );
 
     // 빠른 제스처는 filtered 포인트가 적을 수 있음.
     // 2개 이하이면 스무딩이 두 점을 같은 중간점으로 만들어 _isStraightLine이 false를 반환하므로
@@ -2108,14 +2102,17 @@ class OneSecondGame extends FlameGame
     final List<Vector2> judgePath;
     if (filtered.length >= 3) {
       final adaptiveWindow = ((filtered.length - 1) ~/ 4).clamp(1, 4);
-      judgePath = _smoothPoints(filtered, window: adaptiveWindow);
+      judgePath = gesture_geometry.smoothPoints(
+        filtered,
+        window: adaptiveWindow,
+      );
     } else {
-      judgePath = [userPath.first, userPath.last];
+      judgePath = [_userPath.first, _userPath.last];
     }
 
     // straightDist는 스무딩 전 실제 제스처 시작·끝 거리로 측정
     final pathLength = gesture_geometry.calculatePathLength(judgePath);
-    final straightDist = userPath.first.distanceTo(userPath.last);
+    final straightDist = _userPath.first.distanceTo(_userPath.last);
 
 
     // ─────────────────────────────
@@ -2376,17 +2373,8 @@ class OneSecondGame extends FlameGame
 
     final p = event.canvasEndPosition;
     _dragLastPos = p;
-    userPath.add(p);
-
-    // userPath.add(event.canvasEndPosition);
-
-    if (dragStart != null) {
-      // final end = event.canvasEndPosition;
-      // final radius = dragStart!.distanceTo(end);
-      final radius = dragStart!.distanceTo(p);
-      currentCircleCenter = dragStart!;
-      currentCircleRadius = radius;
-    }
+    _userPath.add(p);
+    _gestureDashes = null;
   }
 
   // ===========================================================================================================
@@ -2828,22 +2816,28 @@ class OneSecondGame extends FlameGame
     rootNavigatorKey.currentContext!.pop();
   }
 
-  void _drawDashedPath(
-    Canvas canvas,
-    Path source, {
-    required Paint paint,
-    double dashLength = 10,
-    double gapLength = 6,
-  }) {
+  List<Path> _buildGestureDashes() {
+    final filteredPoints = gesture_geometry.filterDensePoints(
+      _userPath,
+      minDistance: 6,
+    );
+    final smoothedPoints = gesture_geometry.smoothPoints(
+      filteredPoints,
+      window: 2,
+    );
+    final source = _buildSmoothedPath(smoothedPoints);
+    const double dashLength = 10;
+    const double gapLength = 6;
+    final dashes = <Path>[];
     for (final metric in source.computeMetrics()) {
       double distance = 0.0;
       while (distance < metric.length) {
         final len = math.min(dashLength, metric.length - distance);
-        final segment = metric.extractPath(distance, distance + len);
-        canvas.drawPath(segment, paint);
+        dashes.add(metric.extractPath(distance, distance + len));
         distance += dashLength + gapLength;
       }
     }
+    return dashes;
   }
   
   // ===== path smoothing helper =====
@@ -2883,49 +2877,6 @@ class OneSecondGame extends FlameGame
     return path;
   }
 
-  List<Vector2> _filterDensePoints(
-    List<Vector2> points, {
-    double minDistance = 6,
-  }) {
-    if (points.isEmpty) return [];
-
-    final result = <Vector2>[points.first];
-    for (final p in points.skip(1)) {
-      if (p.distanceTo(result.last) >= minDistance) {
-        result.add(p);
-      }
-    }
-    // 마지막 점이 경계 밖으로 막 벗어난 짧은 구간도 유지한다.
-    if (result.last != points.last) result.add(points.last);
-    return result;
-  }
-
-  List<Vector2> _smoothPoints(
-    List<Vector2> pts, {
-    int window = 3,
-  }) {
-    final smoothed = <Vector2>[];
-
-    for (int i = 0; i < pts.length; i++) {
-      // 양끝을 평균내면 도형을 관통한 경로가 내부에서 끝나는 경로로 짧아진다.
-      if (i == 0 || i == pts.length - 1) {
-        smoothed.add(pts[i].clone());
-        continue;
-      }
-      Vector2 sum = Vector2.zero();
-      int count = 0;
-
-      for (int j = i - window; j <= i + window; j++) {
-        if (j >= 0 && j < pts.length) {
-          sum += pts[j];
-          count++;
-        }
-      }
-      smoothed.add(sum / count.toDouble());
-    }
-    return smoothed;
-  }
-
   @override
   void render(Canvas canvas) {
     canvas.save();
@@ -2940,32 +2891,11 @@ class OneSecondGame extends FlameGame
     super.render(canvas);
     canvas.restore();
 
-    // 디버그용 원 보기
-    if (userPath.length > 1) {
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = const Color(0xFF757575);
-
-      // 1) 손떨림 제거용 1차 필터 (너무 촘촘한 포인트 제거)
-      final filteredPoints = _filterDensePoints(
-        userPath,
-        minDistance: 6,
-      );
-
-      // 2) 저주파 스무딩 (낙서 느낌 유지)
-      final smoothedPoints = _smoothPoints(
-        filteredPoints,
-        window: 2,
-      );
-
-      // 3) 시각용 Path 생성 (판정에는 userPath 그대로 사용)
-      final renderPath = _buildSmoothedPath(smoothedPoints);
-
-      // 4) 점선 렌더 (판정 로직은 judgePath 기반이라 영향 없음)
-      _drawDashedPath(canvas, renderPath, paint: paint);
+    if (_userPath.length > 1) {
+      final dashes = _gestureDashes ??= _buildGestureDashes();
+      for (final dash in dashes) {
+        canvas.drawPath(dash, _gesturePathPaint);
+      }
     }
   }
 }

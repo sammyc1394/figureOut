@@ -515,6 +515,7 @@ class SheetService {
       if (trimmed.isEmpty || _isTimingOrLoopLine(trimmed)) continue;
       if (trimmed.startsWith('DR')) return 'DR';
       if (trimmed.startsWith('CC')) return 'CC';
+      if (trimmed.startsWith('PX')) return 'PX';
       return trimmed.substring(0, 1);
     }
     return '';
@@ -532,6 +533,7 @@ class SheetService {
       case 'Z':
       case 'B':
       case 'P':
+      case 'PX':
         return MovementValueType.positionSpeed;
 
       case 'C':

@@ -134,7 +134,8 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
 
     if (_sfxPool.isEmpty) {
       for (int i = 0; i < _poolSize; i++) {
-        final player = AudioPlayer();
+        // One-shot effects do not consume playback positions.
+        final player = AudioPlayer()..positionUpdater = null;
         await player.setReleaseMode(ReleaseMode.stop);
         await player.setVolume(isSoundEnabled ? 1.0 : 0);
         _sfxPool.add(player);
