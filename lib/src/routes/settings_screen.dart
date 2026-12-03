@@ -199,9 +199,7 @@ class SettingsScreen extends StatelessWidget {
                       fontFamily: appFontFamily,
                       fontSize: 18,
                       color: textColor,
-                      fontWeight: code == i18n.locale
-                          ? FontWeight.w800
-                          : FontWeight.w400,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                   trailing: code == i18n.locale
@@ -265,9 +263,7 @@ class SettingsScreen extends StatelessWidget {
                       fontFamily: appFontFamily,
                       fontSize: 18,
                       color: textColor,
-                      fontWeight: mode == currentMode
-                          ? FontWeight.w800
-                          : FontWeight.w400,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                   trailing: mode == currentMode
@@ -302,7 +298,7 @@ class _SoundOptions extends StatelessWidget {
   static TextStyle _labelStyle(bool dark) => TextStyle(
         fontFamily: appFontFamily,
         fontSize: 20,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w400,
         color: dark ? Colors.white70 : Colors.black87,
       );
 
@@ -329,9 +325,7 @@ class _SoundOptions extends StatelessWidget {
                       fontFamily: appFontFamily,
                       fontSize: 18,
                       color: textColor,
-                      fontWeight: i == audio.mainBgmIndex
-                          ? FontWeight.w800
-                          : FontWeight.w400,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                   trailing: i == audio.mainBgmIndex
@@ -443,7 +437,7 @@ class _SettingsRow extends StatelessWidget {
               style: TextStyle(
                 fontFamily: appFontFamily,
                 fontSize: 20,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w400,
                 color: isDarkMode ? Colors.white70 : Colors.black87,
               ),
             ),
@@ -491,7 +485,7 @@ class _SettingsFooter extends StatelessWidget {
     final linkStyle = TextStyle(
       fontFamily: appFontFamily,
       fontSize: 17,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w400,
       color: Colors.white,
     );
 

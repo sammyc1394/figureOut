@@ -66,7 +66,7 @@ class _HowToPlayOverlayState extends State<HowToPlayOverlay> {
                 style: TextStyle(
                   fontFamily: appFontFamily,
                   fontSize: fontSize * 2,
-                  fontWeight: FontWeight.w200,
+                  fontWeight: FontWeight.w400,
                   color: Colors.white,
                   decoration: TextDecoration.none,
                 ),
@@ -122,7 +122,7 @@ class _DontShowAgainCheckbox extends StatelessWidget {
             style: TextStyle(
               fontFamily: appFontFamily,
               fontSize: fontSize * 0.85,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w400,
               color: Colors.white,
               decoration: TextDecoration.none,
             ),
@@ -171,7 +171,7 @@ class _HowToPlayRow extends StatelessWidget {
             style: TextStyle(
               fontFamily: appFontFamily,
               fontSize: fontSize,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w400,
               color: Colors.white,
               decoration: TextDecoration.none,
             ),

@@ -143,7 +143,7 @@ class SunnyGamesScreen extends StatelessWidget {
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
                                     fontSize: 18,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w400,
                                     color: isDarkMode ? Colors.white70 : Colors.black87,
                                   ),
                                 ),

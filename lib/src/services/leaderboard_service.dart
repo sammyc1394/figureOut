@@ -63,11 +63,11 @@ class LeaderboardService {
   ];
 
   /// 사용자 고유 UUID 및 닉네임 가져오기 (없으면 무작위 생성)
-  static Future<String> getOrCreateNickname({bool forceRefresh = false}) async {
+  static Future<String> getOrCreateNickname() async {
     final prefs = await SharedPreferences.getInstance();
     String? nickname = prefs.getString(_keyNickname);
 
-    if (forceRefresh || nickname == null || nickname.isEmpty) {
+    if (nickname == null || nickname.isEmpty) {
       nickname = await generateRandomNickname();
     }
     return nickname;

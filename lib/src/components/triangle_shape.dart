@@ -50,7 +50,7 @@ class TriangleShape extends PositionComponent
     if (_isDisappearing) return;
     _blinkAlpha = alpha.clamp(0.0, 1.0);
     _hpTextComponent?.textRenderer = TextPaint(
-      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black.withValues(alpha: _blinkAlpha)),
+      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black.withValues(alpha: _blinkAlpha)),
     );
     _orderBadge?.paint.color = _orderBadgeColor.withValues(alpha: _blinkAlpha);
     _orderBadgeText?.textRenderer = _orderTextPaint();
@@ -60,10 +60,12 @@ class TriangleShape extends PositionComponent
         style: TextStyle(
           fontFamily: appFontFamily,
           fontSize: 16,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w400,
           color: Colors.white.withValues(alpha: _blinkAlpha),
         ),
       );
+
+  static Vector2 get defaultSize => Vector2(70 * 284 / 251, 70);
 
   late Sprite _sprite;
   late Path _outlinePath;
@@ -92,7 +94,7 @@ class TriangleShape extends PositionComponent
     this.blendMode = BlendMode.srcOver,
   }) : super(
           position: position,
-          size: customSize ?? Vector2.all(70),
+          size: customSize ?? defaultSize,
           anchor: Anchor.center,
         );
 
@@ -134,7 +136,7 @@ class TriangleShape extends PositionComponent
         position: Vector2(size.x / 2, size.y * (3.5 + 78.5 * 2) / (86 * 3)),
         priority: 999,
         textRenderer: TextPaint(
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black),
         ),
       );
       add(_hpTextComponent!);

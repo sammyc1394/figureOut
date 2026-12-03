@@ -217,7 +217,6 @@ class OneSecondGame extends FlameGame
 
   //timer data
   double remainingTime = 0;
-  bool isTimeCritical = false;
   late GameTimerComponent timerBar;
   late double _accumulator = 0;
   double _lastShownTime = -1;
@@ -427,10 +426,11 @@ class OneSecondGame extends FlameGame
       ..priority = 3000;
     add(pauseButton);
 
+    final timerBarHeight = size.x * 0.022;
     timerBar = GameTimerComponent(
       totalTime: 60, // 기본값, 나중에 startMissionTimer에서 정확히 설정됨
-      position: Vector2(20, 90 - size.x * 0.0265 / 2),
-      sizePx: Vector2(size.x - 40, size.x * 0.0265),
+      position: Vector2(20, 90 - timerBarHeight / 2),
+      sizePx: Vector2(size.x - 40, timerBarHeight),
       isDarkMode: ThemeModeScope.of(navigatorContext),
     )
       ..priority = 3000;
@@ -982,7 +982,7 @@ class OneSecondGame extends FlameGame
       shapeType = "Pentagon";
 
     } else if (enemy.shape.startsWith('Triangle')) {
-      final sized = _indexedSize(Vector2.all(70), enemy.shape, sizeChange);
+      final sized = _indexedSize(TriangleShape.defaultSize, enemy.shape, sizeChange);
       size = sized.size;
       sizeChangeTarget = sized.target;
 
@@ -1771,7 +1771,6 @@ class OneSecondGame extends FlameGame
 
   void startMissionTimer(double seconds) {
     currentMissionTime = seconds;
-    isTimeCritical = false;
 
     _timerPaused = false;
     _timerEndedNotified = false;
@@ -1830,8 +1829,6 @@ class OneSecondGame extends FlameGame
           debugPrint('currentMissionTime: $currentMissionTime');
           updateTimerUI();
         }
-
-        if (currentMissionTime <= 10) isTimeCritical = true;
 
         if (currentMissionTime <= 0 && !_timerPaused) {
           _timerEndedNotified = true;
@@ -1904,7 +1901,6 @@ class OneSecondGame extends FlameGame
     _isTimeOver = false;
     _timerPaused = false;
     _timerEndedNotified = false;
-    isTimeCritical = false;
 
     _isContinuing = true;
 

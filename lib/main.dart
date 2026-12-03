@@ -205,6 +205,7 @@ class _FigureoutApp extends StatefulWidget {
 }
 
 class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserver {
+  static const _webPreviewSize = Size(375, 812);
   late final GoRouter _router;
 
   @override
@@ -326,7 +327,7 @@ class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserve
             builder: kIsWeb
                 ? (context, child) => MediaQuery(
                       data: MediaQuery.of(context).copyWith(
-                        size: const Size(393, 852),
+                        size: _webPreviewSize,
                       ),
                       child: child!,
                     )
@@ -341,13 +342,13 @@ class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserve
           );
           if (!kIsWeb) return app;
 
-          // 모바일 기준 1179:2556 비율을 유지하며 패널 안에 전체 화면을 맞춘다.
+          // Figma의 375 × 812 화면을 비율 그대로 미리 보여 준다.
           return ColoredBox(
             color: const Color(0xFF202124),
             child: Center(
               child: FittedBox(
                 fit: BoxFit.contain,
-                child: SizedBox(width: 393, height: 852, child: app),
+                child: SizedBox.fromSize(size: _webPreviewSize, child: app),
               ),
             ),
           );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:figureout/src/components/menu_app_bar.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -43,11 +45,9 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
   ];
 
   Future<void> _loadStageLockState() async {
-    final highestClearedStage =
-              await StageLockService.getHighestClearedStage();
+    final highestClearedStage = await StageLockService.getHighestClearedStage();
 
-    final stageLockEnabled =
-              await StageLockService.isLockEnabled();
+    final stageLockEnabled = await StageLockService.isLockEnabled();
 
     if (!mounted) return;
 
@@ -64,7 +64,8 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
     _currentIndex = widget.initialStageIndex;
     _pageController = PageController(
       initialPage: widget.initialStageIndex,
-      viewportFraction: 0.5,
+      // The next artwork is centered at approximately x=366 in frame 2214.
+      viewportFraction: 0.476,
     );
 
     _loadStageLockState();
@@ -102,28 +103,26 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
     final screenHeight = size.height;
     final shortestSide = size.shortestSide;
 
-    final isTablet = shortestSide >= 600;
-
-    final topGap = screenHeight * 0.012;
-    final bottomGap = screenHeight * 0.024;
-
-    final double imageSize =
-    (shortestSide * (isTablet ? 0.75 : 0.65)).clamp(220.0, 330.0);
-    final imageInnerSize = imageSize * 0.90;
-    final lockInnerSize = imageSize * 0.50;
-
-    final stageTitleWidth = imageSize * 0.55;
-    final stageTitleHeight = imageSize * 0.18;
-    final titleFontSize = (imageSize * 0.10).clamp(18.0, 40.0);
+    final scale = math.min(size.width / 375, screenHeight / 812);
+    final lockInnerSize = 122 * scale;
+    final stageTitleWidth = 150 * scale;
+    final stageTitleHeight = 56 * scale;
+    final titleFontSize = 30 * scale;
 
     final indicatorSize = (shortestSide * 0.028).clamp(10.0, 16.0);
     final indicatorGap = shortestSide * 0.010;
 
     final arrowSize = (shortestSide * 0.095).clamp(36.0, 52.0);
-    final rightSpacerWidth = arrowSize + indicatorGap * 2;
-
-    final carouselHeight =
-    (screenHeight * (isTablet ? 0.52 : 0.64)).clamp(360.0, isTablet ? 560.0 : 480.0);
+    final rightSpacerWidth = arrowSize;
+    final menuBar = Menuappbar(
+      onStageLockChanged: (enabled) {
+        setState(() => _stageLockEnabled = enabled);
+      },
+    );
+    final menuTopGap = math.max(
+      0.0,
+      74 * scale - MediaQuery.paddingOf(context).top,
+    );
 
     return Stack(
       children: [
@@ -132,33 +131,36 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
         ),
 
         Positioned.fill(
-            child: Opacity(
-                opacity: 0.50,
-              child: Image.asset(
-                grainTexture,
-                fit: BoxFit.cover,
-              ),
-            ),
+          child: Opacity(
+            opacity: 0.50,
+            child: Image.asset(grainTexture, fit: BoxFit.cover),
+          ),
         ),
-
 
         Scaffold(
           backgroundColor: Colors.transparent,
-          appBar: Menuappbar(
-            onStageLockChanged: (enabled) {
-              setState(() {
-                _stageLockEnabled = enabled;
-              });
-            },
+          appBar: PreferredSize(
+            preferredSize: Size.fromHeight(
+              menuBar.preferredSize.height + menuTopGap,
+            ),
+            child: Padding(
+              padding: EdgeInsets.only(top: menuTopGap),
+              child: menuBar,
+            ),
           ),
-          body:
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final bodyTop = screenHeight - constraints.maxHeight;
+              double atY(double y) => screenHeight * y / 812 - bodyTop;
+              final carouselTop = math.max(0.0, atY(145));
+              final footerTop = atY(734) - arrowSize / 2;
+              return Stack(
                 children: [
-                  SizedBox(height: topGap),
-
-                  SizedBox(
-                    height: carouselHeight,
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: carouselTop,
+                    height: math.max(0.0, footerTop - carouselTop),
                     child: PageView.builder(
                       controller: _pageController,
                       scrollBehavior: ScrollConfiguration.of(context).copyWith(
@@ -179,10 +181,12 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                         final stageNumber = index + 1;
                         final stageName = stages[index].name;
 
-                        final isSpecialStage =
-                        stageName.toLowerCase().contains('special');
+                        final isSpecialStage = stageName.toLowerCase().contains(
+                          'special',
+                        );
 
-                        final isLocked = !isSpecialStage &&
+                        final isLocked =
+                            !isSpecialStage &&
                             _stageLockEnabled &&
                             !StageLockService.isUnlockedWithStageLock(
                               stageNumber,
@@ -193,7 +197,9 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                           onTap: () async {
                             if (!isSpecialStage) {
                               final isUnlocked =
-                              await StageLockService.isStageUnlocked(stageNumber);
+                                  await StageLockService.isStageUnlocked(
+                                    stageNumber,
+                                  );
 
                               if (!isUnlocked) {
                                 return;
@@ -202,45 +208,51 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
 
                             if (!context.mounted) return;
 
-                            context.push(
-                              '/missions',
-                              extra: MissionRouteArgs(
-                                stages: stages,
-                                stageIndex: index,
-                              ),
-                            ).then((_) => _loadStageLockState());
+                            context
+                                .push(
+                                  '/missions',
+                                  extra: MissionRouteArgs(
+                                    stages: stages,
+                                    stageIndex: index,
+                                  ),
+                                )
+                                .then((_) => _loadStageLockState());
 
                             await AnalyticsService.instance.logEvent(
                               'Stage_Clicked',
-                              properties: {
-                                'stage_number': index,
-                              },
+                              properties: {'stage_number': index},
                             );
                           },
                           child: AnimatedOpacity(
                             duration: const Duration(milliseconds: 250),
                             opacity: isSelected ? 1.0 : 0.4,
-                            child: AnimatedScale(
-                              duration: const Duration(milliseconds: 250),
-                              scale: isSelected ? 1.3 : 0.65,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  SizedBox(
-                                    width: imageSize,
-                                    height: imageSize,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Positioned.fill(
+                                  child: _stageArtwork(
+                                    index: index,
+                                    selected: isSelected,
+                                    top:
+                                        atY(
+                                          isSelected ? _artCenterY(index) : 436,
+                                        ) -
+                                        carouselTop,
+                                    scale: scale,
                                     child: Stack(
                                       alignment: Alignment.center,
                                       children: [
                                         Image.asset(
                                           isLocked
-                                              ? svgPath.replaceFirst('.png', '_locked.png')
+                                              ? svgPath.replaceFirst(
+                                                  '.png',
+                                                  '_locked.png',
+                                                )
                                               : svgPath,
-                                          width: imageInnerSize,
-                                          height: imageInnerSize,
+                                          width: double.infinity,
+                                          height: double.infinity,
                                           fit: BoxFit.contain,
+                                          filterQuality: FilterQuality.high,
                                         ),
 
                                         if (isLocked)
@@ -253,58 +265,88 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                                       ],
                                     ),
                                   ),
-
-                                  SizedBox(height: imageSize * 0.02),
-
-                                  AnimatedOpacity(
-                                    duration: const Duration(milliseconds: 200),
-                                    opacity: isSelected ? 1.0 : 0.0,
-                                    child: SizedBox(
-                                      width: stageTitleWidth,
-                                      height: stageTitleHeight,
-                                      child: Stack(
-                                        alignment: Alignment.center,
-                                        children: [
-                                          isDarkMode
-                                              ? ColorFiltered(
-                                                  colorFilter: const ColorFilter.mode(
-                                                    Colors.white,
-                                                    BlendMode.srcIn,
-                                                  ),
-                                                  child: Image.asset(
+                                ),
+                                Positioned(
+                                  top:
+                                      atY(589) -
+                                      carouselTop -
+                                      stageTitleHeight / 2,
+                                  left: 0,
+                                  right: 0,
+                                  child: Center(
+                                    child: AnimatedOpacity(
+                                      duration: const Duration(
+                                        milliseconds: 200,
+                                      ),
+                                      opacity: isSelected ? 1.0 : 0.0,
+                                      child: SizedBox(
+                                        width: stageTitleWidth,
+                                        height: stageTitleHeight,
+                                        child: Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            isDarkMode
+                                                ? ColorFiltered(
+                                                    colorFilter:
+                                                        const ColorFilter.mode(
+                                                          Colors.white,
+                                                          BlendMode.srcIn,
+                                                        ),
+                                                    child: Image.asset(
+                                                      "assets/menu/stage/stage_name_outline.png",
+                                                      fit: BoxFit.contain,
+                                                    ),
+                                                  )
+                                                : Image.asset(
                                                     "assets/menu/stage/stage_name_outline.png",
                                                     fit: BoxFit.contain,
                                                   ),
-                                                )
-                                              : Image.asset(
-                                                  "assets/menu/stage/stage_name_outline.png",
-                                                  fit: BoxFit.contain,
-                                                ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: 14.0),
-                                            child: FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Text(
-                                                (stages[index].name.toLowerCase().contains('special') || (!stages[index].name.startsWith('s') && !stages[index].name.startsWith('S') && stages[index].name.isNotEmpty))
-                                                    ? stages[index].name
-                                                    : '${i18n.t('stage')} ${index + 1}',
-                                                maxLines: 1,
-                                                style: TextStyle(
-                                                  fontSize: titleFontSize,
-                                                  fontWeight: FontWeight.w500,
-                                                  fontFamily: appFontFamily,
-                                                  color: isDarkMode ? Colors.white : Colors.black,
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 14.0,
+                                                  ),
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  (stages[index].name
+                                                              .toLowerCase()
+                                                              .contains(
+                                                                'special',
+                                                              ) ||
+                                                          (!stages[index].name
+                                                                  .startsWith(
+                                                                    's',
+                                                                  ) &&
+                                                              !stages[index]
+                                                                  .name
+                                                                  .startsWith(
+                                                                    'S',
+                                                                  ) &&
+                                                              stages[index]
+                                                                  .name
+                                                                  .isNotEmpty))
+                                                      ? stages[index].name
+                                                      : '${i18n.t('stage')} ${index + 1}',
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    fontSize: titleFontSize,
+                                                    fontWeight: FontWeight.w400,
+                                                    fontFamily: appFontFamily,
+                                                    color: isDarkMode
+                                                        ? Colors.white
+                                                        : Colors.black,
+                                                  ),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ],
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         );
@@ -312,18 +354,19 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                     ),
                   ),
 
-                  SizedBox(height: bottomGap),
-
-                  Padding(
-                    padding: EdgeInsets.only(bottom: bottomGap),
+                  Positioned(
+                    top: footerTop,
+                    left: 0,
+                    right: 0,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Align(
                           alignment: Alignment.centerLeft,
                           child: GestureDetector(
-                            onTap: () =>
-                            context.canPop() ? context.pop() : context.go('/'),
+                            onTap: () => context.canPop()
+                                ? context.pop()
+                                : context.go('/'),
                             child: SvgPicture.asset(
                               "assets/menu/common/Arrow_prev.svg",
                               width: arrowSize,
@@ -345,20 +388,24 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                                     onTap: () {
                                       _pageController.animateToPage(
                                         index,
-                                        duration: const Duration(milliseconds: 300),
+                                        duration: const Duration(
+                                          milliseconds: 300,
+                                        ),
                                         curve: Curves.easeOutCubic,
                                       );
                                     },
                                     child: Padding(
-                                      padding: EdgeInsets.symmetric(horizontal: indicatorGap),
-                                        child: SvgPicture.asset(
-                                          _currentIndex == index
-                                              ? "assets/menu/stage/carousel_selected.svg"
-                                                : "assets/menu/stage/carousel_notSelected.svg",
-                                          width: indicatorSize,
-                                          height: indicatorSize,
-                                        ),
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: indicatorGap,
                                       ),
+                                      child: SvgPicture.asset(
+                                        _currentIndex == index
+                                            ? "assets/menu/stage/carousel_selected.svg"
+                                            : "assets/menu/stage/carousel_notSelected.svg",
+                                        width: indicatorSize,
+                                        height: indicatorSize,
+                                      ),
+                                    ),
                                   );
                                 }),
                               ),
@@ -371,9 +418,57 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                     ),
                   ),
                 ],
-              ),
+              );
+            },
+          ),
         ),
       ],
+    );
+  }
+
+  // The three selected artwork placements in Figma frames 2214, 2212 and 2211.
+  static double _artCenterY(int index) => switch (index) {
+    0 => 368.1,
+    1 => 399.4,
+    2 => 350.3,
+    _ => 380,
+  };
+
+  Widget _stageArtwork({
+    required int index,
+    required bool selected,
+    required double top,
+    required double scale,
+    required Widget child,
+  }) {
+    // These boxes include the transparent pixels around the existing PNGs.
+    final size = switch (index) {
+      0 => const Size(233.5, 294.9),
+      1 => const Size(257.6, 227.0),
+      2 => const Size(253.0, 333.1),
+      _ => const Size(220, 260),
+    };
+    final width = size.width * scale;
+    final height = size.height * scale;
+    final offsetX = selected && index == 1 ? -8.5 * scale : 0.0;
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 250),
+            left: (constraints.maxWidth - width) / 2 + offsetX,
+            top: top - height / 2,
+            width: width,
+            height: height,
+            child: AnimatedScale(
+              duration: const Duration(milliseconds: 250),
+              scale: selected ? 1 : 0.5,
+              child: child,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

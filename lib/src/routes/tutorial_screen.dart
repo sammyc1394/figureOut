@@ -42,7 +42,7 @@ class TutorialScreen extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: appFontFamily,
                         fontSize: 24,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w400,
                         color: textColor,
                       ),
                     ),
@@ -59,12 +59,12 @@ class TutorialScreen extends StatelessWidget {
                 labelStyle: TextStyle(
                   fontFamily: appFontFamily,
                   fontSize: 22,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w400,
                 ),
                 unselectedLabelStyle: TextStyle(
                   fontFamily: appFontFamily,
                   fontSize: 22,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w400,
                 ),
                 tabs: [
                   Tab(text: i18n.t('tutorial_section_shapes')),
@@ -188,7 +188,7 @@ class _DemoPagerState extends State<_DemoPager> {
                           style: TextStyle(
                             fontFamily: appFontFamily,
                             fontSize: 22,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w400,
                             color: _accent,
                           ),
                         ),

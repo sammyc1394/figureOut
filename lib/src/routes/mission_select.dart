@@ -185,7 +185,7 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                             style: TextStyle(
                               fontFamily: appFontFamily,
                               fontSize: titleFontSize,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w400,
                               color: Colors.white,
                             ),
                           ),
@@ -302,9 +302,12 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                         child: Stack(
                           children: [
                             Positioned.fill(
-                              child: Image.asset(
-                                'assets/StageScreen_box.png',
-                                fit: BoxFit.fill,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.asset(
+                                  'assets/StageScreen_box.png',
+                                  fit: BoxFit.fill,
+                                ),
                               ),
                             ),
                             Center(
@@ -318,7 +321,7 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                                       style: TextStyle(
                                         fontFamily: appFontFamily,
                                         fontSize: isEndlessCard ? 46 : 40,
-                                        fontWeight: FontWeight.w600,
+                                        fontWeight: FontWeight.w400,
                                         color: Colors.black,
                                         decoration: TextDecoration.none,
                                       ),

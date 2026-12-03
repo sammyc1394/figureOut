@@ -14,7 +14,7 @@ for maintained implementation notes.
 - Flutter / Dart
 - Flame
 - GoRouter
-- Google Sheet based stage, mission, translation, and log data
+- Google Sheets for stages, missions, translations, and remote logs
 - PNG sprite gameplay shapes with Canvas paths for gestures and attack indicators
 - SVG and image assets for menu and UI, including a lossless WebP background
 
@@ -23,18 +23,19 @@ for maintained implementation notes.
 Set up the local platform scaffolding for the target before running the app.
 Git tracks the Android manifest, iOS Podfile, and iOS Info.plist. Keep those
 files when setting up the rest of the native project. Web preview requires
-a local `web/` directory.
+a local `web/` directory with an `index.html` that loads `flutter_bootstrap.js`.
 
 Create `assets/.env` with `GOOGLESHEETAPIKEY` and `GOOGLESHEETID` for
-stage and mission data. `AMPLITUDE_API` is optional and enables Amplitude
-event delivery.
+stage, mission, and translation data. `AMPLITUDE_API` is optional and enables
+Amplitude event delivery. Keep `assets/.env` local and use preview credentials
+appropriate for client-side access.
 
 ```powershell
 flutter pub get
 flutter run
 ```
 
-Local web preview (mobile portrait frame):
+Local web preview (375 × 812 Figma reference frame):
 
 ```powershell
 flutter run --no-pub -d web-server --web-hostname 127.0.0.1 --web-port 5317
@@ -44,7 +45,7 @@ Lint and automated tests after dependency resolution:
 
 ```powershell
 flutter analyze --no-pub
-flutter test --no-pub
+flutter test --no-pub --reporter expanded
 ```
 
 The lint configuration includes `package:flutter_lints/flutter.yaml`.
@@ -259,16 +260,28 @@ Disappear(3)
 
 ## UI Requirements
 
-- Portrait artwork reference: `1179 x 2556`
-- Web preview logical frame: `393 x 852`, fitted inside the available panel
-- Mobile orientation is locked to portrait
+- Figma layout reference and logical web preview: `375 x 812`. The
+  preview scales uniformly to fit the available panel.
+- Mobile uses the available screen size and requests portrait-up orientation.
 - Keep mobile touch targets at least `44 x 44`
 - Avoid system font scaling breaking the UI
 - Preserve smooth FPS and avoid unnecessary memory churn
+- The start title uses 98-unit Gaegu Light from a bundled title-only subset.
+  Decorative shapes stay at their authored positions. Body text and gameplay
+  numbers use Regular, with Bold retained on the 15-unit popup text and
+  existing Settings-family headers. The Gaegu license is included in
+  `assets/fonts/Gaegu-OFL.txt`.
+- Stage selection scales the header, artwork, stage name, and page indicators
+  from the Figma layout. The first three stages have individual artwork
+  placements, and each indicator selects its corresponding stage.
+- Mission tiles have a 10-unit corner radius. Pause, result, and no-hearts
+  panels have a 20-unit corner radius on their reference frames.
 - Mission result popups use a parchment panel, shared blue ribbon, and blue
-  action pill buttons.
-- The failed Continue button includes an AD badge; badge/icon spacing must not
-  overlap button text.
+  action pill buttons. The failed Continue button includes a 27 × 17 AD badge.
+- The gameplay timer uses a thin green bar and briefly flashes red for a time
+  penalty. The top-right counter shows the remaining shape types and counts.
+- Triangle sizing follows the artwork's aspect ratio. Rectangle artwork keeps
+  the corners proportional when stretched to match the authored dimensions.
 
 ## Development Notes
 
@@ -474,3 +487,18 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
   `flutter analyze --no-pub` reported no issues and all 12 tests passed with
   `flutter test --no-pub --reporter expanded`. The movement regression covers
   `P` and `PX` entry and exit on all four edges.
+
+## Maintenance check for 2026-12-03
+
+- The Figma comparison in the web preview covered Stage 1 and Stage 2
+  selection, page indicator navigation, and the failure popup and retry.
+  The clear popup was compared in source only. The subsequent typography and
+  artwork rendering changes have no visual preview or device QA record.
+- The current stage PNGs use a higher-quality scaling filter. High-resolution
+  stage artwork, the tutorial hand, and the revised hand-drawn assets still
+  need the artist's source files before replacement can be verified.
+- Removed the unread critical-time flag, the unused forced nickname refresh
+  argument, and the unused outline option for sliced rectangle pieces.
+- Before syncing with the newer upstream audio changes, `flutter analyze
+  --no-pub` reported no issues and all 12 tests passed with `flutter test
+  --no-pub --reporter expanded`.

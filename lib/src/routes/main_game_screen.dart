@@ -332,7 +332,7 @@ class _ShapeCountItem extends StatelessWidget {
                 style: const TextStyle(
                   fontFamily: 'Gaegu',
                   fontSize: 23,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w400,
                   color: Color(0xFFE4E0D3),
                   decoration: TextDecoration.none,
                   height: 1.0,

@@ -85,7 +85,7 @@ class _AftermathOverlayState extends State<AftermathOverlayWidget> {
   }
 }
 
-/// Mission-complete / failed popup laid out in Figma frame coordinates (351 x 341.4).
+/// Mission-complete / failed popup laid out in Figma frame coordinates.
 class _ResultPanel extends StatelessWidget {
   final bool success;
   final String stageLabel;
@@ -105,7 +105,7 @@ class _ResultPanel extends StatelessWidget {
 
   static const widthRatio = 351 / 375;
   static const _w = 351.0;
-  static const _h = 341.4;
+  static const _h = 341.36035;
   static const _dir = 'assets/menu/common/';
   static const _ribbon = Color(0xFFE4E0D3);
   static const _emptyStar = Color(0xFFB5B1A8);
@@ -177,7 +177,14 @@ class _ResultPanel extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           // 카드
-          Positioned(left: 17.64, top: 50.69, child: _svg('Result_card')),
+          Positioned(
+            left: 17.64,
+            top: 50.69,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: _svg('Result_card'),
+            ),
+          ),
 
           if (success)
             // Completed!
@@ -280,32 +287,41 @@ class _ResultPanel extends StatelessWidget {
                         decoration: TextDecoration.none,
                       ),
                     )
-                  else
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 31,
-                          height: 21,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF232323),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            'AD',
-                            style: TextStyle(
-                              fontFamily: appFontFamily,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: _ribbon,
-                              decoration: TextDecoration.none,
-                            ),
+                  else ...[
+                    Positioned(
+                      left: 12.32,
+                      top: 16.09,
+                      width: 27,
+                      height: 17,
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF232323),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'AD',
+                          style: TextStyle(
+                            fontFamily: appFontFamily,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w400,
+                            color: _ribbon,
+                            decoration: TextDecoration.none,
                           ),
                         ),
-                        const SizedBox(width: 9),
-                        Text(
+                      ),
+                    ),
+                    Positioned(
+                      left: 42.02,
+                      top: 13.3,
+                      width: 101.28,
+                      height: 20.36,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
                           i18n.t('continue'),
+                          maxLines: 1,
                           style: TextStyle(
                             fontFamily: appFontFamily,
                             fontSize: 25,
@@ -313,8 +329,9 @@ class _ResultPanel extends StatelessWidget {
                             decoration: TextDecoration.none,
                           ),
                         ),
-                      ],
+                      ),
                     ),
+                  ],
                 ],
               ),
             ),

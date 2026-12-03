@@ -67,7 +67,7 @@ class CircleShape extends PositionComponent
     _blinkAlpha = alpha.clamp(0.0, 1.0);
 
     _hpTextComponent?.textRenderer = TextPaint(
-      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black.withValues(alpha: _blinkAlpha)),
+      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black.withValues(alpha: _blinkAlpha)),
     );
   }
 
@@ -106,7 +106,7 @@ class CircleShape extends PositionComponent
         position: size / 2,
         priority: 999,
         textRenderer: TextPaint(
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black),
         ),
       );
       add(_hpTextComponent!);
@@ -357,7 +357,7 @@ class CircleShape extends PositionComponent
         style: TextStyle(
           fontSize: 16,
           fontFamily: appFontFamily,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w400,
           color: Colors.white,
         ),
       ),

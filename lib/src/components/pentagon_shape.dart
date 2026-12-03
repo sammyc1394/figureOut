@@ -53,7 +53,7 @@ class PentagonShape extends PositionComponent
     _blinkAlpha = alpha.clamp(0.0, 1.0);
 
     _hpTextComponent?.textRenderer = TextPaint(
-      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black.withValues(alpha: _blinkAlpha)),
+      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black.withValues(alpha: _blinkAlpha)),
     );
   }
 
@@ -156,7 +156,7 @@ class PentagonShape extends PositionComponent
         position: _numberPosition,
         priority: 999,
         textRenderer: TextPaint(
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black),
         ),
       );
       add(_hpTextComponent!);
@@ -466,7 +466,7 @@ class PentagonShape extends PositionComponent
         text: t,
         style: TextStyle(
           fontSize: s,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w400,
           color: col,
           height: 1,
         ),

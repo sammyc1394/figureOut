@@ -343,8 +343,8 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('✏️ 닉네임 수정', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('✏️ 닉네임 수정', style: TextStyle(fontWeight: FontWeight.w400, fontSize: 18)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -399,7 +399,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
       builder: (context) {
         return Dialog(
           backgroundColor: const Color(0xFFFAF8F5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Container(
             width: 320,
             height: 440,
@@ -411,7 +411,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                   style: TextStyle(
                     fontFamily: appFontFamily,
                     fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w400,
                     color: const Color(0xFF222222),
                     decoration: TextDecoration.none,
                   ),
@@ -456,7 +456,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                   '$rankNum위',
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w400,
                                     fontSize: 16,
                                     color: isTop3 ? Colors.deepOrange : Colors.black87,
                                     decoration: TextDecoration.none,
@@ -479,7 +479,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                   '${item.score.toStringAsFixed(1)}초',
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w400,
                                     fontSize: 14,
                                     color: const Color(0xFF7BA6C5),
                                     decoration: TextDecoration.none,
@@ -501,7 +501,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                     style: TextStyle(
                       fontFamily: appFontFamily,
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                 ),
@@ -547,7 +547,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                         style: TextStyle(
                           fontFamily: appFontFamily,
                           fontSize: panelHeight * 0.08,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w400,
                           color: const Color(0xFFE4E0D3),
                           decoration: TextDecoration.none,
                         ),
@@ -569,7 +569,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFFF7E6),
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(20),
                               border: Border.all(color: const Color(0xFFFFA94D), width: 1.5),
                               boxShadow: [
                                 BoxShadow(
@@ -587,7 +587,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
                                     fontSize: panelHeight * 0.065,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w400,
                                     color: widget.rank <= 3 ? Colors.deepOrange : const Color(0xFF222222),
                                     decoration: TextDecoration.none,
                                   ),
@@ -598,7 +598,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
                                     fontSize: panelHeight * 0.045,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w400,
                                     color: const Color(0xFFD97706),
                                     decoration: TextDecoration.none,
                                   ),
@@ -642,7 +642,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                           style: TextStyle(
                             fontFamily: appFontFamily,
                             fontSize: panelHeight * 0.075,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w400,
                             color: const Color(0xFF222222),
                             decoration: TextDecoration.none,
                           ),
@@ -693,7 +693,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                       style: TextStyle(
                                         fontFamily: appFontFamily,
                                         fontSize: panelHeight * 0.045,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w400,
                                         color: Colors.white,
                                         decoration: TextDecoration.none,
                                       ),
@@ -706,7 +706,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                     style: TextStyle(
                                       fontFamily: appFontFamily,
                                       fontSize: panelHeight * 0.065,
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: FontWeight.w400,
                                       color: const Color(0xFFE4E0D3),
                                       decoration: TextDecoration.none,
                                     ),

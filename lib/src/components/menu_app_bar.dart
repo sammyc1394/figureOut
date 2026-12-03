@@ -165,7 +165,7 @@ class _MenuappbarState extends State<Menuappbar> {
                     style: TextStyle(
                       fontFamily: appFontFamily,
                       fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w400,
                       color: isFull ? const Color(0xFFED613D) : Colors.white,
                       decoration: TextDecoration.none,
                     ),

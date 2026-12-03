@@ -15,7 +15,6 @@ class GameTimerComponent extends PositionComponent {
   Size? _outlineSize;
   late Path _outlinePath;
 
-  static const double _epsilon = 1e-3;
   static const double _textAreaWidth = 60.0;
 
   final bool isDarkMode;
@@ -57,7 +56,7 @@ class GameTimerComponent extends PositionComponent {
           fontSize: 18,
           height: 21 / 16,
           color: isDarkMode ? Colors.white : Colors.black,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w400,
         ),
       ),
     );
@@ -146,14 +145,9 @@ class GameTimerComponent extends PositionComponent {
 
     final ratio =
         totalTime > 0 ? (currentTime / totalTime).clamp(0.0, 1.0) : 0.0;
-    // 100~50% green, 50% ~ 10s left yellow, last 10s red
-    final isDanger = currentTime <= 10.0 + _epsilon;
-    final isWarning = !isDanger && ratio <= 0.5;
-    final fillColor = (_flashPenaltyRemaining > 0 || isDanger)
+    final fillColor = _flashPenaltyRemaining > 0
         ? const Color(0xFFED613D)
-        : isWarning
-            ? const Color(0xFFF0C400)
-            : const Color(0xFF78B263);
+        : const Color(0xFF78B263);
 
     if (ratio > 0) {
       canvas.save();
@@ -172,7 +166,7 @@ class GameTimerComponent extends PositionComponent {
       Paint()
         ..color = fillColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
+        ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round,
     );
@@ -190,7 +184,7 @@ class GameTimerComponent extends PositionComponent {
         fontSize: 16,
         height: 21 / 16,
         color: Colors.red,
-        fontWeight: FontWeight.bold,
+        fontWeight: FontWeight.w400,
       ),
     );
 
@@ -204,7 +198,7 @@ class GameTimerComponent extends PositionComponent {
               fontSize: 16,
               height: 21 / 16,
               color: isDarkMode ? Colors.white : Colors.black,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w400,
             ),
           );
         },
@@ -226,7 +220,7 @@ class GameTimerComponent extends PositionComponent {
           fontFamily: 'Moulpali',
           fontSize: 18,
           color: Colors.red,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w400,
           shadows: [
             Shadow(
               color: Colors.black54,

@@ -125,8 +125,12 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
                                   Positioned(
                                     left: -2.36,
                                     top: -2.32,
-                                    child: SvgPicture.asset(
-                                        '${_dir}NoHearts_card.svg'),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: SvgPicture.asset(
+                                        '${_dir}NoHearts_card.svg',
+                                      ),
+                                    ),
                                   ),
                                   Positioned(
                                     left: 118.18,

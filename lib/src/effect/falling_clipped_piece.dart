@@ -22,9 +22,6 @@ class FallingClippedPiece extends PositionComponent {
   double _rot = 0.0;
   double? _maxRemoveY;
 
-  // options
-  final bool drawOutlineDebug;
-
   FallingClippedPiece({
     required Vector2 position,
     required Vector2 sizePx, // 조각의 "보이는" bbox 크기 (bounds.width/height)
@@ -35,7 +32,6 @@ class FallingClippedPiece extends PositionComponent {
     required this.angularVelocity,
     required this.fillColor,
     this.gravity = 1800.0,
-    this.drawOutlineDebug = false,
   }) : super(
           position: position,
           size: sizePx,
@@ -102,17 +98,6 @@ class FallingClippedPiece extends PositionComponent {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3,
     );
-
-    if (drawOutlineDebug) {
-      canvas.save();
-      // 다시 조각 로컬로 되돌려서 localClip outline 표시
-      canvas.translate(clipOffset.x, clipOffset.y);
-      final p = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2;
-      canvas.drawPath(localClip, p);
-      canvas.restore();
-    }
 
     canvas.restore();
   }

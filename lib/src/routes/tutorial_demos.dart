@@ -14,7 +14,6 @@ const double _stageH = 150;
 const _mid = Offset(_stageW / 2, _stageH / 2);
 const _red = Color(0xFFED613D);
 const _green = Color(0xFF78B263);
-const _yellow = Color(0xFFF0C400);
 
 enum _Kind {
   circle('Circle', 1, 1),
@@ -115,7 +114,7 @@ class _TutorialDemoState extends State<TutorialDemo>
               style: TextStyle(
                 fontFamily: appFontFamily,
                 fontSize: 22,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w400,
                 color: isDarkMode ? Colors.white70 : Colors.black87,
               ),
             ),
@@ -255,7 +254,7 @@ Widget _shape(
                   '$hp',
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w400,
                     color: Colors.black,
                   ),
                 ),
@@ -276,7 +275,7 @@ Widget _shape(
                       style: TextStyle(
                         fontFamily: appFontFamily,
                         fontSize: badge > 9 ? 12 : 15,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w400,
                         color: Colors.white,
                       ),
                     ),
@@ -310,20 +309,16 @@ Widget _hand(Offset tip, {double press = 0, double opacity = 1}) {
 
 /// Mini version of the game's timer bar, plus an optional "-3"/"+1" note.
 List<Widget> _bar(double ratio, {String? note, bool flash = false}) {
-  final color = flash || ratio <= 0.25
-      ? _red
-      : ratio <= 0.5
-          ? _yellow
-          : _green;
+  final color = flash ? _red : _green;
   return [
     Positioned(
       left: 12,
       right: 12,
       top: 10,
-      height: 12,
+      height: 10,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(5),
           border: Border.all(color: color, width: 2),
         ),
         child: ClipRRect(
@@ -347,7 +342,7 @@ List<Widget> _bar(double ratio, {String? note, bool flash = false}) {
           note,
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w400,
             color: note.startsWith('-') ? _red : _green,
           ),
         ),

@@ -50,7 +50,7 @@ class _TutorialIntroOverlayState extends State<TutorialIntroOverlay> {
                 style: TextStyle(
                   fontFamily: appFontFamily,
                   fontSize: fontSize * 1.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w400,
                   color: const Color(0xFFED613D),
                   decoration: TextDecoration.none,
                 ),

@@ -104,7 +104,7 @@ class RectangleShape extends PositionComponent
         style: TextStyle(
           fontSize: 18,
           fontFamily: appFontFamily,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w400,
           color: Colors.white.withValues(alpha: _blinkAlpha),
         ),
       );
@@ -114,7 +114,7 @@ class RectangleShape extends PositionComponent
       _hpTextComponent!.textRenderer = TextPaint(
         style: TextStyle(
           fontSize: 20,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w400,
           color: Colors.black.withValues(alpha: _blinkAlpha),
         ),
       );
@@ -139,7 +139,7 @@ class RectangleShape extends PositionComponent
         textRenderer: TextPaint(
           style: const TextStyle(
             fontSize: 20,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w400,
             color: Colors.black,
           ),
         ),
@@ -270,21 +270,26 @@ class RectangleShape extends PositionComponent
   static const double _borderHalo = 0.05;
 
   void _renderRectangleShape(Canvas canvas) {
-    _sprite.render(
+    final rect = Offset.zero & size.toSize();
+    if (rect.isEmpty) return;
+    _drawArtwork(
       canvas,
-      position: Vector2(-size.x * _borderHalo / 2, -size.y * _borderHalo / 2),
-      size: size * (1 + _borderHalo),
-      overridePaint: Paint()
+      Rect.fromCenter(
+        center: rect.center,
+        width: rect.width * (1 + _borderHalo),
+        height: rect.height * (1 + _borderHalo),
+      ),
+      Paint()
         ..colorFilter = ColorFilter.mode(
           Color.fromARGB((_blinkAlpha * 255).round(), 0xE4, 0xE0, 0xD3),
           BlendMode.srcIn,
         ),
     );
 
-    _sprite.render(
+    _drawArtwork(
       canvas,
-      size: size,
-      overridePaint: isDark
+      rect,
+      isDark
           ? (Paint()
               ..blendMode = blendMode
               ..colorFilter = ColorFilter.matrix([
@@ -300,9 +305,38 @@ class RectangleShape extends PositionComponent
                 BlendMode.modulate,
               )),
     );
-
   }
 
+  void _drawArtwork(Canvas canvas, Rect rect, Paint paint) {
+    final image = _sprite.image;
+    final isHorizontal = rect.width > rect.height;
+    final width = isHorizontal ? rect.height : rect.width;
+    final height = isHorizontal ? rect.width : rect.height;
+    final scale = math.min(width / image.width, height / image.height);
+
+    // Let the middle stretch while the hand-drawn ends keep their proportions.
+    final center = Rect.fromLTRB(
+      (image.width / 4).roundToDouble(),
+      (image.height / 4).roundToDouble(),
+      (image.width * 3 / 4).roundToDouble(),
+      (image.height * 3 / 4).roundToDouble(),
+    );
+    canvas.save();
+    canvas.translate(rect.center.dx, rect.center.dy);
+    if (isHorizontal) canvas.rotate(math.pi / 2);
+    canvas.scale(scale);
+    canvas.drawImageNine(
+      image,
+      center,
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: width / scale,
+        height: height / scale,
+      ),
+      paint,
+    );
+    canvas.restore();
+  }
 
   void _renderSliceLine(Canvas canvas) {
     if (sliceStart != null && sliceEnd != null) {
@@ -676,7 +710,7 @@ class RectangleShape extends PositionComponent
         style: TextStyle(
           fontSize: 18,
           fontFamily: appFontFamily,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w400,
           color: Colors.white,
         ),
       ),
