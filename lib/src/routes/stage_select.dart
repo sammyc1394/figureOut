@@ -182,19 +182,15 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                         final isSpecialStage =
                         stageName.toLowerCase().contains('special');
 
-                        final isLocked =
-                                !isSpecialStage
-                                  && _stageLockEnabled
-                                  && stageNumber > _highestClearedStage + 1;
+                        final isLocked = !isSpecialStage &&
+                            _stageLockEnabled &&
+                            !StageLockService.isUnlockedWithStageLock(
+                              stageNumber,
+                              _highestClearedStage,
+                            );
 
                         return GestureDetector(
                           onTap: () async {
-                            final stageNumber = index + 1;
-                            final stageName = stages[index].name;
-
-                            final isSpecialStage =
-                            stageName.toLowerCase().contains('special');
-
                             if (!isSpecialStage) {
                               final isUnlocked =
                               await StageLockService.isStageUnlocked(stageNumber);

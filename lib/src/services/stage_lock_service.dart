@@ -9,6 +9,7 @@ class StageLockService {
 
   static const int _defaultHighestClearedStage = 0;
   static const bool _defaultStageLockEnabled = false;
+  static const int _alwaysUnlockedStage = 7;
 
   /// 현재 가장 마지막으로 클리어한 스테이지
   static Future<int> getHighestClearedStage() async {
@@ -27,6 +28,9 @@ class StageLockService {
     final currentHighest =
         prefs.getInt(_keyHighestClearedStage) ??
             _defaultHighestClearedStage;
+
+    // Opening Stage 7 early must not unlock the stages skipped on the way.
+    if (stage == _alwaysUnlockedStage && stage > currentHighest + 1) return;
 
     debugPrint(
       '[StageLock] completeStage: stage=$stage, current=$currentHighest',
@@ -51,13 +55,17 @@ class StageLockService {
     }
 
     final highestClearedStage = await getHighestClearedStage();
-    final unlocked = stage <= highestClearedStage + 1;
+    final unlocked = isUnlockedWithStageLock(stage, highestClearedStage);
 
     debugPrint(
       '[StageLock] stage=$stage, highest=$highestClearedStage, unlocked=$unlocked',
     );
 
     return unlocked;
+  }
+
+  static bool isUnlockedWithStageLock(int stage, int highestClearedStage) {
+    return stage == _alwaysUnlockedStage || stage <= highestClearedStage + 1;
   }
 
   /// 현재 스테이지 락 기능 활성화 여부

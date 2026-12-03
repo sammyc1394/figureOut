@@ -147,7 +147,8 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
 
     if (_sfxPool.isEmpty) {
       for (int i = 0; i < _poolSize; i++) {
-        final player = AudioPlayer();
+        // One-shot effects do not consume playback positions.
+        final player = AudioPlayer()..positionUpdater = null;
         await player.setReleaseMode(ReleaseMode.stop);
         await player.setVolume(isSoundEnabled ? 1.0 : 0);
         _sfxPool.add(player);
@@ -221,13 +222,6 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  static const _rectangleSounds = [
-    'pop_rectangle_1.mp3',
-    'pop_rectangle_2.mp3',
-    'pop_rectangle_3.mp3',
-    'pop_rectangle_4.mp3',
-  ];
-  int _rectangleSoundIndex = -1; // next call advances to index 0 (sound 1)
   /// Main (menu) BGM candidates. One is picked at random per app launch and
   /// kept until the app restarts or the user picks another in settings.
   static const mainBgmTracks = ['bgm_main_1.mp3', 'bgm_main_2.mp3'];
@@ -375,15 +369,17 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
     await playPopSound(soundFile);
   }
 
-  /// Rectangle break. Plays 1 -> 4 in call order, then loops.
-  Future<void> playRectanglePop() {
-    _rectangleSoundIndex = (_rectangleSoundIndex + 1) % _rectangleSounds.length;
-    return _playRectangleStaggered(_rectangleSounds[_rectangleSoundIndex]);
+  /// Paper tear matching the swipe direction (screen y grows downward).
+  static String rectangleSoundFor(double dx, double dy) {
+    final direction = dx.abs() >= dy.abs()
+        ? (dx >= 0 ? 'lr' : 'rl')
+        : (dy >= 0 ? 'tb' : 'bt');
+    return 'pop_rectangle_$direction.mp3';
   }
 
-  /// Rectangle with HP >= 2 cut: HP drops, rectangle stays.
-  Future<void> playRectangleHit() =>
-      _playRectangleStaggered('pop_rectangle_hit.mp3');
+  /// Rectangle break. [dx], [dy] are the swipe from its start to its end.
+  Future<void> playRectanglePop(double dx, double dy) =>
+      _playRectangleStaggered(rectangleSoundFor(dx, dy));
 
   /// Forbidden (dark) shape touched: single buzzer.
   Future<void> playForbiddenTouch() => playPopSound('warn_forbidden.mp3');

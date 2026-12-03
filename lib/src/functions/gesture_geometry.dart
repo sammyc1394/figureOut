@@ -67,6 +67,49 @@ double calculatePathLength(List<Vector2> path) {
   return len;
 }
 
+List<Vector2> filterDensePoints(
+  List<Vector2> points, {
+  double minDistance = 6,
+}) {
+  if (points.isEmpty) return [];
+
+  final result = <Vector2>[points.first];
+  for (final p in points.skip(1)) {
+    if (p.distanceTo(result.last) >= minDistance) {
+      result.add(p);
+    }
+  }
+  // 마지막 점이 경계 밖으로 막 벗어난 짧은 구간도 유지한다.
+  if (result.last != points.last) result.add(points.last);
+  return result;
+}
+
+List<Vector2> smoothPoints(
+  List<Vector2> pts, {
+  int window = 3,
+}) {
+  final smoothed = <Vector2>[];
+
+  for (int i = 0; i < pts.length; i++) {
+    // 양끝을 평균내면 도형을 관통한 경로가 내부에서 끝나는 경로로 짧아진다.
+    if (i == 0 || i == pts.length - 1) {
+      smoothed.add(pts[i].clone());
+      continue;
+    }
+    Vector2 sum = Vector2.zero();
+    int count = 0;
+
+    for (int j = i - window; j <= i + window; j++) {
+      if (j >= 0 && j < pts.length) {
+        sum += pts[j];
+        count++;
+      }
+    }
+    smoothed.add(sum / count.toDouble());
+  }
+  return smoothed;
+}
+
 bool isStraightLine(List<Vector2> path) {
   if (path.length < 2) return false;
 

@@ -48,8 +48,9 @@ flutter test --no-pub
 ```
 
 The lint configuration includes `package:flutter_lints/flutter.yaml`.
-The tracked tests cover gameplay gestures, coordinate alignment, movement,
-rectangle angle parsing, and the rewarded ad lifecycle. The ad test uses
+The tracked tests cover gameplay gestures, coordinate alignment, movement
+(including horizontal and vertical parabolic launches), rectangle angle
+parsing, and the rewarded ad lifecycle. The ad test uses
 mocked native channels for consent, connectivity, presentation locking,
 duplicate callbacks, and preparing the next ad. The `test/` ignore rule applies
 to new, untracked tests.
@@ -71,8 +72,10 @@ unrelated movement effect is active.
 - Settings, including audio, language, and animated gesture tutorials
 
 Stage selection shows locked stages in gray and refreshes their lock state
-when the player returns. Stage 1 also has one-time introductions to forbidden
-shapes, ordered shapes, and the mission timer.
+when the player returns. Stage 7 is always selectable and uses its rocket
+artwork. An early Stage 7 clear leaves the prior unlock progress intact.
+Stage 1 has one-time introductions to forbidden shapes, ordered shapes, and
+the mission timer.
 
 ## Gameplay Rules
 
@@ -197,7 +200,11 @@ Supported movement commands:
 - `B(x, y, speed)`: rebound movement toward a direction point, reflecting off play-area walls
 - `C(radius, degreesPerSecond)`: clockwise circular movement
 - `CC(radius, degreesPerSecond)`: counterclockwise circular movement
-- `P(vx, vy, gravity)`: parabolic launch; see [P command](docs/parabola-movement.md)
+- `P(vx, vy, gravity)`: vertical parabolic launch. Positive `vy` and `gravity`
+  launch upward and return downward. Negative values reverse both directions.
+  Stage 5 Mission 7 uses the downward launch.
+- `PX(vx, vy, gravity)`: horizontal parabolic launch. A shape enters from
+  either side and exits on that same side. See the [P and PX commands](docs/parabola-movement.md).
 - `L(x1, y1, x2, y2, speed)`: move repeatedly between two points
 - `M(angle, speed, stopY)`: legacy movement toward the specified Y
 - `D(visible, hidden)`: fade in for the first 20% of the visible interval,
@@ -213,10 +220,9 @@ Supported movement commands:
 - `Wait n`: before the movement, delays its start by `n` seconds; between two
   `Z` legs, holds the shape in place for `n` seconds. `Wait RND(a,b)` samples
   a new delay on each repeated visit
-- `Disappear(n)`: fades the shape out and removes it `n` seconds after its `Z`
-  path ends (for `B`/`C`/`D`/`DR`/`L`/`M` and `Repeat`/`Back` paths, `n`
-  seconds after the movement starts); no penalty or reward, and it no longer
-  blocks `Wait 0`
+- `Disappear(n)`: fades and removes the shape without a penalty or reward.
+  The countdown starts when a finite `Z` path ends, or when other movement
+  starts. The removed shape no longer blocks `Wait 0`.
 
 Timing lines share the movement cell, one command per line:
 
@@ -280,10 +286,16 @@ Disappear(3)
   behaviors shared by stage and endless mode. The individual commands live
   alongside it.
 - `functions/play_coordinates.dart` converts coordinates.
-  `functions/gesture_geometry.dart` handles path intersections and slice
-  calculations.
+  `functions/gesture_geometry.dart` handles path filtering, smoothing,
+  intersections, and slice calculations. The game caches the visible gesture
+  dashes until the input changes.
+- `components/game_timer_component.dart` reuses the timer outline until its
+  dimensions change.
 - `services/sheet_service.dart` fetches and parses stage data.
   `services/random_context.dart` tracks unique random values within a wave.
+- `services/audio_manager.dart` plays one-shot effects without per-frame
+  position queries. Background-music transitions and sustained effects retain
+  their playback-position handling.
 
 The packaged background is `assets/menu/common/noise_texture.webp`. Its
 original PNG is archived at `assets/source/noise_texture.png` outside the
@@ -448,3 +460,17 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
 - Before delivery, `flutter analyze --no-pub` reported no issues and all 11
   tests passed with `flutter test --no-pub --reporter expanded`. The suite
   includes rectangle angle parsing and Stage 4 Mission 3 wave progression.
+
+## Maintenance check for 2026-12-02
+
+- Removed unused screen dimensions, stage counters, and drag-circle
+  state from the game. Gesture input and stage index validation remain in use.
+- On a Galaxy M33 at 120 Hz, a separate Flutter profile build measured the
+  24-circle scene twice per condition. Disabling playback-position queries
+  for one-shot effects reduced UI frame time p95 from 5.46–5.50 ms to
+  2.37–2.44 ms and frames exceeding the 8.33 ms UI or raster budget from
+  34/1,353 to 5/1,422. The comparison isolates the position queries.
+- Before rebasing the local changes onto the latest `origin/main`,
+  `flutter analyze --no-pub` reported no issues and all 12 tests passed with
+  `flutter test --no-pub --reporter expanded`. The movement regression covers
+  `P` and `PX` entry and exit on all four edges.
