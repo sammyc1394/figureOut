@@ -377,10 +377,8 @@ class RectangleShape extends PositionComponent
     debugPrint("=== slice check : $isSliced ============");
     if (isSliced) {
       applyValidInteraction();
-      if (count >= 1) {
-        AudioManager.instance.playRectangleHit();
-      } else {
-        AudioManager.instance.playRectanglePop();
+      if (count < 1) {
+        AudioManager.instance.playRectanglePop(b.x - a.x, b.y - a.y);
       }
     } else {
       onForbiddenTouch?.call();
