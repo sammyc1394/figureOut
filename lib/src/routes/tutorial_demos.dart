@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
@@ -295,13 +296,17 @@ Widget _hand(Offset tip, {double press = 0, double opacity = 1}) {
   const w = 44.0;
   return Positioned(
     left: tip.dx - w * 0.09,
-    top: tip.dy - 3, // the sprite's soft top edge sits ~3px above the visible tip
+    top: tip.dy - 3,
     child: Opacity(
       opacity: _c01(opacity),
       child: Transform.scale(
         scale: 1 - 0.15 * press,
         alignment: const Alignment(-0.82, -1),
-        child: Image.asset('assets/tutorial_hand.png', width: w),
+        child: SvgPicture.asset(
+          tutorialHandAsset,
+          width: w,
+          height: w / tutorialHandAspectRatio,
+        ),
       ),
     ),
   );

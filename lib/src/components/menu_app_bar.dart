@@ -135,17 +135,28 @@ class _MenuappbarState extends State<Menuappbar> {
           mainAxisSize: MainAxisSize.min,
           children: [
             // 하트 아이콘 5개
-            ...List.generate(maxHearts, (i) => Padding(
-              padding: const EdgeInsets.only(right: 2.8),
-              child: SvgPicture.asset(
-                i < _hearts
-                    ? 'assets/menu/common/Heart_full.svg'
-                    : 'assets/menu/common/Heart_empty.svg',
-                width: 28.8,
-                height: 28.8,
-                fit: BoxFit.contain,
+            Flexible(
+              child: FittedBox(
+                alignment: Alignment.centerLeft,
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  children: List.generate(
+                    maxHearts,
+                    (i) => Padding(
+                      padding: const EdgeInsets.only(right: 2.8),
+                      child: SvgPicture.asset(
+                        i < _hearts
+                            ? 'assets/menu/common/Heart_full.svg'
+                            : 'assets/menu/common/Heart_empty.svg',
+                        width: 28.8,
+                        height: 28.8,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            )),
+            ),
             const SizedBox(width: 6),
             // FULL 또는 카운트다운 배지
             Stack(
@@ -173,6 +184,7 @@ class _MenuappbarState extends State<Menuappbar> {
                 ),
               ],
             ),
+            const SizedBox(width: 8),
           ],
         ),
       ),

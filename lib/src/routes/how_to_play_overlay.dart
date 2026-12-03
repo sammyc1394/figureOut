@@ -225,9 +225,11 @@ Widget _buildGesture(String label, double iconSize) {
 }
 
 Widget _hand(double iconSize) {
-  return Image.asset(
-    'assets/tutorial_hand.png',
-    width: iconSize * 2,
+  final width = iconSize * 2;
+  return SvgPicture.asset(
+    tutorialHandAsset,
+    width: width,
+    height: width / tutorialHandAspectRatio,
   );
 }
 

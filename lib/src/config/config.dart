@@ -26,6 +26,8 @@ const bgColor = 0xFFF2EFE6;
 const darkBgColor = 0xFF1E1C18;
 
 const grainTexture = 'assets/menu/common/noise_texture.webp';
+const tutorialHandAsset = 'assets/menu/common/tutorial_hand.svg';
+const tutorialHandAspectRatio = 40 / 35;
 
 // Enums
 enum StageResult { success, fail, cancelled }

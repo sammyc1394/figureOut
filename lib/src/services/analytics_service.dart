@@ -70,20 +70,4 @@ class AnalyticsService {
 
     _amplitude?.setUserId(userId);
   }
-
-  Future<void> flush() async {
-    if (kDebugMode) {
-      debugPrint('[Analytics] flush');
-    }
-
-    await _amplitude?.flush();
-  }
-
-  Future<void> reset() async {
-    if (kDebugMode) {
-      debugPrint('[Analytics] reset');
-    }
-
-    await _amplitude?.reset();
-  }
 }

@@ -50,8 +50,9 @@ flutter test --no-pub --reporter expanded
 
 The lint configuration includes `package:flutter_lints/flutter.yaml`.
 The tracked tests cover gameplay gestures, coordinate alignment, movement
-(including horizontal and vertical parabolic launches), rectangle angle
-parsing, and the rewarded ad lifecycle. The ad test uses
+(including circular motion, blinking, and horizontal and vertical parabolic
+launches), rectangle angle parsing, slice sound selection, and the rewarded ad
+lifecycle. The ad test uses
 mocked native channels for consent, connectivity, presentation locking,
 duplicate callbacks, and preparing the next ad. The `test/` ignore rule applies
 to new, untracked tests.
@@ -263,9 +264,10 @@ Disappear(3)
 - Figma layout reference and logical web preview: `375 x 812`. The
   preview scales uniformly to fit the available panel.
 - Mobile uses the available screen size and requests portrait-up orientation.
-- Keep mobile touch targets at least `44 x 44`
-- Avoid system font scaling breaking the UI
-- Preserve smooth FPS and avoid unnecessary memory churn
+- Design touch targets for at least 48 × 48 dp on Android and 44 × 44 pt on iOS.
+- App-owned Flutter text uses its authored size regardless of system font
+  scaling. Native system prompts use the operating system's settings.
+- Preserve smooth frame pacing and avoid unnecessary memory churn.
 - The start title uses 98-unit Gaegu Light from a bundled title-only subset.
   Decorative shapes stay at their authored positions. Body text and gameplay
   numbers use Regular, with Bold retained on the 15-unit popup text and
@@ -277,7 +279,12 @@ Disappear(3)
 - Mission tiles have a 10-unit corner radius. Pause, result, and no-hearts
   panels have a 20-unit corner radius on their reference frames.
 - Mission result popups use a parchment panel, shared blue ribbon, and blue
-  action pill buttons. The failed Continue button includes a 27 × 17 AD badge.
+  action pill buttons. Failure explanations wrap and the AD badge grows to
+  fit its label. The panel expands for longer translations and scrolls when
+  the available height is too small.
+- The tutorial gesture overlay and animated demos share a temporary vector
+  hand icon. The original PNG is archived at
+  `assets/source/tutorial_hand.png`, outside the Flutter asset declarations.
 - The gameplay timer uses a thin green bar and briefly flashes red for a time
   penalty. The top-right counter shows the remaining shape types and counts.
 - Triangle sizing follows the artwork's aspect ratio. Rectangle artwork keeps
@@ -492,8 +499,8 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
 
 - The Figma comparison in the web preview covered Stage 1 and Stage 2
   selection, page indicator navigation, and the failure popup and retry.
-  The clear popup was compared in source only. The subsequent typography and
-  artwork rendering changes have no visual preview or device QA record.
+  At that point the clear popup was compared in source only. The device
+  comparison and later source fixes are recorded below.
 - The current stage PNGs use a higher-quality scaling filter. High-resolution
   stage artwork, the tutorial hand, and the revised hand-drawn assets still
   need the artist's source files before replacement can be verified.
@@ -502,3 +509,38 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
 - Before syncing with the newer upstream audio changes, `flutter analyze
   --no-pub` reported no issues and all 12 tests passed with `flutter test
   --no-pub --reporter expanded`.
+
+## Android UI QA follow-up for 2026-12-03
+
+- The local Android QA APK was built from `71910ef` as version 1.0.0 (85)
+  with the isolated application ID `com.sunnyinnolab.figureout.qa`. The APK
+  contained Google's rewarded demo ad unit and UMP 3.1.0. The one-minute
+  reward override was inapplicable because ads grant consumable hearts or
+  mission continuation.
+- The installed APK matched the delivered binary on the Galaxy M33.
+  Device QA exercised the start screen, stage swipes and page indicators,
+  mission selection, pause and resume, failure and retry, and the Stage 1
+  Mission 1 clear screen and Next button. Ad delivery and the consent prompt
+  were outside that device check.
+- On Galaxy M33 (Android 16, system font size 170%), QA build 85 showed
+  clipped failure-popup text and an overlapping stage-lock control and heart
+  badge. The app root now uses authored text sizes, the result panel expands
+  for wrapped translations and scrolls when needed, and the header gives the
+  heart badge its own space.
+- Long rectangles now render adjacent artwork bands within shared hard
+  boundaries to address the seam seen in Stage 5 Mission 3. The same sprite
+  and proportional ends are used for horizontal and vertical rectangles.
+- Both tutorial views use a temporary vector redraw of the hand icon. The
+  original PNG is preserved in `assets/source/`. The stage illustrations and
+  final hand artwork still need the artist's source files. The layout and
+  artwork fixes following device QA have not yet been verified on a new APK.
+
+## Dependency and resource maintenance for 2026-12-03
+
+- Removed twelve unused keys from the bundled translation
+  map and two unused Amplitude service methods, `flush` and `reset`.
+- Synchronized the lockfile with the existing `ringer_mode` declaration.
+  `flutter pub get --offline` resolved version 1.0.2 and kept the other
+  dependency versions.
+- `flutter analyze --no-pub` reported no issues. All 13 tests passed with
+  `flutter test --no-pub --reporter expanded`.

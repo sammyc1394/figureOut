@@ -83,8 +83,8 @@ assets/
 | `menu/common/` | 여러 화면에서 함께 쓰는 UI 요소 | `Heart_full.svg`, `Result_card.svg`, `Pause_button_blue.svg`, `noise_texture.webp` |
 | `menu/mission/` | 미션 선택 화면 전용 | `Star_gold_left.svg`, `Star_blue_center.svg` |
 | `menu/stage/` | 스테이지 선택 화면 전용 | `stage_1.png`, `stage_name_outline.png` |
-| `source/` | 보관용 원본. `pubspec.yaml`에 등록하지 않는다. | `noise_texture.png` |
-| 루트 | 기존에 루트에 있던 UI 이미지, 텍스처. **새 에셋은 루트에 추가하지 않는다** | `tutorial_hand.png` |
+| `source/` | 보관용 원본. `pubspec.yaml`에 등록하지 않는다. | `noise_texture.png`, `tutorial_hand.png` |
+| 루트 | 기존에 루트에 있던 UI 이미지, 텍스처. **새 에셋은 루트에 추가하지 않는다** | `HeartBox_outline.png` |
 
 ### 에셋 규칙
 
@@ -99,6 +99,8 @@ assets/
 - 에셋을 삭제하거나 이동할 때는 `lib/`에서 해당 경로를 참조하는 곳이 없는지 먼저 검색한다.
 
 공용 배경 질감은 `menu/common/noise_texture.webp`를 사용한다. `source/noise_texture.png` 원본은 바이트 그대로 보관한다. Pillow 12.1.1/libwebp 1.6.0에서 무손실, quality 65, method 3, exact 모드로 변환하고 sRGB 프로필을 포함했다. 디코딩한 1875×4060 RGBA 픽셀은 모두 일치하며, 파일 크기는 14,394,422바이트에서 9,236,194바이트로 줄었다.
+
+튜토리얼 조작 안내와 애니메이션은 `menu/common/tutorial_hand.svg`를 공유한다. 기존 손 아이콘의 화면 크기와 배치 기준을 따르는 임시 벡터이며, 기존 PNG는 `source/tutorial_hand.png`에 보관한다.
 
 ## 3. 코드 컨벤션
 

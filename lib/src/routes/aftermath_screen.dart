@@ -54,25 +54,32 @@ class _AftermathOverlayState extends State<AftermathOverlayWidget> {
         color: isSuccess
             ? Colors.black.withValues(alpha: 0.25)
             : const Color(0xFF232323).withValues(alpha: 0.8),
-        child: Center(
+        child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
               final base = constraints.biggest.shortestSide;
-
-              return SizedBox(
-                width: base * _ResultPanel.widthRatio,
-                child: FittedBox(
-                  fit: BoxFit.fitWidth,
-                  child: ListenableBuilder(
-                    listenable: AdManager.instance,
-                    builder: (context, _) => _ResultPanel(
-                      success: isSuccess,
-                      stageLabel: '${widget.stgIndex + 1}-${widget.msnIndex}',
-                      starCount: widget.starCount,
-                      onMenu: widget.onMenu,
-                      onPrimary: isSuccess ? widget.onPlay :
-                          (AdManager.instance.isAdReady ? widget.onContinue : null),
-                      onRetry: widget.onRetry,
+              return Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: SizedBox(
+                    width: base * _ResultPanel.widthRatio,
+                    child: FittedBox(
+                      fit: BoxFit.fitWidth,
+                      child: ListenableBuilder(
+                        listenable: AdManager.instance,
+                        builder: (context, _) => _ResultPanel(
+                          success: isSuccess,
+                          stageLabel: '${widget.stgIndex + 1}-${widget.msnIndex}',
+                          starCount: widget.starCount,
+                          onMenu: widget.onMenu,
+                          onPrimary: isSuccess
+                              ? widget.onPlay
+                              : (AdManager.instance.isAdReady
+                                    ? widget.onContinue
+                                    : null),
+                          onRetry: widget.onRetry,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -109,6 +116,36 @@ class _ResultPanel extends StatelessWidget {
   static const _dir = 'assets/menu/common/';
   static const _ribbon = Color(0xFFE4E0D3);
   static const _emptyStar = Color(0xFFB5B1A8);
+
+  static const _copyWidth = 305.0;
+  static TextStyle get _headingStyle => TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 35,
+    color: Color(0xFF232323),
+    decoration: TextDecoration.none,
+  );
+  static TextStyle get _descriptionStyle => TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.15,
+    color: Color(0xFF232323),
+    decoration: TextDecoration.none,
+  );
+
+  double _textHeight(BuildContext context, String text, TextStyle style) {
+    final defaults = DefaultTextStyle.of(context);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: defaults.style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      textHeightBehavior: defaults.textHeightBehavior,
+      locale: Localizations.maybeLocaleOf(context),
+    )..layout(maxWidth: _copyWidth);
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
 
   Widget _svg(String name, {Color? tint}) => SvgPicture.asset(
         '$_dir$name.svg',
@@ -169,10 +206,25 @@ class _ResultPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final headingStyle = _headingStyle;
+    final descriptionStyle = _descriptionStyle;
+    final heading = i18n.t(success ? 'level_completed' : 'almost_there');
+    final headingTop = success ? 189.18 : 167.18;
+    final headingHeight = math.max(
+      48.0,
+      _textHeight(context, heading, headingStyle),
+    );
+    final description = success ? null : i18n.t('resume_description');
+    final descriptionTop = headingTop + headingHeight;
+    final descriptionBottom = description == null
+        ? descriptionTop
+        : descriptionTop + _textHeight(context, description, descriptionStyle);
+    final extraHeight = math.max(0.0, descriptionBottom + 12 - 260.91);
+
     // Figma 좌표 원점: 리본 왼쪽 위 (12, 235.32)
     return SizedBox(
       width: _w,
-      height: _h,
+      height: _h + extraHeight,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -182,30 +234,29 @@ class _ResultPanel extends StatelessWidget {
             top: 50.69,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
-              child: _svg('Result_card'),
+              child: SvgPicture.asset(
+                '${_dir}Result_card.svg',
+                width: 315.655,
+                height: 292.967 + extraHeight,
+                fit: BoxFit.fill,
+              ),
             ),
           ),
 
-          if (success)
-            // Completed!
-            Positioned(
-              left: 23.5,
-              top: 189.18,
-              width: 305,
-              height: 48,
-              child: Center(
-                child: Text(
-                  i18n.t('level_completed'),
-                  style: TextStyle(
-                    fontFamily: appFontFamily,
-                    fontSize: 35,
-                    color: const Color(0xFF232323),
-                    decoration: TextDecoration.none,
-                  ),
-                ),
+          Positioned(
+            left: 23.5,
+            top: headingTop,
+            width: _copyWidth,
+            height: headingHeight,
+            child: Center(
+              child: Text(
+                heading,
+                textAlign: TextAlign.center,
+                style: headingStyle,
               ),
-            )
-          else ...[
+            ),
+          ),
+          if (description != null) ...[
             Positioned(
               left: 136.18,
               top: 90.13,
@@ -213,38 +264,12 @@ class _ResultPanel extends StatelessWidget {
             ),
             Positioned(
               left: 23.5,
-              top: 167.18,
-              width: 305,
-              height: 48,
-              child: Center(
-                child: Text(
-                  i18n.t('almost_there'),
-                  style: TextStyle(
-                    fontFamily: appFontFamily,
-                    fontSize: 35,
-                    color: const Color(0xFF232323),
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 23.5,
-              top: 214.18,
-              width: 305,
-              height: 20,
-              child: Center(
-                child: Text(
-                  i18n.t('resume_description'),
-                  style: TextStyle(
-                    fontFamily: appFontFamily,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.15,
-                    color: const Color(0xFF232323),
-                    decoration: TextDecoration.none,
-                  ),
-                ),
+              top: descriptionTop,
+              width: _copyWidth,
+              child: Text(
+                description,
+                textAlign: TextAlign.center,
+                style: descriptionStyle,
               ),
             ),
           ],
@@ -252,7 +277,7 @@ class _ResultPanel extends StatelessWidget {
           // Next / Continue
           Positioned(
             left: 99.68,
-            top: 260.91,
+            top: 260.91 + extraHeight,
             width: 151.1,
             height: 47.1,
             child: GestureDetector(
@@ -290,23 +315,27 @@ class _ResultPanel extends StatelessWidget {
                   else ...[
                     Positioned(
                       left: 12.32,
-                      top: 16.09,
+                      top: 0,
+                      bottom: 0,
                       width: 27,
-                      height: 17,
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF232323),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          'AD',
-                          style: TextStyle(
-                            fontFamily: appFontFamily,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w400,
-                            color: _ribbon,
-                            decoration: TextDecoration.none,
+                      child: Center(
+                        child: Container(
+                          width: 27,
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF232323),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            'AD',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: appFontFamily,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w400,
+                              color: _ribbon,
+                              decoration: TextDecoration.none,
+                            ),
                           ),
                         ),
                       ),
@@ -338,8 +367,14 @@ class _ResultPanel extends StatelessWidget {
           ),
 
           // 나가기 / 다시하기
-          _tapIcon('Result_exit', 44.16, 266.5, 31.947, 33.794, -1.95, -3.48, onMenu),
-          _tapIcon('Result_replay', 272.56, 266.5, 31.895, 33.794, -2.87, -3.0, onRetry),
+          _tapIcon(
+            'Result_exit', 44.16, 266.5 + extraHeight,
+            31.947, 33.794, -1.95, -3.48, onMenu,
+          ),
+          _tapIcon(
+            'Result_replay', 272.56, 266.5 + extraHeight,
+            31.895, 33.794, -2.87, -3.0, onRetry,
+          ),
 
           // 별 (왼쪽 → 가운데 → 오른쪽)
           if (success) ...[

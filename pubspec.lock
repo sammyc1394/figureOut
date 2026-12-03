@@ -520,6 +520,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.8"
+  ringer_mode:
+    dependency: "direct main"
+    description:
+      name: ringer_mode
+      sha256: "9157f52844425f2e43a115d33b98ba4f6875309fbaef4097ca7c82661b8d67f7"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.2"
   shared_preferences:
     dependency: "direct main"
     description:

@@ -312,29 +312,60 @@ class RectangleShape extends PositionComponent
     final isHorizontal = rect.width > rect.height;
     final width = isHorizontal ? rect.height : rect.width;
     final height = isHorizontal ? rect.width : rect.height;
-    final scale = math.min(width / image.width, height / image.height);
+    final imageWidth = image.width.toDouble();
+    final imageHeight = image.height.toDouble();
+    final widthScale = width / imageWidth;
+    final heightScale = height / imageHeight;
+    final stretchVertically = widthScale <= heightScale;
+    final scale = math.min(widthScale, heightScale);
+    final sourceLength = stretchVertically ? imageHeight : imageWidth;
+    final length = stretchVertically ? height : width;
+    final firstCut = (sourceLength / 4).roundToDouble();
+    final secondCut = (sourceLength * 3 / 4).roundToDouble();
+    final start = -length / 2;
+    final sourceEdges = [0.0, firstCut, secondCut, sourceLength];
+    final edges = [
+      start,
+      start + firstCut * scale,
+      -start - (sourceLength - secondCut) * scale,
+      -start,
+    ];
 
-    // Let the middle stretch while the hand-drawn ends keep their proportions.
-    final center = Rect.fromLTRB(
-      (image.width / 4).roundToDouble(),
-      (image.height / 4).roundToDouble(),
-      (image.width * 3 / 4).roundToDouble(),
-      (image.height * 3 / 4).roundToDouble(),
-    );
+    Rect band(double from, double to, double left, double right) =>
+        stretchVertically
+            ? Rect.fromLTRB(left, from, right, to)
+            : Rect.fromLTRB(from, left, to, right);
+
+    final sourceCross = stretchVertically ? imageWidth : imageHeight;
+    final cross = stretchVertically ? width : height;
     canvas.save();
     canvas.translate(rect.center.dx, rect.center.dy);
     if (isHorizontal) canvas.rotate(math.pi / 2);
-    canvas.scale(scale);
-    canvas.drawImageNine(
-      image,
-      center,
-      Rect.fromCenter(
-        center: Offset.zero,
-        width: width / scale,
-        height: height / scale,
-      ),
-      paint,
-    );
+    for (var i = 0; i < 3; i++) {
+      final from = edges[i];
+      final to = edges[i + 1];
+      final sourceFrom = sourceEdges[i];
+      final sourceTo = sourceEdges[i + 1];
+      final bandScale = (to - from) / (sourceTo - sourceFrom);
+      final before = i == 0 ? 0.0 : 1.0;
+      final after = i == 2 ? 0.0 : 1.0;
+      canvas.save();
+      // Draw across internal cuts, then hard-clip the shared edge so there
+      // is no transparent seam and fading never blends a band twice.
+      canvas.clipRect(band(from, to, -cross, cross), doAntiAlias: false);
+      canvas.drawImageRect(
+        image,
+        band(sourceFrom - before, sourceTo + after, 0, sourceCross),
+        band(
+          from - before * bandScale,
+          to + after * bandScale,
+          -cross / 2,
+          cross / 2,
+        ),
+        paint,
+      );
+      canvas.restore();
+    }
     canvas.restore();
   }
 

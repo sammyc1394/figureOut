@@ -324,14 +324,13 @@ class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserve
             routerConfig: _router,
             debugShowCheckedModeBanner: false,
             title: "figure out",
-            builder: kIsWeb
-                ? (context, child) => MediaQuery(
-                      data: MediaQuery.of(context).copyWith(
-                        size: _webPreviewSize,
-                      ),
-                      child: child!,
-                    )
-                : null,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                size: kIsWeb ? _webPreviewSize : null,
+                textScaler: TextScaler.noScaling,
+              ),
+              child: child!,
+            ),
             theme: ThemeData(
               brightness: dark ? Brightness.dark : Brightness.light,
               scaffoldBackgroundColor: Color(dark ? darkBgColor : bgColor),
