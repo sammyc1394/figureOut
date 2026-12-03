@@ -6,10 +6,11 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
+import 'package:ringer_mode/ringer_mode.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Why BGM is held back. BGM is audible only while none of these is active.
-enum BgmSuspendReason { app, ad, pause }
+enum BgmSuspendReason { app, ad, pause, silent }
 
 /// Central Audio Manager for BGM and Sound Effects (SFX)
 class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
@@ -56,6 +57,10 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
   void resumeBgm(BgmSuspendReason reason) {
     if (_bgmSuspended.remove(reason)) unawaited(_applyBgmSuspension());
   }
+
+  void _setRingerMode(RingerMode mode) => mode == RingerMode.normal
+      ? resumeBgm(BgmSuspendReason.silent)
+      : suspendBgm(BgmSuspendReason.silent);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -110,6 +115,14 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
       await AudioPlayer.global.setAudioContext(AudioContext(
         iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
       ));
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      // Android keeps media audible in silent/vibrate mode, so follow the ringer mode ourselves.
+      _setRingerMode(await RingerModeService.getRingerMode());
+      RingerModeService.ringerModeStream.listen(
+        _setRingerMode,
+        onError: (Object error) => debugPrint('[Audio] Ringer mode stream failed: $error'),
+      );
     }
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getString(_preferencesKey);
