@@ -377,7 +377,7 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
     return 'pop_rectangle_$direction.mp3';
   }
 
-  /// Rectangle break. [dx], [dy] are the swipe from its start to its end.
+  /// Rectangle cut, whether or not HP remains. [dx], [dy] are the swipe from its start to its end.
   Future<void> playRectanglePop(double dx, double dy) =>
       _playRectangleStaggered(rectangleSoundFor(dx, dy));
 
