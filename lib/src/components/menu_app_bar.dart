@@ -1,3 +1,4 @@
+import '../services/heart_service.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -71,29 +72,29 @@ class _MenuappbarState extends State<Menuappbar> {
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    int hearts = (prefs.getInt('hearts') ?? maxHearts).clamp(0, maxHearts);
+    int hearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(0, maxHearts);
     int secondsUntilNext = 0;
 
     if (hearts < maxHearts) {
-      int? nextTimeMs = prefs.getInt('next_heart_time');
+      int? nextTimeMs = prefs.getInt(HeartService.nextHeartKey);
 
       if (nextTimeMs == null) {
         // 타이머 시작
         nextTimeMs = now + heartRefillIntervalSec * 1000;
-        await prefs.setInt('next_heart_time', nextTimeMs);
+        await prefs.setInt(HeartService.nextHeartKey, nextTimeMs);
       } else if (now >= nextTimeMs) {
         // 쌓인 하트 한꺼번에 지급
         final elapsed = now - nextTimeMs;
         final toAdd = (elapsed ~/ (heartRefillIntervalSec * 1000)) + 1;
         final actualAdded = toAdd.clamp(0, maxHearts - hearts);
         hearts = hearts + actualAdded;
-        await prefs.setInt('hearts', hearts);
+        await prefs.setInt(HeartService.heartsKey, hearts);
 
         if (hearts < maxHearts) {
           nextTimeMs = nextTimeMs + actualAdded * heartRefillIntervalSec * 1000;
-          await prefs.setInt('next_heart_time', nextTimeMs);
+          await prefs.setInt(HeartService.nextHeartKey, nextTimeMs);
         } else {
-          await prefs.remove('next_heart_time');
+          await prefs.remove(HeartService.nextHeartKey);
           nextTimeMs = null;
         }
       }

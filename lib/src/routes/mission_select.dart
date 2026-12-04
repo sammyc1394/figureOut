@@ -1,3 +1,4 @@
+import '../services/codex_reward_preview.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -230,9 +231,10 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                               try {
                               // 하트 0개면 입장 차단
                               final prefs = await SharedPreferences.getInstance();
-                              final hearts = (prefs.getInt('hearts') ?? maxHearts).clamp(0, maxHearts);
+                              final hearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(0, maxHearts);
                               if (!mounted || !context.mounted) return;
                               if (hearts <= 0) {
+                                var previewRewardAccepted = false;
                                 showGeneralDialog(
                                   context: context,
                                   barrierDismissible: false,
@@ -243,6 +245,18 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                                     child: NoHeartsOverlay(
                                       onClose: () => Navigator.of(ctx).pop(),
                                       onWatchAd: () {
+                                        if (codexRewardPreview) {
+                                          if (previewRewardAccepted) return;
+                                          previewRewardAccepted = true;
+                                          Navigator.of(ctx).pop();
+                                          WidgetsBinding.instance.scheduleFrameCallback((_) {
+                                            if (!mounted) return;
+                                            AdManager.instance.showRewardedAd(
+                                              onUserEarnedReward: () => unawaited(HeartService.addHeart()),
+                                            );
+                                          });
+                                          return;
+                                        }
                                         AdManager.instance.showRewardedAd(
                                           onUserEarnedReward: () {
                                             unawaited(HeartService.addHeart());

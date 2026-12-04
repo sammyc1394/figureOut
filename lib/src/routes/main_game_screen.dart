@@ -1,3 +1,4 @@
+import '../services/heart_service.dart';
 import 'package:figureout/src/services/logger_service.dart';
 
 import 'package:figureout/src/game_modes/one_second_game.dart';
@@ -117,18 +118,18 @@ class _MainGameScreenState extends State<MainGameScreen> with WidgetsBindingObse
 
   Future<void> _decreaseHeartOnStart() async {
     final prefs = await SharedPreferences.getInstance();
-    int currentHearts = (prefs.getInt('hearts') ?? maxHearts).clamp(0, maxHearts);
+    int currentHearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(0, maxHearts);
 
     if (currentHearts > 0) {
       currentHearts -= 1;
-      await prefs.setInt('hearts', currentHearts);
+      await prefs.setInt(HeartService.heartsKey, currentHearts);
 
       // 하트 타이머가 없으면 시작
       if (currentHearts < maxHearts) {
-        final nextHeartTime = prefs.getInt('next_heart_time');
+        final nextHeartTime = prefs.getInt(HeartService.nextHeartKey);
         if (nextHeartTime == null) {
           await prefs.setInt(
-            'next_heart_time',
+            HeartService.nextHeartKey,
             DateTime.now().millisecondsSinceEpoch + heartRefillIntervalSec * 1000,
           );
         }

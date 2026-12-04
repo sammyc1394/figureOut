@@ -1,5 +1,6 @@
 import 'ad_network.dart';
 import 'audio_manager.dart';
+import 'codex_reward_preview.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -52,8 +53,10 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
   bool get privacyOptionsRequired => _privacyRequired;
   bool get privacyOptionsAvailable =>
       _privacyRequired && !_consentBusy && !_showing && _foreground;
-  bool get isAdReady => _canLoad && !_showing && _rewardedAd != null &&
-      _adAge != null && _adAge!.elapsed < _maxAge;
+  bool get isAdReady => codexRewardPreview
+      ? _foreground && !_showing
+      : _canLoad && !_showing && _rewardedAd != null &&
+          _adAge != null && _adAge!.elapsed < _maxAge;
 
   void _expireCachedAd() {
     if (_adAge == null || _adAge!.elapsed < _maxAge) return;
@@ -258,6 +261,25 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
     VoidCallback? onAdClosed,
     VoidCallback? onAdUnavailable,
   }) {
+    if (codexRewardPreview) {
+      if (!isAdReady) {
+        onAdUnavailable?.call();
+        return;
+      }
+      _showing = true;
+      notifyListeners();
+      try {
+        onUserEarnedReward();
+      } finally {
+        // Keep repeated clicks out until the current overlay has updated.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _showing = false;
+          notifyListeners();
+        });
+        onAdClosed?.call();
+      }
+      return;
+    }
     _expireCachedAd();
     final ad = _rewardedAd;
     if (!isAdReady || ad == null) {

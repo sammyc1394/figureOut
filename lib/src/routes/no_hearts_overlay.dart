@@ -1,3 +1,4 @@
+import '../services/heart_service.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -52,8 +53,8 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    final hearts = (prefs.getInt('hearts') ?? maxHearts).clamp(0, maxHearts);
-    final nextHeartTime = prefs.getInt('next_heart_time');
+    final hearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(0, maxHearts);
+    final nextHeartTime = prefs.getInt(HeartService.nextHeartKey);
 
     int secondsUntilFull = 0;
     if (hearts < maxHearts && nextHeartTime != null) {
