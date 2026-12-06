@@ -342,6 +342,13 @@ The bottom-to-top rectangle slice clip is
 trimmed and the remaining decoded samples were preserved in the FLAC.
 The original MP3 is archived at `assets/source/pop_rectangle_bt.mp3`.
 
+The pentagon hold intro uses `assets/audio/pop_pentagon_hold_onset.flac`.
+It adds harmonics from the original sound during the first 183 ms so the
+start is easier to hear on phone speakers. The intro is still five seconds
+long and the decoded audio after 183 ms and the separate sustain loop are
+unchanged. The FLAC is 82,799 bytes. The original 81,127-byte MP3 is preserved
+in `assets/source/pop_pentagon_hold.mp3`.
+
 The packaged background is `assets/menu/common/noise_texture.webp`. Its
 original PNG is archived at `assets/source/noise_texture.png` outside the
 Flutter asset declarations.
@@ -586,7 +593,17 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
   hold-recognition-to-speaker onset from 270.6 to 247.7 ms in eight trials
   per condition. A two-finger check found that the shared loop continued
   after the first release and stopped after the last release.
+- A later Galaxy Jump comparison used the same preloaded player for both
+  intro assets. The median from hold recognition to the sustained sound
+  detected by the microphone fell from 243.1 to 132.6 ms, with seven valid
+  trials per condition. The loop stayed audible when the first finger was
+  released and stopped after the last finger was lifted.
+- The Android QA APK for this audio update is version 1.0.0 (85) with the
+  isolated application ID `com.sunnyinnolab.figureout.qa`. The exported APK
+  was checked for the revised pentagon intro, Google's rewarded demo ad unit,
+  and UMP 3.1.0. The device measurements above came from profile builds.
 - Removed the unused movement behavior `command` API and reused the shared
-  point-in-polygon function for triangle hit tests. The earlier local
-  maintenance run reported no analyzer issues and 14 passing tests, including
+  point-in-polygon function for triangle hit tests. After the pentagon audio
+  update, `flutter analyze --no-pub` reported no issues and
+  `flutter test --no-pub` passed all 14 tests, including
   small-triangle enclosure, short swipes, and obstacle contact.

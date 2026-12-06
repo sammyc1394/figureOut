@@ -62,7 +62,7 @@ lib/
 ```
 assets/
 ├── .env                   # API 키 등 비밀 값 (git 추적 대상 아님, 코드에 값 직접 기재 금지)
-├── audio/                 # BGM(bgm_*.mp3), 도형별 효과음(pop_*.mp3)
+├── audio/                 # BGM(bgm_*.mp3), 도형별 효과음(pop_*.mp3, pop_*.flac)
 ├── fonts/                 # 폰트 파일 (Gaegu, Moulpali)
 ├── shapes/                # 게임 도형 이미지 (Circle_3x.png, Hexagon_3x.png 등)
 ├── source/                # 앱 패키지에 포함하지 않는 원본 에셋

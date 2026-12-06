@@ -111,7 +111,7 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   final _TailSustainPlayer _pentagonHold = _TailSustainPlayer(
-    introAsset: 'audio/pop_pentagon_hold.mp3',
+    introAsset: 'audio/pop_pentagon_hold_onset.flac',
     loopAsset: 'audio/pop_pentagon_hold_loop.mp3',
     androidIntroDuration: const Duration(seconds: 5),
   );
@@ -528,9 +528,7 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
-/// Plays [introAsset] fully once, then crossfades into [loopAsset] which
-/// keeps looping. The loop files are pre-processed with acrossfade so hard
-/// seek-clicks are avoided.
+/// Rotates through preloaded players for short effects that can overlap.
 class _PreparedEffect {
   final players = <AudioPlayer>[];
   final _pending = <AudioPlayer, Future<void>>{};
@@ -558,6 +556,7 @@ class _PreparedEffect {
   }
 }
 
+/// Plays an intro and crossfades into a preprocessed sustain loop near its end.
 class _TailSustainPlayer {
   _TailSustainPlayer({
     required this.introAsset,
