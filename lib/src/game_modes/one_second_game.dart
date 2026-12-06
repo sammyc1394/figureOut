@@ -50,8 +50,25 @@ import 'package:figureout/src/routes/route_args.dart';
 import 'package:figureout/src/services/stage_lock_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _GameTapDispatcher extends MultiTapDispatcher {
+  @override
+  ComponentKey get key => const MultiTapDispatcherKey();
+
+  @override
+  double get longTapDelay => 0.2;
+
+  @override
+  void onTapDown(TapDownEvent event) {
+    event.continuePropagation = true;
+    super.onTapDown(event);
+    if (event.continuePropagation) {
+      (game as OneSecondGame)._handleBackgroundTap(event);
+    }
+  }
+}
+
 class OneSecondGame extends FlameGame
-    with DragCallbacks, CollisionCallbacks, TapCallbacks {
+    with DragCallbacks, CollisionCallbacks {
   // ← 이것 추가 {
   final BuildContext navigatorContext;
   final List<StageData> stages;
@@ -259,7 +276,7 @@ class OneSecondGame extends FlameGame
 
   // gestures
   final List<Vector2> _userPath = [];
-  List<Path>? _gestureDashes;
+  Path? _gestureDashes;
   final Paint _gesturePathPaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeWidth = 4
@@ -350,6 +367,9 @@ class OneSecondGame extends FlameGame
   Future<void> onLoad() async {
     await super.onLoad();
     if (!navigatorContext.mounted) return;
+
+    // Preserve Flame's per-pointer cancellation while shortening the hold threshold.
+    add(_GameTapDispatcher());
 
     screenArea = RectangleComponent(
       position: Vector2(size.x / 2, size.y / 2),
@@ -468,11 +488,7 @@ class OneSecondGame extends FlameGame
     });
   }
 
-  @override
-  void onTapDown(TapDownEvent event) {
-    // super.onTapDown(event);
-    event.continuePropagation = true; // refresh 등 다른 컴포넌트 동작하기 위해 터치이벤트 전달
-
+  void _handleBackgroundTap(TapDownEvent event) {
     final tapPos = event.canvasPosition;
     final now = DateTime.now().millisecondsSinceEpoch.toDouble();
 
@@ -650,6 +666,10 @@ class OneSecondGame extends FlameGame
 
       _selectedStageIndex = stageIndex;
       _selectedMissionIndex = missionIndex;
+      timerBar.setMissionLabel(
+        stageNumber: stageIndex + 1,
+        missionNumber: missionIndex,
+      );
 
       _isContinuing = false; // Fresh start
 
@@ -946,7 +966,11 @@ class OneSecondGame extends FlameGame
     required EnemyData enemy,
     required Vector2 Function(Vector2) flipY,
     required Vector2 Function(Vector2, double, {bool clampInside}) toPlayArea,
-    required ShapeBehavior? Function(String movement, Vector2 actPosition) checkBehavior,
+    required ShapeBehavior? Function(
+      String movement,
+      Vector2 actPosition, {
+      double? offscreenExitPenalty,
+    }) checkBehavior,
   }) {
     // 1. 도형 & 사이즈 파싱
     String shapeType = "";
@@ -1039,6 +1063,7 @@ class OneSecondGame extends FlameGame
     final behavior = checkBehavior(
       enemy.movement,
       actPosition,
+      offscreenExitPenalty: enemy.offscreenExitPenalty,
     );
 
     // 7. PreparedEnemy 생성
@@ -1351,13 +1376,23 @@ class OneSecondGame extends FlameGame
     timerRectWorld: () => timerBar.toRect(),
     blinkingMap: blinkingMap,
     onDisappear: _disappearShape,
-    onParabolaMiss: (shape) {
-      if (!_isDarkShape(shape)) applyTimePenalty(3);
+    onParabolaMiss: (shape, offscreenExitPenalty) {
+      if (offscreenExitPenalty != null && !_isDarkShape(shape)) {
+        applyTimePenalty(offscreenExitPenalty);
+      }
     },
   );
 
-  ShapeBehavior? checkBehavior(String raw, Vector2 actPosition) {
-    return _movementParser.parse(raw, actPosition);
+  ShapeBehavior? checkBehavior(
+    String raw,
+    Vector2 actPosition, {
+    double? offscreenExitPenalty,
+  }) {
+    return _movementParser.parse(
+      raw,
+      actPosition,
+      offscreenExitPenalty: offscreenExitPenalty,
+    );
   }
 
   // Disappear(n): shape removes itself — leaves the wave with no penalty/reward.
@@ -1944,53 +1979,28 @@ class OneSecondGame extends FlameGame
   }
 
   // ==== gestures detect ======================================================================================
-  bool _isPathClosed(List<Vector2> path) {
-  if (path.length < 5) return false;
+  static const double _defaultEnclosureArea = 8000;
 
-  const double minLength = 80;
-  const double minArea = 8000;   // 이 값 조절 가능
-
-  // 전체 길이
-  double length = 0;
-  for (int i = 0; i < path.length - 1; i++) {
-    length += path[i].distanceTo(path[i + 1]);
-  }
-
-  if (length < minLength) return false;
-
-  final area = gesture_geometry.calculatePolygonArea(path);
-
-  if (area < minArea) {
-    debugPrint("Path area too small: $area");
-    return false;
-  }
-
-  return true;
-}
-
-  bool _isComponentEnclosed(PositionComponent comp, List<Vector2> path) {
-    // Check key points of the component. For simplicity, we check center and 4 corners.
-    final center = comp.absoluteCenter;
-    final hw = comp.size.x / 2 * comp.scale.x;
-    final hh = comp.size.y / 2 * comp.scale.y;
-
-    final points = [
-      center,
-      center + Vector2(-hw, -hh),
-      center + Vector2(hw, -hh),
-      center + Vector2(-hw, hh),
-      center + Vector2(hw, hh),
-    ];
-
-    for (final p in points) {
-      if (!gesture_geometry.isPointInPolygon(p, path)) return false;
+  double _enclosurePathArea(List<Vector2> path) {
+    if (path.length < 5 || gesture_geometry.calculatePathLength(path) < 80) {
+      return 0;
     }
-    return true;
+    return gesture_geometry.calculatePolygonArea(path);
   }
 
   void _resetPathState() {
     _userPath.clear();
     _gestureDashes = null;
+  }
+
+  void _applyOpenPathTouchPenalties(List<Vector2> path) {
+    final touched = children
+        .whereType<PositionComponent>()
+        .where(
+          (comp) => comp is! TriangleShape && _doesPathTouchComponent(comp, path),
+        )
+        .toList();
+    _applyTouchPenalty(touched);
   }
 
   void _applyTouchPenalty(List<PositionComponent> comps) {
@@ -2030,7 +2040,6 @@ class OneSecondGame extends FlameGame
     super.onDragStart(event);
     _resetPathState();
     _userPath.add(event.canvasPosition);
-    debugPrint("=== userPath added : ${_userPath.last} =============");
 
     _dragStartPos = event.canvasPosition;
     _dragLastPos = event.canvasPosition;
@@ -2107,7 +2116,6 @@ class OneSecondGame extends FlameGame
     }
 
     // straightDist는 스무딩 전 실제 제스처 시작·끝 거리로 측정
-    final pathLength = gesture_geometry.calculatePathLength(judgePath);
     final straightDist = _userPath.first.distanceTo(_userPath.last);
 
 
@@ -2119,11 +2127,6 @@ class OneSecondGame extends FlameGame
 
     final isSliceGesture = straightDist > 20 && // 너무 짧은 터치를 슬라이스로 오인 방지
     gesture_geometry.isStraightLine(judgePath);
-
-    debugPrint("straightDist: $straightDist");
-    debugPrint("pathLength: $pathLength");
-    debugPrint("ratio: ${straightDist / pathLength}");
-
 
     if (isSliceGesture) {
       // 경로에 닿는 사각형 목록을 먼저 수집 (blocker 면제 판단에도 사용)
@@ -2262,60 +2265,48 @@ class OneSecondGame extends FlameGame
     // ─────────────────────────────
     // 원 판정 시작
     // ─────────────────────────────
-    final isClosed = _isPathClosed(judgePath);
-    if (!isClosed && !isSliceGesture) {
-      debugPrint("triangle not enclosed");
-
-      final touchedOtherShapes = <PositionComponent>[];
-
-      for (final comp in children.whereType<PositionComponent>()) {
-
-        // 삼각형은 여기서 제외 (감싸기 전용)
-        if (comp is TriangleShape) continue;
-
-        if (_doesPathTouchComponent(comp, judgePath)) {
-          touchedOtherShapes.add(comp);
+    final area = _enclosurePathArea(judgePath);
+    final meetsDefaultArea = area >= _defaultEnclosureArea;
+    final enclosedTriangles = <TriangleShape>[];
+    if (area > 0) {
+      final defaultSize = TriangleShape.defaultSize;
+      final defaultSizeArea = defaultSize.x * defaultSize.y;
+      for (final triangle in children.whereType<TriangleShape>()) {
+        if (triangle.isDark ||
+            triangle.isRemoving ||
+            triangle.wasRemovedByUser) {
+          continue;
+        }
+        final sizeRatio = triangle.size.x * triangle.size.y / defaultSizeArea;
+        final minArea = _defaultEnclosureArea * math.min(1.0, sizeRatio);
+        if (area >= minArea && triangle.isFullyEnclosedByUserPath(judgePath)) {
+          enclosedTriangles.add(triangle);
         }
       }
+    }
 
-      if (touchedOtherShapes.isNotEmpty) {
-        _applyTouchPenalty(touchedOtherShapes);
-      }
-
+    if (!meetsDefaultArea && enclosedTriangles.isEmpty) {
+      _applyOpenPathTouchPenalties(judgePath);
       _resetPathState();
       return;
     }
 
-    final enclosedTriangles = <TriangleShape>[];
     final touchedOtherShapes = <PositionComponent>[];
 
     for (final comp in children.whereType<PositionComponent>()) {
       // D/DR로 완전히 숨겨진 도형은 감싸기 대상이나 방해물이 아니다.
       if (comp is BlinkAlphaTarget && comp.blinkAlpha <= 0) continue;
 
-      bool isDarkTriangle = comp is TriangleShape && comp.isDark;
-
-      if (comp is TriangleShape && !isDarkTriangle) {
-        // 일반 삼각형만 제거 대상
-        if (!comp.isRemoving &&
-            !comp.wasRemovedByUser &&
-            comp.isFullyEnclosedByUserPath(judgePath)) {
-          enclosedTriangles.add(comp);
-        }
-      } else if (comp is CircleShape ||
+      if (comp is CircleShape ||
           comp is RectangleShape ||
           comp is PentagonShape ||
           comp is HexagonShape ||
-          isDarkTriangle) {
+          (comp is TriangleShape && comp.isDark)) {
 
-        // 삼각형 외 모든 게임 도형 + dark 삼각형 → 원 안에 있으면 막기
-        // Pentagon/Hexagon처럼 큰 도형은 꼭짓점이 원 밖에 나와 enclosed가 false일 수 있으므로
-        // 중심점이 원 안에 있는지도 추가로 체크
-        final enclosed = _isComponentEnclosed(comp, judgePath);
-        final touched = _doesPathTouchComponent(comp, judgePath);
-        final centerInside = gesture_geometry.isPointInPolygon(comp.absoluteCenter, judgePath);
-
-        if (enclosed || touched || centerInside) {
+        // An enclosed center already blocks the gesture. Only check edge
+        // contact when the center is outside the loop.
+        if (gesture_geometry.isPointInPolygon(comp.absoluteCenter, judgePath) ||
+            _doesPathTouchComponent(comp, judgePath)) {
           touchedOtherShapes.add(comp);
         }
       }
@@ -2325,7 +2316,12 @@ class OneSecondGame extends FlameGame
     // 패널티 처리
     // ─────────────────────────────
     if (touchedOtherShapes.isNotEmpty) {
-      _applyTouchPenalty(touchedOtherShapes);
+      if (meetsDefaultArea) {
+        _applyTouchPenalty(touchedOtherShapes);
+      } else {
+        // The smaller loop can target a triangle with the original touch penalties.
+        _applyOpenPathTouchPenalties(judgePath);
+      }
       _resetPathState();
       return;
     }
@@ -2812,7 +2808,7 @@ class OneSecondGame extends FlameGame
     rootNavigatorKey.currentContext!.pop();
   }
 
-  List<Path> _buildGestureDashes() {
+  Path _buildGestureDashes() {
     final filteredPoints = gesture_geometry.filterDensePoints(
       _userPath,
       minDistance: 6,
@@ -2824,12 +2820,12 @@ class OneSecondGame extends FlameGame
     final source = _buildSmoothedPath(smoothedPoints);
     const double dashLength = 10;
     const double gapLength = 6;
-    final dashes = <Path>[];
+    final dashes = Path();
     for (final metric in source.computeMetrics()) {
       double distance = 0.0;
       while (distance < metric.length) {
         final len = math.min(dashLength, metric.length - distance);
-        dashes.add(metric.extractPath(distance, distance + len));
+        dashes.addPath(metric.extractPath(distance, distance + len), Offset.zero);
         distance += dashLength + gapLength;
       }
     }
@@ -2889,9 +2885,7 @@ class OneSecondGame extends FlameGame
 
     if (_userPath.length > 1) {
       final dashes = _gestureDashes ??= _buildGestureDashes();
-      for (final dash in dashes) {
-        canvas.drawPath(dash, _gesturePathPaint);
-      }
+      canvas.drawPath(dashes, _gesturePathPaint);
     }
   }
 }

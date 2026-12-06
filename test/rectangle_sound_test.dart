@@ -7,6 +7,6 @@ void main() {
     expect(f(100, 20), 'pop_rectangle_lr.mp3');
     expect(f(-100, 20), 'pop_rectangle_rl.mp3');
     expect(f(20, 100), 'pop_rectangle_tb.mp3');
-    expect(f(20, -100), 'pop_rectangle_bt.mp3');
+    expect(f(20, -100), 'pop_rectangle_bt.flac');
   });
 }

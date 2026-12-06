@@ -42,6 +42,12 @@ class CircleShape extends PositionComponent
 
   late Sprite _sprite;
   late Path _wobblePath;
+  final _haloPaint = Paint();
+  late final _spritePaint = Paint()..blendMode = blendMode;
+  final _dangerPaint = Paint()..blendMode = BlendMode.srcATop;
+  final _haloPosition = Vector2.zero();
+  final _haloSize = Vector2.zero();
+  double? _spritePaintAlpha;
 
   double _attackElapsed = 0.0;
   bool _attackDone = false;
@@ -207,44 +213,41 @@ class CircleShape extends PositionComponent
 
   @override
   void render(Canvas canvas) {
+    if (_spritePaintAlpha != _blinkAlpha) {
+      _spritePaintAlpha = _blinkAlpha;
+      final alphaByte = (_blinkAlpha * 255).round();
+      _haloPaint.colorFilter = ColorFilter.mode(
+        Color.fromARGB(alphaByte, 0xE4, 0xE0, 0xD3),
+        BlendMode.srcIn,
+      );
+      _spritePaint.colorFilter = isDark
+          ? ColorFilter.matrix([
+              0.33, 0.33, 0.33, 0, 0,
+              0.33, 0.33, 0.33, 0, 0,
+              0.33, 0.33, 0.33, 0, 0,
+              0, 0, 0, _blinkAlpha, 0,
+            ])
+          : ColorFilter.mode(
+              Color.fromARGB(alphaByte, 255, 255, 255),
+              BlendMode.modulate,
+            );
+      _dangerPaint.color = dangerColor.withValues(alpha: _blinkAlpha * 0.5);
+    }
+
+    _haloPosition.setValues(-size.x * _borderHalo / 2, -size.y * _borderHalo / 2);
+    _haloSize.setFrom(size);
+    _haloSize.scale(1 + _borderHalo);
     _sprite.render(
       canvas,
-      position: Vector2(-size.x * _borderHalo / 2, -size.y * _borderHalo / 2),
-      size: size * (1 + _borderHalo),
-      overridePaint: Paint()
-        ..colorFilter = ColorFilter.mode(
-          Color.fromARGB((_blinkAlpha * 255).round(), 0xE4, 0xE0, 0xD3),
-          BlendMode.srcIn,
-        ),
+      position: _haloPosition,
+      size: _haloSize,
+      overridePaint: _haloPaint,
     );
 
-    _sprite.render(
-      canvas,
-      size: size,
-      overridePaint: isDark
-          ? (Paint()
-              ..blendMode = blendMode
-              ..colorFilter = ColorFilter.matrix([
-                0.33, 0.33, 0.33, 0, 0,
-                0.33, 0.33, 0.33, 0, 0,
-                0.33, 0.33, 0.33, 0, 0,
-                0, 0, 0, _blinkAlpha, 0,
-              ]))
-          : (Paint()
-              ..blendMode = blendMode
-              ..colorFilter = ColorFilter.mode(
-                Color.fromARGB((_blinkAlpha * 255).round(), 255, 255, 255),
-                BlendMode.modulate,
-              )),
-    );
+    _sprite.render(canvas, size: size, overridePaint: _spritePaint);
 
     if (!_attackDone && _attackTimeCritical) {
-      canvas.drawPath(
-        _wobblePath,
-        Paint()
-          ..color = dangerColor.withValues(alpha: _blinkAlpha * 0.5)
-          ..blendMode = BlendMode.srcATop,
-      );
+      canvas.drawPath(_wobblePath, _dangerPaint);
     }
 
     super.render(canvas);

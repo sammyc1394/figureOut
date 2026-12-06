@@ -18,6 +18,24 @@ class GameTimerComponent extends PositionComponent {
   static const double _textAreaWidth = 60.0;
 
   final bool isDarkMode;
+  late final TextComponent _missionText = TextComponent(
+    anchor: Anchor.bottomCenter,
+    position: Vector2((_textAreaWidth + size.x) / 2, -4),
+    textRenderer: TextPaint(
+      style: TextStyle(
+        fontFamily: appFontFamily,
+        fontSize: 12,
+        height: 1,
+        color: isDarkMode ? Colors.white : const Color(0xFF232323),
+        shadows: [
+          Shadow(
+            color: Color(isDarkMode ? darkBgColor : bgColor),
+            blurRadius: 2,
+          ),
+        ],
+      ),
+    ),
+  );
 
   GameTimerComponent({
     required this.totalTime,
@@ -62,9 +80,14 @@ class GameTimerComponent extends PositionComponent {
     );
 
     add(timerText);
+    add(_missionText);
 
     _ready = true;
     updateTime(currentTime);
+  }
+
+  void setMissionLabel({required int stageNumber, required int missionNumber}) {
+    _missionText.text = 'S$stageNumber-M$missionNumber';
   }
 
   void updateTime(double remaining, {double? record}) {

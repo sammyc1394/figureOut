@@ -59,7 +59,8 @@ to new, untracked tests.
 
 The Stage 4 Mission 3 regression tests use local mission data to verify that
 clearing the normal triangles advances each `Wait 0` wave, including while an
-unrelated movement effect is active.
+unrelated movement effect is active. Gesture tests also cover tight loops
+around small triangles, short swipes, and contact with another shape.
 
 ## Core Screens
 
@@ -79,6 +80,10 @@ artwork. An early Stage 7 clear leaves the prior unlock progress intact.
 Stage 1 has one-time introductions to forbidden shapes, ordered shapes, and
 the mission timer.
 
+Opening the stage route without navigation arguments uses the loaded stage
+list. If it is empty, the app returns to the main menu. Mission and game
+routes opened without their required arguments return through stage selection.
+
 ## Gameplay Rules
 
 Each shape has its own attack gesture.
@@ -86,7 +91,9 @@ Each shape has its own attack gesture.
 - Circle: tap
 - Rectangle: swipe slash, similar to Fruit Ninja
 - Pentagon: long press for the health duration
-- Triangle: draw a circle around it without touching another shape
+- Triangle: draw a loop around it without touching another shape. Enclosure
+  checks use corners inset 12.5% toward the triangle's centroid. For triangles
+  below the default size, the minimum loop area scales with the triangle's area.
 - Hexagon: place two fingers on the same visible hexagon and spread them.
   The touch area extends slightly beyond the visible outline. The hexagon
   grows with the distance between your fingers and loses one health point for
@@ -104,7 +111,9 @@ Multiple matching shapes can be attacked at the same time when the gesture
 supports it. If a visible forbidden shape passes over the touch point while a
 pentagon is held, it applies the usual touch penalty once and releases that
 hold. Other pentagons can remain held and keep the hold sound playing. The
-pentagon touch outline is scaled to 110% of the painted shape.
+pentagon touch outline is scaled to 110% of the painted shape. A pentagon
+loses its first health point after a 200 ms hold, then one per additional
+second held.
 
 ## Enemy Data
 
@@ -134,7 +143,8 @@ Examples:
 
 Ordered triangles display their order on the right. An enclosure that includes
 a numbered triangle out of sequence applies the penalty before removing any
-enclosed triangle.
+enclosed triangle. Ordered rectangles display a circular badge near the upper-left
+corner. The badge and numeral scale with the rectangle's shorter side.
 
 Shape size numbers map to percentage scale:
 
@@ -186,6 +196,10 @@ Attack data uses:
 - Normal enemies explode after `attackTime` if not defeated, then reduce the mission timer by `damage`.
 - An initial movement `Wait` delays the start of the attack timer. A successful
   attack before expiry must not apply the expiry penalty.
+- For `P` and `PX`, a single negative number in `공격 (Attack)` sets the
+  time lost when a normal shape enters the screen and then exits undefeated.
+  `-5` deducts five seconds once. An empty Attack cell gives no exit penalty.
+  A timed attack uses the pair format above.
 
 ## Move Data
 
@@ -287,6 +301,8 @@ Disappear(3)
   `assets/source/tutorial_hand.png`, outside the Flutter asset declarations.
 - The gameplay timer uses a thin green bar and briefly flashes red for a time
   penalty. The top-right counter shows the remaining shape types and counts.
+  Stage missions show the mission ID above the center of the bar, such as
+  `S1-M1`.
 - Triangle sizing follows the artwork's aspect ratio. Rectangle artwork keeps
   the corners proportional when stretched to match the authored dimensions.
 
@@ -308,14 +324,23 @@ Disappear(3)
 - `functions/play_coordinates.dart` converts coordinates.
   `functions/gesture_geometry.dart` handles path filtering, smoothing,
   intersections, and slice calculations. The game caches the visible gesture
-  dashes until the input changes.
+  dashes as a single path until the input changes. Circles reuse their paints
+  and update color filters when their blink opacity changes.
 - `components/game_timer_component.dart` reuses the timer outline until its
   dimensions change.
 - `services/sheet_service.dart` fetches and parses stage data.
   `services/random_context.dart` tracks unique random values within a wave.
 - `services/audio_manager.dart` plays one-shot effects without per-frame
-  position queries. Background-music transitions and sustained effects retain
-  their playback-position handling.
+  position queries. Android preloads the circle and triangle effects, the
+  rectangle slice sounds, and both parts of the pentagon hold sound through
+  SoundPool. The pentagon's 5-second intro
+  uses a timed crossfade into the shared loop on Android. Releasing one
+  pentagon keeps the loop active while another is held.
+
+The bottom-to-top rectangle slice clip is
+`assets/audio/pop_rectangle_bt.flac`. About 110 ms of quiet lead-in was
+trimmed and the remaining decoded samples were preserved in the FLAC.
+The original MP3 is archived at `assets/source/pop_rectangle_bt.mp3`.
 
 The packaged background is `assets/menu/common/noise_texture.webp`. Its
 original PNG is archived at `assets/source/noise_texture.png` outside the
@@ -544,3 +569,24 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
   dependency versions.
 - `flutter analyze --no-pub` reported no issues. All 13 tests passed with
   `flutter test --no-pub --reporter expanded`.
+
+## Gameplay verification for 2026-12-06
+
+- Earlier Galaxy Jump profile tests measured microphone-detected sound from
+  the gesture event. Preloading reduced the median from 233.5 to 119.9 ms for
+  triangle enclosure, 192.5 to 114.8 ms for one circle, and 190.6 to 119.0 ms
+  with 24 circles. With 24 circles, 11 baseline and 10 updated trials passed
+  the acoustic filter. A separate rendering comparison found that 24-circle
+  input-to-raster p95 went from 24.0 to 19.8 ms with little median change.
+- In a separate eight-trial-per-direction comparison on the same device,
+  trimming the bottom-to-top rectangle sound reduced its median from 231.5
+  to 116.9 ms. The other three directions measured 111.9–118.7 ms in that
+  build. Those figures predate the upstream left/right sound tuning.
+- With the 200 ms hold threshold, preloading pentagon audio reduced
+  hold-recognition-to-speaker onset from 270.6 to 247.7 ms in eight trials
+  per condition. A two-finger check found that the shared loop continued
+  after the first release and stopped after the last release.
+- Removed the unused movement behavior `command` API and reused the shared
+  point-in-polygon function for triangle hit tests. The earlier local
+  maintenance run reported no analyzer issues and 14 passing tests, including
+  small-triangle enclosure, short swipes, and obstacle contact.

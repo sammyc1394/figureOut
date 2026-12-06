@@ -153,7 +153,4 @@ class TimingCommand implements ShapeBehavior, InitialWaitBehavior {
 
     onDisappear(shape);
   }
-
-  @override
-  String get command => 'T';
 }

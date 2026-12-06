@@ -72,6 +72,7 @@ class SheetService {
 
     final data = jsonDecode(res.body);
     final values = (data['values'] as List).cast<List<dynamic>>();
+    final attackHeader = _attackHeaderIndex(values);
 
     final List<StageData> stages = [];
 
@@ -192,7 +193,8 @@ class SheetService {
 
       final darkYN = (energy == -1);
 
-      final attackRaw = _safeGet(cells, shapeColumn + 1);
+      // Keep legacy timed attacks working in older sheets without a header.
+      final attackRaw = _safeGet(cells, attackHeader ?? (shapeColumn + 1));
       final movement = _safeGet(cells, shapeColumn + 2);
       final resolvedMovement = resolveMovement(movement, ctx);
 
@@ -214,6 +216,9 @@ class SheetService {
         attackSeconds = double.tryParse(attackMatch.group(1)!);
         attackDamage = double.tryParse(attackMatch.group(2)!);
       }
+      final exitDamage = attackHeader == null
+          ? null
+          : double.tryParse(attackRaw);
 
       final enemy = EnemyData(
         command: command,
@@ -223,6 +228,11 @@ class SheetService {
         mission: currentMission,
         attackSeconds: attackSeconds,
         attackDamage: attackDamage,
+        offscreenExitPenalty: exitDamage != null &&
+                exitDamage.isFinite &&
+                exitDamage < 0
+            ? -exitDamage
+            : null,
         order: order,
         energy: energy,
         darkYN: darkYN,
@@ -310,6 +320,19 @@ class SheetService {
     if (_isShapeOrWaitCell(_safeGet(cells, 2))) return 2;
     if (_isShapeOrWaitCell(_safeGet(cells, 3))) return 3;
     return -1;
+  }
+
+  int? _attackHeaderIndex(List<List<dynamic>> rows) {
+    if (rows.isEmpty) return null;
+    int? index;
+    final headers = rows.first;
+    for (var i = 0; i < headers.length; i++) {
+      final label = headers[i]?.toString().trim().split('\n').first.trim();
+      if (label != '공격 (Attack)') continue;
+      if (index != null) throw const FormatException('Duplicate Attack column');
+      index = i;
+    }
+    return index;
   }
 
   bool _isHeaderShape(String value) {
@@ -621,6 +644,7 @@ class EnemyData {
   final int mission;
   final double? attackSeconds;
   final double? attackDamage;
+  final double? offscreenExitPenalty;
   final int? order;
   final int energy;
   final bool darkYN;
@@ -638,6 +662,7 @@ class EnemyData {
     this.isBlinking = false,
     this.attackSeconds,
     this.attackDamage,
+    this.offscreenExitPenalty,
     this.order,
     this.zOrder = ShapeZOrder.normal,
   });

@@ -261,9 +261,6 @@ class ZCommand implements ShapeBehavior, InitialWaitBehavior {
       await runOnce();
     }
   }
-
-  @override
-  String get command => throw UnimplementedError();
 }
 
 // 선형으로 증가하는 속도를 적분해 MoveEffect의 이동 거리 진행률로 변환한다.

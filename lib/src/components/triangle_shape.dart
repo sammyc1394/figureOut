@@ -2,6 +2,7 @@ import 'package:figureout/src/components/user_removable.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
 import 'package:figureout/src/config/config.dart';
+import 'package:figureout/src/functions/gesture_geometry.dart' show isPointInPolygon;
 import 'package:figureout/src/game_modes/one_second_game.dart';
 import 'package:flame/cache.dart';
 import 'package:flame/components.dart';
@@ -362,24 +363,14 @@ class TriangleShape extends PositionComponent
   bool isFullyEnclosedByUserPath(List<Vector2> userPath) {
     if (_blinkAlpha <= 0) return false;
 
-    for (final v in getTriangleVertices()) {
-      if (!isPointInPolygon(v, userPath)) return false;
+    final vertices = getTriangleVertices();
+    final centroid = (vertices[0] + vertices[1] + vertices[2]) / 3.0;
+    const cornerScale = 0.875;
+    for (final vertex in vertices) {
+      final insetVertex = centroid + (vertex - centroid) * cornerScale;
+      if (!isPointInPolygon(insetVertex, userPath)) return false;
     }
     return true;
-  }
-
-  bool isPointInPolygon(Vector2 p, List<Vector2> poly) {
-    int count = 0;
-    for (int i = 0; i < poly.length; i++) {
-      final a = poly[i];
-      final b = poly[(i + 1) % poly.length];
-      if (((a.y > p.y) != (b.y > p.y)) &&
-          (p.x <
-              (b.x - a.x) * (p.y - a.y) / (b.y - a.y + 0.0001) + a.x)) {
-        count++;
-      }
-    }
-    return count.isOdd;
   }
 
   Path _buildExplosionTrianglePath() {

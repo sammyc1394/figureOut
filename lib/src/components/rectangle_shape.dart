@@ -102,7 +102,7 @@ class RectangleShape extends PositionComponent
     if (_orderBadgeText != null) {
       _orderBadgeText!.textRenderer = TextPaint(
         style: TextStyle(
-          fontSize: 18,
+          fontSize: _badgeFontSize,
           fontFamily: appFontFamily,
           fontWeight: FontWeight.w400,
           color: Colors.white.withValues(alpha: _blinkAlpha),
@@ -722,10 +722,12 @@ class RectangleShape extends PositionComponent
     return null;
   }
 
-  static const double _badgeSizeRatio = 0.32;
+  static const double _badgeSizeRatio = 0.66;
+  static const double _badgeInsetRatio = 0.21;
+  static const double _badgeFontSize = 18;
 
   void _addOrderBadge(int order) {
-    _orderBadge = PositionComponent(anchor: Anchor.bottomRight);
+    _orderBadge = PositionComponent(anchor: Anchor.center);
 
     final bg = CircleComponent(
       paint: Paint()..color = const Color(0xFF4680FF),
@@ -737,7 +739,7 @@ class RectangleShape extends PositionComponent
       anchor: Anchor.center,
       textRenderer: TextPaint(
         style: TextStyle(
-          fontSize: 18,
+          fontSize: _badgeFontSize,
           fontFamily: appFontFamily,
           fontWeight: FontWeight.w400,
           color: Colors.white,
@@ -756,9 +758,10 @@ class RectangleShape extends PositionComponent
 
   // Badge size/position tracks shape size (also called on size change).
   void _layoutOrderBadge() {
-    final badgeSize = size.y * _badgeSizeRatio;
+    final shortSide = math.min(size.x, size.y);
+    final badgeSize = shortSide * _badgeSizeRatio;
     _orderBadge.size = Vector2.all(badgeSize);
-    _orderBadge.position = Vector2(badgeSize * 0.7, badgeSize * 0.7);
+    _orderBadge.position = Vector2.all(shortSide * _badgeInsetRatio);
 
     final center = _orderBadge.size / 2;
     final bg = _orderBadgeBg;
@@ -766,7 +769,9 @@ class RectangleShape extends PositionComponent
       bg.radius = badgeSize / 2;
       bg.position = center;
     }
-    _orderBadgeText?.position = center;
+    _orderBadgeText
+      ?..position = center
+      ..scale.setAll(badgeSize * 0.7 / _badgeFontSize);
   }
 
   void applyValidInteraction() {

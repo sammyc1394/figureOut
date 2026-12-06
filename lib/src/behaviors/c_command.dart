@@ -72,7 +72,4 @@ class CCommand implements ShapeBehavior {
       ),
     );
   }
-
-  @override
-  String get command => clockwise ? 'C' : 'CC';
 }

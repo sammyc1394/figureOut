@@ -76,6 +76,7 @@ Future<void> _spawn(
   Vector2 point,
   int energy, {
   String movement = '',
+  double? offscreenExitPenalty,
   Vector2? size,
   bool sheetPosition = false,
 }) async {
@@ -89,6 +90,7 @@ Future<void> _spawn(
             mission: 1,
             energy: energy,
             darkYN: energy < 0,
+            offscreenExitPenalty: offscreenExitPenalty,
           ),
           flipY: game.flipY,
           toPlayArea: game.toPlayArea,
@@ -101,7 +103,11 @@ Future<void> _spawn(
           actPosition: point,
           attackDamage: 7,
           order: null,
-          behavior: game.checkBehavior(movement, point),
+          behavior: game.checkBehavior(
+            movement,
+            point,
+            offscreenExitPenalty: offscreenExitPenalty,
+          ),
           customSize: size ?? Vector2.all(80),
         );
   await tester.runAsync(
@@ -166,9 +172,16 @@ void main() {
     final pentagons = game.children.whereType<PentagonShape>().toList();
     final forbidden = game.children.whereType<CircleShape>().single;
 
+    final quickTap = await tester.startGesture(left.toOffset(), pointer: 3);
+    await tester.pump(const Duration(milliseconds: 150));
+    await quickTap.up();
+    expect(pentagons.map((shape) => shape.energy), [5, 5]);
+
     final leftFinger = await tester.startGesture(left.toOffset(), pointer: 1);
     final rightFinger = await tester.startGesture(right.toOffset(), pointer: 2);
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(milliseconds: 199));
+    expect(pentagons.map((shape) => shape.energy), [5, 5]);
+    await tester.pump(const Duration(milliseconds: 1));
     expect(pentagons.map((shape) => shape.energy), [4, 4]);
     expect(game.penalties, isEmpty);
     final beforeContact = game.currentMissionTime;
@@ -269,6 +282,52 @@ void main() {
     ]);
     expect(triangle.wasRemovedByUser, isTrue);
     expect(game.penalties, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a tight loop hits a small triangle only without an obstacle', (
+    tester,
+  ) async {
+    final game = await _startGame(tester);
+    await _spawn(
+      tester,
+      game,
+      'Triangle',
+      Vector2(400, 300),
+      1,
+      size: Vector2.all(40),
+    );
+    final triangle = game.children.whereType<TriangleShape>().single;
+
+    await _drag(tester, const [Offset(377, 300), Offset(423, 300)]);
+    expect(triangle.wasRemovedByUser, isFalse);
+
+    // The top edge misses the original apex and the loop is below 8000.
+    final loop = [
+      for (var x = 400.0; x < 432; x += 4) Offset(x, 282),
+      for (var y = 282.0; y < 330; y += 4) Offset(432, y),
+      for (var x = 432.0; x > 368; x -= 4) Offset(x, 330),
+      for (var y = 330.0; y > 282; y -= 4) Offset(368, y),
+      for (var x = 368.0; x <= 400; x += 4) Offset(x, 282),
+    ];
+    await _spawn(
+      tester,
+      game,
+      'Circle',
+      Vector2(442, 306),
+      2,
+      size: Vector2.all(30),
+    );
+    final obstacle = game.children.whereType<CircleShape>().single;
+    await _drag(tester, loop);
+    expect(triangle.wasRemovedByUser, isFalse);
+    expect(game.penalties, [2.0]);
+
+    obstacle.removeFromParent();
+    await tester.pump();
+    await _drag(tester, loop);
+    expect(triangle.wasRemovedByUser, isTrue);
+    expect(game.penalties, [2.0]);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -474,12 +533,12 @@ void main() {
     final sheet = SheetService();
     final random = RandomContext();
     final launches = [
-      (Vector2(350, game.size.y + 100), 'P(22, 840, 680)'),
-      (Vector2(450, -100), 'P(-22, -840, -680)'),
-      (Vector2(-100, 280), 'Wait 0.2\nPX(640, -100, 680)'),
-      (Vector2(game.size.x + 100, 280), 'PX(-640, -100, -680)'),
+      (Vector2(350, game.size.y + 100), 'P(22, 840, 680)', 5.0),
+      (Vector2(450, -100), 'P(-22, -840, -680)', null),
+      (Vector2(-100, 280), 'Wait 0.2\nPX(640, -100, 680)', null),
+      (Vector2(game.size.x + 100, 280), 'PX(-640, -100, -680)', null),
     ];
-    for (final (start, movement) in launches) {
+    for (final (start, movement, exitPenalty) in launches) {
       await _spawn(
         tester,
         game,
@@ -487,6 +546,7 @@ void main() {
         start.clone(),
         1,
         movement: sheet.resolveMovement(movement, random),
+        offscreenExitPenalty: exitPenalty,
       );
     }
 
@@ -509,7 +569,7 @@ void main() {
     expect(circles[2].position.x, lessThan(0));
     expect(circles[3].position.x, greaterThan(game.size.x));
     expect(game.children.whereType<CircleShape>(), isEmpty);
-    expect(game.penalties, [3.0, 3.0, 3.0, 3.0]);
+    expect(game.penalties, [5.0]);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

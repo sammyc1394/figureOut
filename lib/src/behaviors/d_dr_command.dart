@@ -75,7 +75,4 @@ class DDrCommand implements ShapeBehavior {
       shape.setBlinkAlpha(alpha);
     }
   }
-
-  @override
-  String get command => isRandomRespawn ? 'DR' : 'D';
 }

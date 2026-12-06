@@ -28,7 +28,4 @@ class CompositeBehavior implements ShapeBehavior, InitialWaitBehavior {
       behaviors.whereType<ZCommand>().map((z) => z.sequenceDone),
     );
   }
-
-  @override
-  String get command => 'Composite';
 }

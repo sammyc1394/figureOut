@@ -22,6 +22,21 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
   AudioPlayer _bgmPlayer = AudioPlayer();
   AudioPlayer _bgmSpare = AudioPlayer(); // incoming player for BGM crossfades
   final List<AudioPlayer> _sfxPool = [];
+  final _preparedEffects = <String, _PreparedEffect>{};
+  static const _sliceLeftToRight = 'pop_rectangle_lr.mp3';
+  static const _sliceRightToLeft = 'pop_rectangle_rl.mp3';
+  static const _sliceTopToBottom = 'pop_rectangle_tb.mp3';
+  static const _sliceBottomToTop = 'pop_rectangle_bt.flac';
+  static const _shortAndroidEffects = [
+    'pop_circle.mp3',
+    'pop_circle_press.mp3',
+    'pop_triangle.mp3',
+    'pop_triangle_hit.mp3',
+    _sliceLeftToRight,
+    _sliceRightToLeft,
+    _sliceTopToBottom,
+    _sliceBottomToTop,
+  ];
   int _poolIndex = 0;
   static const int _poolSize = 5;
 
@@ -98,6 +113,7 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
   final _TailSustainPlayer _pentagonHold = _TailSustainPlayer(
     introAsset: 'audio/pop_pentagon_hold.mp3',
     loopAsset: 'audio/pop_pentagon_hold_loop.mp3',
+    androidIntroDuration: const Duration(seconds: 5),
   );
   final Set<Object> _pentagonHoldOwners = Set<Object>.identity();
   Future<void> _pentagonHoldTransition = Future<void>.value();
@@ -154,6 +170,9 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
         _sfxPool.add(player);
       }
     }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      await Future.wait(_shortAndroidEffects.map(_prepareShortEffect));
+    }
     _preferencesReady = true;
     notifyListeners();
   }
@@ -187,7 +206,10 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
       _bgmEnabled = bgm;
       // Mute the player too: a web autoplay request may still be awaiting input.
       await _bgmPlayer.setVolume(isBgmEnabled ? 0.85 : 0);
-      for (final player in _sfxPool) {
+      for (final player in [
+        ..._sfxPool,
+        for (final effect in _preparedEffects.values) ...effect.players,
+      ]) {
         await player.setVolume(isSoundEnabled ? 1.0 : 0);
         if (!isSoundEnabled) await player.stop();
       }
@@ -206,19 +228,46 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Play shape explosion / pop sound effect with specific audio asset
+  Future<void> _prepareShortEffect(String soundFile) async {
+    final effect = _PreparedEffect();
+    try {
+      // Android's SoundPool shares the decoded sample across these voices.
+      for (var i = 0; i < _poolSize; i++) {
+        final player = AudioPlayer()..positionUpdater = null;
+        effect.players.add(player);
+        await player.setPlayerMode(PlayerMode.lowLatency);
+        await player.setReleaseMode(ReleaseMode.stop);
+        await player.setVolume(isSoundEnabled ? 1.0 : 0);
+        await player.setSource(AssetSource('audio/$soundFile'));
+      }
+      _preparedEffects[soundFile] = effect;
+    } catch (error, stack) {
+      debugPrint('[Audio] Preload failed for $soundFile: $error');
+      debugPrintStack(stackTrace: stack);
+      for (final player in effect.players) {
+        await player.dispose();
+      }
+    }
+  }
+
+  /// Play the given one-shot effect.
   Future<void> playPopSound(String soundFile) async {
     if (!isSoundEnabled || _bgmSuspended.isNotEmpty) return;
     try {
       if (_sfxPool.isEmpty) {
         await init();
       }
+      final effect = _preparedEffects[soundFile];
+      if (effect != null) {
+        await effect.play(() => isSoundEnabled && _bgmSuspended.isEmpty);
+        return;
+      }
       final player = _sfxPool[_poolIndex];
       _poolIndex = (_poolIndex + 1) % _poolSize;
       await player.stop();
       await player.play(AssetSource('audio/$soundFile'));
-    } catch (e) {
-      // Audio playback error fallback handling
+    } catch (error) {
+      debugPrint('[Audio] Playback failed for $soundFile: $error');
     }
   }
 
@@ -371,10 +420,10 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Paper tear matching the swipe direction (screen y grows downward).
   static String rectangleSoundFor(double dx, double dy) {
-    final direction = dx.abs() >= dy.abs()
-        ? (dx >= 0 ? 'lr' : 'rl')
-        : (dy >= 0 ? 'tb' : 'bt');
-    return 'pop_rectangle_$direction.mp3';
+    if (dx.abs() >= dy.abs()) {
+      return dx >= 0 ? _sliceLeftToRight : _sliceRightToLeft;
+    }
+    return dy >= 0 ? _sliceTopToBottom : _sliceBottomToTop;
   }
 
   /// Rectangle cut, whether or not HP remains. [dx], [dy] are the swipe from its start to its end.
@@ -482,14 +531,48 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
 /// Plays [introAsset] fully once, then crossfades into [loopAsset] which
 /// keeps looping. The loop files are pre-processed with acrossfade so hard
 /// seek-clicks are avoided.
+class _PreparedEffect {
+  final players = <AudioPlayer>[];
+  final _pending = <AudioPlayer, Future<void>>{};
+  int _next = 0;
+
+  Future<void> play(bool Function() canPlay) async {
+    final player = players[_next];
+    _next = (_next + 1) % players.length;
+    final previous = _pending[player];
+    final work = () async {
+      if (previous != null) await previous;
+      if (!canPlay()) return;
+      await player.stop();
+      if (!canPlay()) return;
+      await player.resume();
+    }();
+    // A failed playback must not block later uses of this voice.
+    final settled = work.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _pending[player] = settled;
+    try {
+      await work;
+    } finally {
+      if (identical(_pending[player], settled)) _pending.remove(player);
+    }
+  }
+}
+
 class _TailSustainPlayer {
   _TailSustainPlayer({
     required this.introAsset,
     required this.loopAsset,
+    this.androidIntroDuration,
   });
 
   final String introAsset;
   final String loopAsset;
+  final Duration? androidIntroDuration;
+
+  bool get _usesPreparedAudio =>
+      androidIntroDuration != null &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android;
 
   final AudioPlayer _intro = AudioPlayer();
   final AudioPlayer _loop = AudioPlayer();
@@ -501,13 +584,28 @@ class _TailSustainPlayer {
 
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<void>? _completeSub;
+  Timer? _handoffTimer;
   Timer? _fadeTimer;
 
   Future<void> init() async {
+    if (_usesPreparedAudio) {
+      _intro.positionUpdater = null;
+      _loop.positionUpdater = null;
+      await Future.wait([
+        _intro.setPlayerMode(PlayerMode.lowLatency),
+        _loop.setPlayerMode(PlayerMode.lowLatency),
+      ]);
+    }
     await _intro.setReleaseMode(ReleaseMode.stop);
     await _intro.setVolume(1.0);
     await _loop.setReleaseMode(ReleaseMode.loop);
     await _loop.setVolume(1.0);
+    if (_usesPreparedAudio) {
+      await Future.wait([
+        _intro.setSource(AssetSource(introAsset)),
+        _loop.setSource(AssetSource(loopAsset)),
+      ]);
+    }
   }
 
   Future<void> start() async {
@@ -517,6 +615,19 @@ class _TailSustainPlayer {
     _handedOff = false;
     _handingOff = false;
     try {
+      if (_usesPreparedAudio) {
+        if (token != _token) return;
+        await _intro.resume();
+        if (token != _token) return;
+        _playing = true;
+        // SoundPool does not report playback position.
+        _handoffTimer = Timer(
+          androidIntroDuration! - AudioManager._handoffWindow,
+          () => unawaited(_handoffToLoop(token)),
+        );
+        return;
+      }
+
       await _intro.stop();
       await _loop.stop();
       if (token != _token) return;
@@ -556,6 +667,8 @@ class _TailSustainPlayer {
     _playing = false;
     _handedOff = false;
     _handingOff = false;
+    _handoffTimer?.cancel();
+    _handoffTimer = null;
     _fadeTimer?.cancel();
     _fadeTimer = null;
     await _detach();
@@ -572,11 +685,18 @@ class _TailSustainPlayer {
     if (token != _token || !_playing) return;
     _handingOff = true;
     try {
-      await _loop.stop();
-      if (token != _token || !_playing) return;
-      await _loop.setReleaseMode(ReleaseMode.loop);
+      if (!_usesPreparedAudio) {
+        await _loop.stop();
+        if (token != _token || !_playing) return;
+        await _loop.setReleaseMode(ReleaseMode.loop);
+      }
       await _loop.setVolume(force ? 1.0 : 0.0);
-      await _loop.play(AssetSource(loopAsset));
+      if (token != _token || !_playing) return;
+      if (_usesPreparedAudio) {
+        await _loop.resume();
+      } else {
+        await _loop.play(AssetSource(loopAsset));
+      }
       if (token != _token || !_playing) {
         await _loop.stop();
         return;

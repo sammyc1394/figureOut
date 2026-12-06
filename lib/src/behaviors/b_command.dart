@@ -63,9 +63,6 @@ class BCommand implements ShapeBehavior {
       ),
     );
   }
-
-  @override
-  String get command => 'B';
 }
 
 class BounceMoveComponent extends Component {

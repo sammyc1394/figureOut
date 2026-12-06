@@ -231,6 +231,12 @@ class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserve
   }
 
   GoRouter _buildRouter() {
+    List<StageData> stagesForRoute(Object? extra) => switch (extra) {
+      StageRouteArgs(:final stages) => stages,
+      final List<StageData> stages => stages,
+      _ => cachedStages,
+    };
+
     return GoRouter(
       navigatorKey: rootNavigatorKey,
       initialLocation: '/',
@@ -268,19 +274,22 @@ class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserve
         ),
         GoRoute(
           path: '/stages',
+          redirect: (context, state) =>
+              stagesForRoute(state.extra).isEmpty ? '/' : null,
           builder: (context, state) {
             final extra = state.extra;
-            if (extra is StageRouteArgs) {
-              return StageSelectScreen(
-                stages: extra.stages,
-                initialStageIndex: extra.initialStageIndex,
-              );
-            }
-            return StageSelectScreen(stages: extra as List<StageData>);
+            return StageSelectScreen(
+              stages: stagesForRoute(extra),
+              initialStageIndex: extra is StageRouteArgs
+                  ? extra.initialStageIndex
+                  : 0,
+            );
           },
         ),
         GoRoute(
           path: '/missions',
+          redirect: (context, state) =>
+              state.extra is MissionRouteArgs ? null : '/stages',
           builder: (context, state) {
             final data = state.extra as MissionRouteArgs;
             return MissionSelectScreen(
@@ -291,6 +300,8 @@ class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserve
         ),
         GoRoute(
           path: '/game',
+          redirect: (context, state) =>
+              state.extra is GameRouteArgs ? null : '/stages',
           builder: (context, state) {
             final data = state.extra as GameRouteArgs;
             return MainGameScreen(

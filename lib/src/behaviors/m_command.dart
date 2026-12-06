@@ -86,7 +86,4 @@ class MCommand implements ShapeBehavior {
       ),
     );
   }
-
-  @override
-  String get command => throw UnimplementedError();
 }

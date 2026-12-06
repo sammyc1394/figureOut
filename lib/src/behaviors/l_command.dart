@@ -107,7 +107,4 @@ class LCommand implements ShapeBehavior {
       ),
     );
   }
-
-  @override
-  String get command => 'L';
 }

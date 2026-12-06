@@ -26,6 +26,7 @@ class ParabolaCommand implements ShapeBehavior {
   Future<void> apply(PositionComponent shape) async {
     final launchSpeed = horizontal ? velocityX : velocityY;
     if (launchSpeed == 0 || launchSpeed.sign != gravity.sign) {
+      final command = horizontal ? 'PX' : 'P';
       final axis = horizontal ? 'VX' : 'VY';
       throw FormatException(
         '$command requires nonzero $axis and gravity with the same sign',
@@ -45,9 +46,6 @@ class ParabolaCommand implements ShapeBehavior {
       onMiss: onMiss,
     ));
   }
-
-  @override
-  String get command => horizontal ? 'PX' : 'P';
 }
 
 class _ParabolaMotion extends Component with HasGameReference {
@@ -67,6 +65,7 @@ class _ParabolaMotion extends Component with HasGameReference {
   late final Vector2 _origin = shape.position.clone();
   double _elapsed = 0;
   bool _finished = false;
+  bool _hasEnteredScreen = false;
 
   @override
   void update(double dt) {
@@ -80,6 +79,13 @@ class _ParabolaMotion extends Component with HasGameReference {
     _elapsed += dt;
     shape.position = _origin + velocity * _elapsed +
         acceleration * (0.5 * _elapsed * _elapsed);
+    if (!_hasEnteredScreen) {
+      final bounds = shape.toRect();
+      _hasEnteredScreen = bounds.right > 0 &&
+          bounds.left < game.size.x &&
+          bounds.bottom > 0 &&
+          bounds.top < game.size.y;
+    }
 
     // Allow an off-screen launch to enter before checking the exit edge.
     final axisAcceleration = horizontal ? acceleration.x : acceleration.y;
@@ -94,7 +100,7 @@ class _ParabolaMotion extends Component with HasGameReference {
         : axisPosition + radius < 0;
     if (returning && pastExitEdge) {
       _finished = true;
-      onMiss(shape);
+      if (_hasEnteredScreen) onMiss(shape);
       shape.removeFromParent();
     }
   }

@@ -37,9 +37,13 @@ class MovementCommandParser {
   final Rect Function() timerRectWorld;
   final Map<PositionComponent, BlinkingBehaviorComponent> blinkingMap;
   final void Function(PositionComponent) onDisappear;
-  final void Function(PositionComponent) onParabolaMiss;
+  final void Function(PositionComponent, double?) onParabolaMiss;
 
-  ShapeBehavior? parse(String raw, Vector2 actPosition) {
+  ShapeBehavior? parse(
+    String raw,
+    Vector2 actPosition, {
+    double? offscreenExitPenalty,
+  }) {
     // Strip leading timing lines ("Wait n", "Disappear(n)") from the movement
     // cell, parse the remaining movement as usual, then wrap with TimingCommand
     // when timing is present.
@@ -48,6 +52,7 @@ class MovementCommandParser {
       timing.movement,
       actPosition,
       repeatDelaySeconds: timing.waitSeconds,
+      offscreenExitPenalty: offscreenExitPenalty,
     );
     if (!timing.hasTiming) return behavior;
 
@@ -66,6 +71,7 @@ class MovementCommandParser {
     String raw,
     Vector2 actPosition, {
     double repeatDelaySeconds = 0,
+    double? offscreenExitPenalty,
   }) {
     debugPrint("[Behavior check] parsing command into behavior");
 
@@ -84,7 +90,7 @@ class MovementCommandParser {
           horizontal: parabolaMatch.group(1) == 'PX',
           flipY: flipY,
           toPlayArea: toPlayArea,
-          onMiss: onParabolaMiss,
+          onMiss: (shape) => onParabolaMiss(shape, offscreenExitPenalty),
         ),
       );
     }
