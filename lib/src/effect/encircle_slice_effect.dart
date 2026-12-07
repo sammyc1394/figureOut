@@ -18,6 +18,7 @@ class EncircleSliceEffect extends PositionComponent {
   static const List<double> _pillDirs = [-pi / 2, pi / 6, 5 * pi / 6];
 
   double _elapsed = 0.0;
+  bool _playOnMount = true;
   bool isPaused = false;
   final double _initialAngle;
   late final double _cx, _cy, _shapeR;
@@ -46,7 +47,22 @@ class EncircleSliceEffect extends PositionComponent {
   @override
   void onMount() {
     super.onMount();
-    AudioManager.instance.playTrianglePop();
+    if (_playOnMount) AudioManager.instance.playTrianglePop();
+  }
+
+  EncircleSliceEffect Function() rewindSnapshot() {
+    final elapsed = _elapsed;
+    final at = position + Vector2(_cx, _cy);
+    final effectSize = size.clone();
+    return () => EncircleSliceEffect(
+      basePath: basePath,
+      color: color,
+      position: at.clone(),
+      size: effectSize.clone(),
+      pivot: Offset(_cx, _cy),
+      initialAngle: _initialAngle,
+    ).._elapsed = elapsed
+      .._playOnMount = false;
   }
 
   @override

@@ -104,8 +104,16 @@ Stage missions award zero bonus seconds for removing a shape. Endless mode
 awards one bonus second for popping a normal circle or removing an ordered
 rectangle.
 
-Continuing a failed stage mission restores its full original time limit and
-restarts from the last saved wave checkpoint.
+After the rewarded ad grants the reward and closes, Continue restores the
+mission's gameplay state from five seconds before failure and refills the
+timer to the original mission limit. A failure within the first five seconds
+restarts the mission. The rewind uses active gameplay time.
+
+For shapes launched with `P`, slice and enclosure checks use the shape's
+position at each drag sample. Circle taps also allow a small amount of
+movement from the previous frame. A pentagon pauses its trajectory when
+pressed and resumes it when released. Shape health and order numbers use
+bold digits, with white health digits inside blue rectangles.
 
 Multiple matching shapes can be attacked at the same time when the gesture
 supports it. If a visible forbidden shape passes over the touch point while a
@@ -216,13 +224,17 @@ Supported movement commands:
 - `B(x, y, speed)`: rebound movement toward a direction point, reflecting off play-area walls
 - `C(radius, degreesPerSecond)`: clockwise circular movement
 - `CC(radius, degreesPerSecond)`: counterclockwise circular movement
-- `P(vx, vy, gravity)`: vertical parabolic launch. Positive `vy` and `gravity`
-  launch upward and return downward. Negative values reverse both directions.
-  Stage 5 Mission 7 uses the downward launch.
+- `P(vx, vy, targetY)`: vertical parabolic launch with constant horizontal
+  speed. The shape reverses at the absolute sheet coordinate `targetY`.
+  Positive `vy` requires a target above the start, and negative `vy` requires
+  a target below it. Enter it in the existing `이동 (Move)` column in Sheets.
+  The shared sheet's existing `P` entries were converted to integer target
+  coordinates. Older builds interpret the third value as gravity.
 - `PX(vx, vy, gravity)`: horizontal parabolic launch. A shape enters from
   either side and exits on that same side. See the [P and PX commands](docs/parabola-movement.md).
 - `L(x1, y1, x2, y2, speed)`: move repeatedly between two points
-- `M(angle, speed, stopY)`: legacy movement toward the specified Y
+- `M(angle, speed, stopY)`: legacy movement toward the specified Y. The
+  command still accepts the angle field for existing missions.
 - `D(visible, hidden)`: fade in for the first 20% of the visible interval,
   stay fully visible for 60%, and fade out for the final 20%.
   Supply two durations in seconds and use a decimal point for fractional
@@ -317,7 +329,8 @@ Disappear(3)
 ## Gameplay code layout
 
 - `game_modes/one_second_game.dart` owns mission progression, game state, and
-  gesture input.
+  gesture input. `game_modes/mission_rewind.dart` records mission frames and
+  the shape and movement state needed by Continue.
 - `behaviors/movement_command_parser.dart` converts movement cells into
   behaviors shared by stage and endless mode. The individual commands live
   alongside it.
@@ -394,7 +407,7 @@ history remain in place; they are not reapplied or merged from another branch.
   after the initial movement wait. Match D/DR as complete command lines so the
   `D` in `RND(...)` cannot create a blinking behavior accidentally.
 - Commands: smooth D/DR fade-in and fade-out; `C` clockwise and `CC`
-  counterclockwise; `P(vx, vy, gravity)` parabolic launches; optional fourth Z
+  counterclockwise; the original gravity-based `P` parabolic launches; optional fourth Z
   argument for linear acceleration. See [P](docs/parabola-movement.md) and
   [Z](docs/z-movement.md) for parameters and behavior.
 - The rejected falling-defense and Simon memory modes are absent from the
@@ -607,3 +620,16 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
   update, `flutter analyze --no-pub` reported no issues and
   `flutter test --no-pub` passed all 14 tests, including
   small-triangle enclosure, short swipes, and obstacle contact.
+
+## Gameplay verification for 2026-12-07
+
+- Migrated 222 existing `P` commands across the Stage 1, 2, 3, 7, and 8 tabs
+  to integer target Y coordinates in the existing Move column. The migration
+  preserved the other movement arguments and wait lines. See the
+  [conversion formula and examples](docs/parabola-movement.md#공유-시트).
+- `flutter analyze --no-pub` reported no issues and
+  `flutter test --no-pub --reporter expanded` passed 20 tests. The checks
+  include grazing a triangle vertex, slicing a moving rectangle, holding a
+  moving pentagon, and continuing after a normal or early failure.
+  The Continue tests exercise the game after reward handoff. On-device ad
+  playback and the complete ad-to-game flow were outside this run.

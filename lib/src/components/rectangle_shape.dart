@@ -49,10 +49,8 @@ class RectangleShape extends PositionComponent
   final int? order;
   final BlendMode blendMode;
 
-  double _attackElapsed = 0.0;
   bool _attackDone = false;
   bool _penaltyFired = false;
-  bool isPaused = false;
 
   late Sprite _sprite;
   late Path _outlinePath;
@@ -101,21 +99,18 @@ class RectangleShape extends PositionComponent
 
     if (_orderBadgeText != null) {
       _orderBadgeText!.textRenderer = TextPaint(
-        style: TextStyle(
+        style: shapeNumberStyle.copyWith(
           fontSize: _badgeFontSize,
           fontFamily: appFontFamily,
-          fontWeight: FontWeight.w400,
-          color: Colors.white.withValues(alpha: _blinkAlpha),
+          color: Colors.black.withValues(alpha: _blinkAlpha),
         ),
       );
     }
 
     if (_hpTextComponent != null) {
       _hpTextComponent!.textRenderer = TextPaint(
-        style: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w400,
-          color: Colors.black.withValues(alpha: _blinkAlpha),
+        style: shapeNumberStyle.copyWith(
+          color: Colors.white.withValues(alpha: _blinkAlpha),
         ),
       );
     }
@@ -137,11 +132,7 @@ class RectangleShape extends PositionComponent
         position: size / 2,
         priority: 999,
         textRenderer: TextPaint(
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w400,
-            color: Colors.black,
-          ),
+          style: shapeNumberStyle.copyWith(color: Colors.white),
         ),
       );
       add(_hpTextComponent!);
@@ -199,12 +190,12 @@ class RectangleShape extends PositionComponent
 
     if (waitingForInitialMovement || (attackTime ?? 0) <= 0 || !isAttackable) return;
 
-    _attackElapsed += dt;
+    attackElapsed += dt;
 
     // ------------------------------------------------------------
     // 타이머 종료 시 자폭
     // ------------------------------------------------------------
-    if (!_attackDone && _attackElapsed >= attackTime!) {
+    if (!_attackDone && attackElapsed >= attackTime!) {
       _attackDone = true;
 
       if (!_penaltyFired) {
@@ -247,7 +238,7 @@ class RectangleShape extends PositionComponent
     // perimeter timer
     if ((attackTime ?? 0) > 0 && !_attackDone) {
       final ratio =
-          ((attackTime! - _attackElapsed) / attackTime!).clamp(0.0, 1.0);
+          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
       final drawLen = _outlineLength * ratio;
 
       _attackPaint.color = (ratio <= 0.2 ? dangerColor : baseColor)
@@ -738,11 +729,9 @@ class RectangleShape extends PositionComponent
       text: order.toString(),
       anchor: Anchor.center,
       textRenderer: TextPaint(
-        style: TextStyle(
+        style: shapeNumberStyle.copyWith(
           fontSize: _badgeFontSize,
           fontFamily: appFontFamily,
-          fontWeight: FontWeight.w400,
-          color: Colors.white,
         ),
       ),
     );

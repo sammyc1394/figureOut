@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:figureout/src/components/user_removable.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
+import 'package:figureout/src/behaviors/parabola_command.dart';
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/components/orderable_shape.dart';
 import 'package:figureout/src/components/resizable_shape.dart';
@@ -49,10 +50,8 @@ class CircleShape extends PositionComponent
   final _haloSize = Vector2.zero();
   double? _spritePaintAlpha;
 
-  double _attackElapsed = 0.0;
   bool _attackDone = false;
   bool _penaltyFired = false;
-  bool isPaused = false;
 
   final Paint _attackPaint = Paint()
     ..color = Colors.orangeAccent
@@ -66,14 +65,16 @@ class CircleShape extends PositionComponent
   double get blinkAlpha => _blinkAlpha;
   double _blinkAlpha = 1.0;
 
-  double _darkLifespan = 0.0;
+  double darkLifespan = 0.0;
 
   @override
   void setBlinkAlpha(double alpha) {
     _blinkAlpha = alpha.clamp(0.0, 1.0);
 
     _hpTextComponent?.textRenderer = TextPaint(
-      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black.withValues(alpha: _blinkAlpha)),
+      style: shapeNumberStyle.copyWith(
+        color: Colors.black.withValues(alpha: _blinkAlpha),
+      ),
     );
   }
 
@@ -111,9 +112,7 @@ class CircleShape extends PositionComponent
         anchor: Anchor.center,
         position: size / 2,
         priority: 999,
-        textRenderer: TextPaint(
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black),
-        ),
+        textRenderer: TextPaint(style: shapeNumberStyle),
       );
       add(_hpTextComponent!);
     }
@@ -145,8 +144,8 @@ class CircleShape extends PositionComponent
     if (isPaused) return;
 
     if (!waitingForInitialMovement && isDark && attackTime != null) {
-      _darkLifespan += dt;
-      if (_darkLifespan >= attackTime!) {
+      darkLifespan += dt;
+      if (darkLifespan >= attackTime!) {
         removeFromParent();
         return;
       }
@@ -170,9 +169,9 @@ class CircleShape extends PositionComponent
     // 타이머 종료 시 자폭 처리
     // ------------------------------------------------------------
     if (!waitingForInitialMovement && (attackTime ?? 0) > 0 && isAttackable) {
-      _attackElapsed += dt;
+      attackElapsed += dt;
 
-      if (!_attackDone && _attackElapsed >= attackTime!) {
+      if (!_attackDone && attackElapsed >= attackTime!) {
         _attackDone = true;
 
         if (!_penaltyFired) {
@@ -206,7 +205,14 @@ class CircleShape extends PositionComponent
     if (_blinkAlpha <= 0) return false;
     final center = size / 2;
     final radius = size.x * 0.46;
-    return point.distanceTo(center) <= radius;
+    if (point.distanceTo(center) <= radius) return true;
+    if (isDark || wasRemovedByUser) return false;
+    final motion = ParabolaMotion.of(this);
+    if (motion == null) return false;
+    final paintedRadius = size.x / 2;
+    if (point.distanceTo(center) <= paintedRadius) return true;
+    final recent = motion.recentLocalPoint(point);
+    return recent != null && recent.distanceTo(center) <= paintedRadius;
   }
 
   static const double _borderHalo = 0.05;
@@ -254,7 +260,7 @@ class CircleShape extends PositionComponent
 
     if ((attackTime ?? 0) > 0 && !_attackDone) {
       final ratio =
-          ((attackTime! - _attackElapsed) / attackTime!).clamp(0.0, 1.0);
+          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
       final sweep = 2 * pi * ratio;
 
       _attackPaint.color =
@@ -291,7 +297,7 @@ class CircleShape extends PositionComponent
   bool get _attackTimeCritical {
     if ((attackTime ?? 0) <= 0) return false;
     final ratio =
-        ((attackTime! - _attackElapsed) / attackTime!).clamp(0.0, 1.0);
+        ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
     return ratio <= 0.2;
   }
 
@@ -357,11 +363,9 @@ class CircleShape extends PositionComponent
       text: order.toString(),
       anchor: Anchor.center,
       textRenderer: TextPaint(
-        style: TextStyle(
+        style: shapeNumberStyle.copyWith(
           fontSize: 16,
           fontFamily: appFontFamily,
-          fontWeight: FontWeight.w400,
-          color: Colors.white,
         ),
       ),
     );

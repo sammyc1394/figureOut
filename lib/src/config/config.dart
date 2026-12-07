@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import 'package:figureout/src/services/localization_service.dart';
 
 // editor min/max coordinate
@@ -21,6 +23,11 @@ const uiSidePadding = 10.0;
 
 // Game Font
 String appFontFamily = 'Gaegu';
+const shapeNumberStyle = TextStyle(
+  fontSize: 20,
+  fontWeight: FontWeight.w700,
+  color: Colors.black,
+);
 
 const bgColor = 0xFFF2EFE6;
 const darkBgColor = 0xFF1E1C18;

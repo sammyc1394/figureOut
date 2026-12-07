@@ -82,12 +82,14 @@ class MovementCommandParser {
       multiLine: true,
     ).firstMatch(raw);
     if (parabolaMatch != null) {
+      final horizontal = parabolaMatch.group(1) == 'PX';
+      final thirdArgument = double.parse(parabolaMatch.group(4)!);
       behaviors.add(
         ParabolaCommand(
           velocityX: double.parse(parabolaMatch.group(2)!),
           velocityY: double.parse(parabolaMatch.group(3)!),
-          gravity: double.parse(parabolaMatch.group(4)!),
-          horizontal: parabolaMatch.group(1) == 'PX',
+          thirdArgument: thirdArgument,
+          horizontal: horizontal,
           flipY: flipY,
           toPlayArea: toPlayArea,
           onMiss: (shape) => onParabolaMiss(shape, offscreenExitPenalty),
@@ -182,13 +184,11 @@ class MovementCommandParser {
     if (mMatch != null) {
       debugPrint("[Behavior check] returning m command");
 
-      final angle = double.parse(mMatch.group(1)!);
       final speed = double.parse(mMatch.group(2)!);
       final stopY = mMatch.group(3)!;
 
       behaviors.add(
         MCommand(
-          angleDeg: angle,
           speed: speed,
           stopY: stopY,
           position: actPosition,

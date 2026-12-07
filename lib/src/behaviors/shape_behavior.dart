@@ -1,6 +1,18 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flame/components.dart';
+
+final _movementSeeds = Expando<int>();
+
+void setShapeMovementSeed(PositionComponent shape, int seed) {
+  _movementSeeds[shape] = seed;
+}
+
+Random shapeMovementRandom(PositionComponent shape, int stream) {
+  final seed = _movementSeeds[shape];
+  return seed == null ? Random() : Random(seed ^ stream);
+}
 
 abstract class ShapeBehavior {
   Future<void> apply(PositionComponent shape);

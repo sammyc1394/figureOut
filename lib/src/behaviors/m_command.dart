@@ -4,7 +4,6 @@ import 'package:flame/effects.dart';
 import 'package:flutter/material.dart';
 
 class MCommand implements ShapeBehavior {
-  final double angleDeg;
   final double speed;
   final String stopY;
 
@@ -15,7 +14,6 @@ class MCommand implements ShapeBehavior {
   final Vector2 Function(Vector2, double, {bool clampInside}) toPlayArea;
 
   MCommand({
-    required this.angleDeg,
     required this.speed,
     required this.stopY,
     required this.position,

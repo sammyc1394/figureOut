@@ -2,8 +2,10 @@ import 'dart:math';
 
 import 'package:figureout/src/components/user_removable.dart';
 import 'package:figureout/src/behaviors/blinking_behavior.dart';
+import 'package:figureout/src/behaviors/parabola_command.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
+import 'package:figureout/src/config/config.dart';
 import 'package:flame/cache.dart';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
@@ -26,6 +28,7 @@ class PentagonShape extends PositionComponent
   int energy;
   TextComponent? _hpTextComponent;
   bool _isLongPressing = false;
+  bool get isPressedForMovement => !isDark && _pressPointerId != null;
 
   final bool isDark;
   final VoidCallback? onForbiddenTouch;
@@ -35,9 +38,7 @@ class PentagonShape extends PositionComponent
   final int? order;
   final BlendMode blendMode;
 
-  bool isPaused = false;
 
-  double _attackElapsed = 0;
   bool _attackDone = false;
   bool _penaltyFired = false;
 
@@ -53,7 +54,9 @@ class PentagonShape extends PositionComponent
     _blinkAlpha = alpha.clamp(0.0, 1.0);
 
     _hpTextComponent?.textRenderer = TextPaint(
-      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black.withValues(alpha: _blinkAlpha)),
+      style: shapeNumberStyle.copyWith(
+        color: Colors.black.withValues(alpha: _blinkAlpha),
+      ),
     );
   }
 
@@ -155,9 +158,7 @@ class PentagonShape extends PositionComponent
         anchor: Anchor.center,
         position: _numberPosition,
         priority: 999,
-        textRenderer: TextPaint(
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black),
-        ),
+        textRenderer: TextPaint(style: shapeNumberStyle),
       );
       add(_hpTextComponent!);
     }
@@ -200,8 +201,12 @@ class PentagonShape extends PositionComponent
 
     super.update(dt);
 
-    if (_isLongPressing && _frozenPosition != null) {
-      position.setFrom(_frozenPosition!);
+    final frozenPosition = _frozenPosition;
+    if (frozenPosition != null) {
+      final motion = isDark ? null : ParabolaMotion.of(this);
+      if (_isLongPressing || motion != null) position.setFrom(frozenPosition);
+      // The motion can attach after an initial Wait while the finger is down.
+      motion?.held = true;
     }
 
 
@@ -264,9 +269,9 @@ class PentagonShape extends PositionComponent
 
     if (!waitingForInitialMovement && (attackTime ?? 0) > 0) {
 
-      _attackElapsed += dt;
+      attackElapsed += dt;
 
-      if (!_attackDone && _attackElapsed >= attackTime!) {
+      if (!_attackDone && attackElapsed >= attackTime!) {
 
         _attackDone = true;
 
@@ -369,13 +374,13 @@ class PentagonShape extends PositionComponent
         _circlePaint,
       );
 
-      _drawText(canvas, energy.toString(), c, 14, Colors.white);
+      _drawText(canvas, energy.toString(), c, 14);
     }
 
     if ((attackTime ?? 0) > 0 && !_attackDone) {
 
       final ratio =
-          ((attackTime! - _attackElapsed) / attackTime!).clamp(0.0, 1.0);
+          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
 
       _attackPaint.color =
           (ratio <= 0.2 ? dangerColor : baseColor)
@@ -453,21 +458,12 @@ class PentagonShape extends PositionComponent
     return path;
   }
 
-  void _drawText(
-      Canvas c,
-      String t,
-      Offset o,
-      double s,
-      Color col,
-      ) {
-
+  void _drawText(Canvas c, String t, Offset o, double s) {
     final tp = TextPainter(
       text: TextSpan(
         text: t,
-        style: TextStyle(
+        style: shapeNumberStyle.copyWith(
           fontSize: s,
-          fontWeight: FontWeight.w400,
-          color: col,
           height: 1,
         ),
       ),
@@ -495,6 +491,7 @@ class PentagonShape extends PositionComponent
     _pressPointerId = event.pointerId;
     if (!isDark) _pressPoint = event.canvasPosition.clone();
     _frozenPosition = position.clone();
+    if (!isDark) ParabolaMotion.of(this)?.held = true;
     children.whereType<Effect>().forEach((effect) => effect.pause());
     _myBlinking()?.isPaused = true;
   }
@@ -556,6 +553,7 @@ class PentagonShape extends PositionComponent
     _pressPoint = null;
     _stopHold();
     _frozenPosition = null;
+    ParabolaMotion.of(this)?.held = false;
     children.whereType<Effect>().forEach((effect) => effect.resume());
     _myBlinking()?.isPaused = false;
   }

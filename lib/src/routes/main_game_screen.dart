@@ -92,9 +92,13 @@ class _MainGameScreenState extends State<MainGameScreen> with WidgetsBindingObse
     );
   }
 
-  /// 체크포인트 이어하기(Continue) 전에 리워드 광고를 먼저 보여준다.
-  /// 체크포인트 재개 로직(g.handleAftermathContinue) 자체는 건드리지 않는다.
+  /// 이어하기 전에 리워드 광고를 보여준다.
   void _continueAfterAd(OneSecondGame g) {
+    if (!g.canContinueAfterFailure) return;
+    if (g.hasEarnedContinueReward) {
+      g.handleAftermathContinue();
+      return;
+    }
     bool rewardEarned = false;
     bool closed = false;
     bool continued = false;

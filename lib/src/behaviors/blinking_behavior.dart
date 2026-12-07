@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:figureout/src/components/user_removable.dart';
 import 'package:flame/components.dart';
+import 'shape_behavior.dart';
 
 class BlinkingBehaviorComponent extends Component with HasGameReference {
   final PositionComponent shape;
@@ -19,10 +20,18 @@ class BlinkingBehaviorComponent extends Component with HasGameReference {
 
   double _timer = 0;
   bool _visible = true;
-  final _rng = Random();
+  late final Random _rng = shapeMovementRandom(shape, 2);
 
   bool get willReappear => !_visible && !isRemoving && !shape.isRemoving;
   bool isPaused = false;
+
+  double get rewindPhase => _timer;
+
+  void restorePhase(double phase, double alpha) {
+    _timer = phase;
+    _visible = visibleDuration > 0 && phase < visibleDuration;
+    _lastAlpha = alpha;
+  }
 
   double? _lastAlpha;
 

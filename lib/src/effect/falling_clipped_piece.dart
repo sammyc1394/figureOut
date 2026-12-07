@@ -21,6 +21,7 @@ class FallingClippedPiece extends PositionComponent {
   double gravity;
   double _rot = 0.0;
   double? _maxRemoveY;
+  bool isPaused = false;
 
   FallingClippedPiece({
     required Vector2 position,
@@ -38,6 +39,26 @@ class FallingClippedPiece extends PositionComponent {
           anchor: Anchor.center,
         );
 
+  FallingClippedPiece Function() rewindSnapshot() {
+    final at = position.clone();
+    final pieceSize = size.clone();
+    final speed = velocity.clone();
+    final rotation = _rot;
+    final acceleration = gravity;
+    return () => FallingClippedPiece(
+      position: at.clone(),
+      sizePx: pieceSize.clone(),
+      clipPath: clipPath,
+      clipOffset: clipOffset.clone(),
+      sourceSize: sourceSize.clone(),
+      velocity: speed.clone(),
+      angularVelocity: angularVelocity,
+      fillColor: fillColor,
+      gravity: acceleration,
+    ).._rot = rotation
+      ..angle = rotation;
+  }
+
   @override
   Future<void> onLoad() async {
     await super.onLoad();
@@ -48,6 +69,7 @@ class FallingClippedPiece extends PositionComponent {
   @override
   void update(double dt) {
     super.update(dt);
+    if (isPaused) return;
 
     velocity.y += gravity * dt;
     position += velocity * dt;

@@ -107,7 +107,7 @@ class ZCommand implements ShapeBehavior, InitialWaitBehavior {
 
     // Keep waits in sheet order, including the initial wait on every repeat.
     final steps = <_ZStep>[];
-    final random = Random();
+    final random = shapeMovementRandom(shape, 1);
     for (final line in lines) {
       if (zReg.hasMatch(line)) {
         steps.add(_ZStep.move(line));

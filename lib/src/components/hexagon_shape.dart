@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:figureout/src/components/user_removable.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
+import 'package:figureout/src/config/config.dart';
 import 'dart:math' as math;
 
 import '../effect/attack_explosion_effect.dart';
@@ -38,10 +39,8 @@ class HexagonShape extends PositionComponent
   final int? order;
   final BlendMode blendMode;
 
-  double _attackElapsed = 0.0;
   bool _attackDone = false;
   bool _penaltyFired = false;
-  bool isPaused = false;
 
   late Sprite _sprite;
   late Path _outlinePath;
@@ -64,6 +63,14 @@ class HexagonShape extends PositionComponent
   double _shrinkStartScale = 1.0;
 
   int _currentHp = 0;
+  int get currentHp => _currentHp;
+
+  void restoreStretch(double restoredScale, int hp) {
+    dragScale = restoredScale;
+    _currentHp = hp;
+    if (hp > 0) _hpTextComponent?.text = '$hp';
+    endPinch();
+  }
 
   double _finalScale = 1.0;
   double _opacity = 1.0;
@@ -83,7 +90,9 @@ class HexagonShape extends PositionComponent
     _blinkAlpha = alpha.clamp(0.0, 1.0);
 
     _hpTextComponent?.textRenderer = TextPaint(
-      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black.withValues(alpha: _blinkAlpha)),
+      style: shapeNumberStyle.copyWith(
+        color: Colors.black.withValues(alpha: _blinkAlpha),
+      ),
     );
   }
 
@@ -119,9 +128,7 @@ class HexagonShape extends PositionComponent
         anchor: Anchor.center,
         position: size / 2,
         priority: 999,
-        textRenderer: TextPaint(
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black),
-        ),
+        textRenderer: TextPaint(style: shapeNumberStyle),
       );
       add(_hpTextComponent!);
     }
@@ -281,16 +288,16 @@ class HexagonShape extends PositionComponent
 
     if (!waitingForInitialMovement && (attackTime ?? 0) > 0 && !_attackDone) {
 
-      _attackElapsed += dt;
+      attackElapsed += dt;
 
       final ratio =
-          ((attackTime! - _attackElapsed) / attackTime!).clamp(0.0, 1.0);
+          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
 
       final isDanger = ratio <= 0.2;
 
       _attackPaint.color = isDanger ? dangerColor : baseColor;
 
-      if (_attackElapsed >= attackTime!) {
+      if (attackElapsed >= attackTime!) {
 
         _attackDone = true;
 
@@ -460,7 +467,7 @@ class HexagonShape extends PositionComponent
     if ((attackTime ?? 0) > 0 && !_attackDone) {
 
       final ratio =
-          ((attackTime! - _attackElapsed) / attackTime!).clamp(0.0, 1.0);
+          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
 
       final drawLen = _outlineLength * ratio;
 

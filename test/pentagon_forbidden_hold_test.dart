@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:figureout/src/components/circle_shape.dart';
@@ -19,11 +20,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _HoldTestGame extends OneSecondGame {
-  _HoldTestGame(BuildContext context)
+  _HoldTestGame(BuildContext context, {StageData? stage, super.missionIndex = 0})
     : super(
         navigatorContext: context,
         stages: [
-          StageData(
+          stage ?? StageData(
             name: 'Pentagon hold',
             reward: '',
             timeLimit: '60',
@@ -34,7 +35,6 @@ class _HoldTestGame extends OneSecondGame {
           ),
         ],
         stageIndex: 0,
-        missionIndex: 0,
       );
 
   final penalties = <double>[];
@@ -49,7 +49,11 @@ class _HoldTestGame extends OneSecondGame {
   }
 }
 
-Future<_HoldTestGame> _startGame(WidgetTester tester) async {
+Future<_HoldTestGame> _startGame(
+  WidgetTester tester, {
+  StageData? stage,
+  int missionIndex = 0,
+}) async {
   dotenv.testLoad();
   SharedPreferences.setMockInitialValues({});
   late _HoldTestGame game;
@@ -57,8 +61,13 @@ Future<_HoldTestGame> _startGame(WidgetTester tester) async {
     MaterialApp(
       home: Builder(
         builder: (context) {
-          game = _HoldTestGame(context);
-          return GameWidget(game: game);
+          game = _HoldTestGame(context, stage: stage, missionIndex: missionIndex);
+          return GameWidget(
+            game: game,
+            overlayBuilderMap: {
+              'aftermath': (_, __) => const SizedBox.shrink(),
+            },
+          );
         },
       ),
     ),
@@ -140,7 +149,85 @@ Future<void> _drag(WidgetTester tester, List<Offset> path) async {
   await tester.pump();
 }
 
+void _mockAudioChannels(WidgetTester tester) {
+  final messenger = tester.binding.defaultBinaryMessenger;
+  const audio = 'xyz.luan/audioplayers';
+  for (final name in ['$audio.global', '$audio.global/events']) {
+    messenger.setMockMethodCallHandler(MethodChannel(name), (_) async => null);
+  }
+  messenger.setMockMethodCallHandler(const MethodChannel(audio), (call) async {
+    if (call.method == 'create') {
+      final id = (call.arguments as Map)['playerId'];
+      messenger.setMockMethodCallHandler(
+        MethodChannel('$audio/events/$id'),
+        (_) async => null,
+      );
+    }
+    return null;
+  });
+}
+
 void main() {
+  for (final failEarly in [false, true]) {
+    testWidgets(
+      failEarly
+          ? 'continue before five seconds starts the mission again at full energy'
+          : 'continue restores the circle from five seconds earlier at full energy',
+      (tester) async {
+        _mockAudioChannels(tester);
+        final stage = StageData(
+          name: 'Continue rewind',
+          reward: '',
+          timeLimit: '60',
+          missions: {
+            3: [
+              EnemyData(
+                command: 'e',
+                shape: 'Circle',
+                movement: 'P(0, 100, 150)',
+                position: '(0, 0)',
+                mission: 3,
+                energy: 3,
+                darkYN: false,
+              ),
+            ],
+          },
+          missionTimeLimits: const {3: 60},
+          missionTitle: const {},
+          missionIsBoss: const {},
+        );
+        final game = await _startGame(tester, stage: stage, missionIndex: 2);
+        await _spawn(tester, game, 'Circle', Vector2(400, 300), 1);
+        await tester.runAsync(() async {
+          unawaited(game.runSingleMissions(stage, 3));
+        });
+        await _advance(tester, 300);
+        final circle = game.children.whereType<CircleShape>().single;
+        final spawnY = game.toPlayArea(Vector2.zero(), circle.size.x / 2).y;
+        circle.count = 2;
+        await _advance(tester, 1700);
+        final earlierY = circle.position.y;
+        circle.count = 1;
+        if (!failEarly) await _advance(tester, 5000);
+        game.applyTimePenalty(60);
+        await _advance(tester, 150);
+        expect(game.currentAftermathResult, StageResult.fail);
+
+        // The route calls this only after the ad reward and dismissal.
+        game.handleAftermathContinue();
+        await _advance(tester, 200);
+        final resumed = game.children.whereType<CircleShape>().single;
+        expect(resumed, isNot(same(circle)));
+        expect(resumed.count, failEarly ? 3 : 2);
+        expect(resumed.position.y, closeTo(failEarly ? spawnY : earlierY, 22));
+        expect(game.currentMissionTime, 60);
+        expect(game.overlays.isActive('aftermath'), isFalse);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 120));
+      },
+    );
+  }
+
   test('rectangle angle parsing resolves RD and RND and keeps health', () {
     dotenv.testLoad();
     final service = SheetService();
@@ -285,6 +372,37 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('a loop grazing one triangle vertex removes a 1 HP triangle', (
+    tester,
+  ) async {
+    final game = await _startGame(tester);
+    await _spawn(tester, game, 'Triangle', Vector2(400, 300), 1);
+    final triangle = game.children.whereType<TriangleShape>().single;
+    final vertices = triangle.getTriangleVertices();
+    final top = vertices[0].y;
+    final left = vertices[1].x - 24;
+    final right = vertices[2].x + 24;
+    final bottom = vertices[1].y + 30;
+    final centerX = vertices[0].x;
+
+    // The upper segment passes through the apex. The other two vertices
+    // have clearance from the sides and the bottom.
+    await _drag(tester, [
+      for (var x = centerX; x < right; x += 4) Offset(x, top),
+      for (var y = top; y < bottom; y += 4) Offset(right, y),
+      for (var x = right; x > left; x -= 4) Offset(x, bottom),
+      for (var y = bottom; y > top; y -= 4) Offset(left, y),
+      for (var x = left; x < centerX; x += 4) Offset(x, top),
+      Offset(centerX, top),
+    ]);
+    await tester.pump(const Duration(milliseconds: 16));
+
+    expect(triangle.wasRemovedByUser, isTrue);
+    expect(game.children.whereType<TriangleShape>(), isEmpty);
+    expect(game.penalties, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a tight loop hits a small triangle only without an obstacle', (
     tester,
   ) async {
@@ -336,21 +454,7 @@ void main() {
       'Stage 4 M3 advances through Wait 0'
       '${keepUnrelatedEffect ? ' with an unrelated effect running' : ''}',
       (tester) async {
-        final messenger = tester.binding.defaultBinaryMessenger;
-        const audio = 'xyz.luan/audioplayers';
-        for (final name in ['$audio.global', '$audio.global/events']) {
-          messenger.setMockMethodCallHandler(MethodChannel(name), (_) async => null);
-        }
-        messenger.setMockMethodCallHandler(const MethodChannel(audio), (call) async {
-          if (call.method == 'create') {
-            final id = (call.arguments as Map)['playerId'];
-            messenger.setMockMethodCallHandler(
-              MethodChannel('$audio/events/$id'),
-              (_) async => null,
-            );
-          }
-          return null;
-        });
+        _mockAudioChannels(tester);
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(393, 852);
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -528,17 +632,76 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('a slice uses where a rising rectangle was crossed', (
+    tester,
+  ) async {
+    final game = await _startGame(tester);
+    await _spawn(
+      tester,
+      game,
+      'Rectangle',
+      Vector2(0, 0),
+      1,
+      movement: 'P(0, 800, 650)',
+      sheetPosition: true,
+    );
+    final rectangle = game.children.whereType<RectangleShape>().single;
+    final center = rectangle.absoluteCenter.clone();
+    final halfWidth = rectangle.size.x / 2;
+    final finger = await tester.startGesture(
+      Offset(center.x - halfWidth - 60, center.y),
+    );
+    await finger.moveTo(Offset(center.x - halfWidth - 30, center.y));
+    await tester.pump(const Duration(milliseconds: 10));
+    await finger.moveTo(Offset(center.x, center.y));
+    await tester.pump(const Duration(milliseconds: 10));
+    await finger.moveTo(Offset(center.x + halfWidth + 60, center.y));
+    await _advance(tester, 280);
+    expect(rectangle.toRect().bottom, lessThan(center.y));
+    await finger.up();
+    await tester.pump();
+    expect(rectangle.wasRemovedByUser, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('P holds a pentagon in place during long press recognition', (
+    tester,
+  ) async {
+    final game = await _startGame(tester);
+    await _spawn(
+      tester,
+      game,
+      'Pentagon',
+      Vector2(0, 0),
+      3,
+      movement: 'P(0, 800, 650)',
+      sheetPosition: true,
+    );
+    final pentagon = game.children.whereType<PentagonShape>().single;
+    final initialPosition = pentagon.position.clone();
+    final finger = await tester.startGesture(pentagon.absoluteCenter.toOffset());
+    await _advance(tester, 190);
+    expect(pentagon.position.distanceTo(initialPosition), closeTo(0, 0.1));
+    expect(pentagon.energy, 3);
+    await _advance(tester, 30);
+    expect(pentagon.energy, 2);
+    await finger.up();
+    await _advance(tester, 60);
+    expect(pentagon.position.y, lessThan(initialPosition.y));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('P and PX enter and leave through their launch edge', (tester) async {
     final game = await _startGame(tester);
     final sheet = SheetService();
     final random = RandomContext();
     final launches = [
-      (Vector2(350, game.size.y + 100), 'P(22, 840, 680)', 5.0),
-      (Vector2(450, -100), 'P(-22, -840, -680)', null),
-      (Vector2(-100, 280), 'Wait 0.2\nPX(640, -100, 680)', null),
-      (Vector2(game.size.x + 100, 280), 'PX(-640, -100, -680)', null),
+      (Vector2(-95, -490), 'P(22, 840, 28.823529411765)', 5.0, true),
+      (Vector2(95, 670), 'P(-22, -840, 151.176470588235)', null, true),
+      (Vector2(-100, 280), 'Wait 0.2\nPX(640, -100, 680)', null, false),
+      (Vector2(game.size.x + 100, 280), 'PX(-640, -100, -680)', null, false),
     ];
-    for (final (start, movement, exitPenalty) in launches) {
+    for (final (start, movement, exitPenalty, sheetPosition) in launches) {
       await _spawn(
         tester,
         game,
@@ -547,6 +710,7 @@ void main() {
         1,
         movement: sheet.resolveMovement(movement, random),
         offscreenExitPenalty: exitPenalty,
+        sheetPosition: sheetPosition,
       );
     }
 
@@ -570,6 +734,42 @@ void main() {
     expect(circles[3].position.x, greaterThan(game.size.x));
     expect(game.children.whereType<CircleShape>(), isEmpty);
     expect(game.penalties, [5.0]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('P reverses at the requested Y and preserves horizontal speed', (
+    tester,
+  ) async {
+    final game = await _startGame(tester);
+    await _spawn(
+      tester,
+      game,
+      'Circle',
+      Vector2(-80, -300),
+      1,
+      movement: 'P(22, 400, 100)',
+      sheetPosition: true,
+    );
+    final circle = game.children.whereType<CircleShape>().single;
+    final start = circle.position.clone();
+    final padding = circle.size.x / 2;
+    Vector2 world(double x, double y) =>
+        game.toPlayArea(Vector2(x, -y), padding, clampInside: false);
+    final speedX = world(-58, -300).x - start.x;
+    final targetY = world(-80, 100).y;
+
+    await _advance(tester, 1000);
+    final ascending = circle.position.clone();
+    expect(ascending.y, greaterThan(targetY));
+    expect(ascending.x - start.x, closeTo(speedX, 1));
+
+    await _advance(tester, 1000);
+    expect(circle.position.y, closeTo(targetY, 0.1));
+    expect(circle.position.x - ascending.x, closeTo(speedX, 0.1));
+
+    await _advance(tester, 1000);
+    expect(circle.position.y, closeTo(ascending.y, 2));
+    expect(circle.position.x - ascending.x, closeTo(speedX * 2, 0.1));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

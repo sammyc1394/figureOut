@@ -72,7 +72,8 @@ class SheetService {
 
     final data = jsonDecode(res.body);
     final values = (data['values'] as List).cast<List<dynamic>>();
-    final attackHeader = _attackHeaderIndex(values);
+    final attackHeader = _headerIndex(values, '공격 (Attack)');
+    final movementHeader = _headerIndex(values, '이동 (Move)');
 
     final List<StageData> stages = [];
 
@@ -195,7 +196,7 @@ class SheetService {
 
       // Keep legacy timed attacks working in older sheets without a header.
       final attackRaw = _safeGet(cells, attackHeader ?? (shapeColumn + 1));
-      final movement = _safeGet(cells, shapeColumn + 2);
+      final movement = _safeGet(cells, movementHeader ?? (shapeColumn + 2));
       final resolvedMovement = resolveMovement(movement, ctx);
 
       final rawPosition = _safeGet(cells, shapeColumn + 3);
@@ -322,14 +323,14 @@ class SheetService {
     return -1;
   }
 
-  int? _attackHeaderIndex(List<List<dynamic>> rows) {
+  int? _headerIndex(List<List<dynamic>> rows, String title) {
     if (rows.isEmpty) return null;
     int? index;
     final headers = rows.first;
     for (var i = 0; i < headers.length; i++) {
       final label = headers[i]?.toString().trim().split('\n').first.trim();
-      if (label != '공격 (Attack)') continue;
-      if (index != null) throw const FormatException('Duplicate Attack column');
+      if (label != title) continue;
+      if (index != null) throw FormatException('Duplicate column: $title');
       index = i;
     }
     return index;

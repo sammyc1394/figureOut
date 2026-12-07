@@ -34,10 +34,8 @@ class TriangleShape extends PositionComponent
   final int? order;
   final BlendMode blendMode;
 
-  double _attackElapsed = 0.0;
   bool _attackDone = false;
   bool _penaltyFired = false;
-  bool isPaused = false;
 
   @override
   double get blinkAlpha => _blinkAlpha;
@@ -51,18 +49,19 @@ class TriangleShape extends PositionComponent
     if (_isDisappearing) return;
     _blinkAlpha = alpha.clamp(0.0, 1.0);
     _hpTextComponent?.textRenderer = TextPaint(
-      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black.withValues(alpha: _blinkAlpha)),
+      style: shapeNumberStyle.copyWith(
+        color: Colors.black.withValues(alpha: _blinkAlpha),
+      ),
     );
     _orderBadge?.paint.color = _orderBadgeColor.withValues(alpha: _blinkAlpha);
     _orderBadgeText?.textRenderer = _orderTextPaint();
   }
 
   TextPaint _orderTextPaint() => TextPaint(
-        style: TextStyle(
+        style: shapeNumberStyle.copyWith(
           fontFamily: appFontFamily,
           fontSize: 16,
-          fontWeight: FontWeight.w400,
-          color: Colors.white.withValues(alpha: _blinkAlpha),
+          color: Colors.black.withValues(alpha: _blinkAlpha),
         ),
       );
 
@@ -136,9 +135,7 @@ class TriangleShape extends PositionComponent
         anchor: Anchor.center,
         position: Vector2(size.x / 2, size.y * (3.5 + 78.5 * 2) / (86 * 3)),
         priority: 999,
-        textRenderer: TextPaint(
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w400, color: Colors.black),
-        ),
+        textRenderer: TextPaint(style: shapeNumberStyle),
       );
       add(_hpTextComponent!);
     }
@@ -222,9 +219,9 @@ class TriangleShape extends PositionComponent
     // 공격 타이머 → 즉시 자폭 (AttackExplosionEffect)
     if (waitingForInitialMovement || (attackTime ?? 0) <= 0) return;
 
-    _attackElapsed += dt;
+    attackElapsed += dt;
 
-    if (!_attackDone && _attackElapsed >= attackTime!) {
+    if (!_attackDone && attackElapsed >= attackTime!) {
       _attackDone = true;
 
       if (!_penaltyFired) {
@@ -257,7 +254,7 @@ class TriangleShape extends PositionComponent
   bool get _attackTimeHalfLeft {
     if ((attackTime ?? 0) <= 0) return false;
     final ratio =
-        ((attackTime! - _attackElapsed) / attackTime!).clamp(0.0, 1.0);
+        ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
     return ratio <= 0.2;
   }
 
@@ -322,7 +319,7 @@ class TriangleShape extends PositionComponent
 
     if ((attackTime ?? 0) > 0 && !_attackDone) {
       final ratio =
-          ((attackTime! - _attackElapsed) / attackTime!).clamp(0.0, 1.0);
+          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
       final drawLen = _outlineLength * ratio;
       _attackPaint.color =
           (ratio <= 0.2 ? dangerColor : baseColor)

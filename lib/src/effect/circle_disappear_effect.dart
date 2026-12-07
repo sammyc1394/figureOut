@@ -22,6 +22,7 @@ class CircleDisappearEffect extends PositionComponent {
   static const double _curveAmpRatio = 0.42;
 
   double _elapsed = 0.0;
+  bool _playOnMount = true;
   bool isPaused = false;
 
   CircleDisappearEffect({
@@ -36,7 +37,17 @@ class CircleDisappearEffect extends PositionComponent {
   @override
   void onMount() {
     super.onMount();
-    AudioManager.instance.playCirclePop();
+    if (_playOnMount) AudioManager.instance.playCirclePop();
+  }
+
+  CircleDisappearEffect Function() rewindSnapshot() {
+    final elapsed = _elapsed;
+    final at = position.clone();
+    final radius = this.radius;
+    final color = this.color;
+    return () => CircleDisappearEffect(position: at.clone(), radius: radius, color: color)
+      .._elapsed = elapsed
+      .._playOnMount = false;
   }
 
   @override

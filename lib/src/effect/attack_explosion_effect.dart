@@ -10,6 +10,7 @@ class AttackExplosionEffect extends PositionComponent {
   late final double _cx;
   late final double _cy;
   double _elapsed = 0;
+  bool _playOnMount = true;
   bool isPaused = false;
 
   static const double _minScale = 1.0;
@@ -50,7 +51,26 @@ class AttackExplosionEffect extends PositionComponent {
   @override
   void onMount() {
     super.onMount();
-    AudioManager.instance.playCirclePop();
+    if (_playOnMount) AudioManager.instance.playCirclePop();
+  }
+
+  AttackExplosionEffect Function() rewindSnapshot() {
+    final elapsed = _elapsed;
+    final at = position + Vector2(_cx, _cy);
+    final effectSize = size.clone();
+    return () => AttackExplosionEffect(
+      basePath: basePath,
+      color: color,
+      position: at.clone(),
+      size: effectSize.clone(),
+      duration: duration,
+      pivot: Offset(_cx, _cy),
+      maxScale: _maxScale,
+      ringSpacing: _ringSpacing,
+      maxRings: _maxRings,
+      strokeMaxWidth: _strokeMaxWidth,
+    ).._elapsed = elapsed
+      .._playOnMount = false;
   }
 
   @override
