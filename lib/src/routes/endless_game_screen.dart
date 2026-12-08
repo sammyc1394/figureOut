@@ -270,7 +270,7 @@ class EndlessOneSecondGame extends OneSecondGame {
     super.update(dt);
     if (_isEndlessActive) {
       elapsedGameTime += dt;
-      currentMissionTime -= dt;
+      // The countdown itself is ticked by OneSecondGame.update; ticking it here too drained 2s per second.
       if (currentMissionTime > 60.0) {
         currentMissionTime = 60.0;
       }
