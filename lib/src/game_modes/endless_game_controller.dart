@@ -14,11 +14,11 @@ class EndlessGameController {
   static const double rateGrowth = 0.0108; // rate(180) ≈ 3.5
 
   // 기믹 해금 시점(초)
-  static const double darkUnlock = 20;
-  static const double rotateUnlock = 45;
-  static const double blinkUnlock = 70;
-  static const double parabolaUnlock = 95;
-  static const double orderUnlock = 120;
+  static const double darkUnlock = 10;
+  static const double rotateUnlock = 25;
+  static const double blinkUnlock = 40;
+  static const double parabolaUnlock = 55;
+  static const double orderUnlock = 75;
   static const double wallStart = 150;
   static const List<double> unlockTimes = [
     darkUnlock,
@@ -122,7 +122,7 @@ class EndlessGameController {
     }
 
     bool isBlinking = false;
-    // 120초 전에는 움직이는 도형은 깜빡이지 않음
+    // orderUnlock(75초) 전에는 움직이는 도형은 깜빡이지 않음
     final canBlink = t >= blinkUnlock && (moves.isEmpty || t >= orderUnlock);
     if (canBlink && _random.nextDouble() < 0.25) {
       switch (_random.nextInt(3)) {

@@ -40,7 +40,7 @@ void main() {
   test('no gimmicks before they unlock', () {
     final c = EndlessGameController(random: math.Random(3));
     for (var i = 0; i < 500; i++) {
-      final e = c.generateRandomEnemy(10, 1);
+      final e = c.generateRandomEnemy(5, 1);
       expect(e.darkYN, isFalse);
       expect(e.movement, isEmpty);
       expect(e.isBlinking, isFalse);
@@ -48,6 +48,6 @@ void main() {
       expect(e.energy, inInclusiveRange(1, 2));
       expect(e.shape.startsWith('Triangle') || e.shape.startsWith('Pentagon'), isFalse);
     }
-    expect(c.shouldSpawnParabolaVolley(60), isFalse);
+    expect(c.shouldSpawnParabolaVolley(50), isFalse);
   });
 }
