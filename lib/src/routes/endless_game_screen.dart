@@ -10,6 +10,7 @@ import '../services/audio_manager.dart';
 import '../services/play_time_tracker.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
 import 'package:figureout/src/game_modes/one_second_game.dart';
+import 'package:figureout/src/components/user_removable.dart';
 import 'main_game_screen.dart';
 import 'paused_screen.dart';
 
@@ -186,6 +187,7 @@ class EndlessOneSecondGame extends OneSecondGame {
   final ValueNotifier<double> survivedTimeNotifier = ValueNotifier(0.0);
 
   bool _isEndlessActive = false;
+  static const int _maxAliveShapes = 30;
 
   EndlessOneSecondGame({
     required super.navigatorContext,
@@ -229,34 +231,36 @@ class EndlessOneSecondGame extends OneSecondGame {
       }
 
       final burstCount = controller.getBurstCount(elapsedGameTime);
-      for (int i = 0; i < burstCount; i++) {
-        final enemy = controller.generateRandomEnemy(elapsedGameTime, 1);
-        Vector2 flipY(Vector2 v) => Vector2(v.x, -v.y);
-        Vector2 toPlayArea(Vector2 v, double r, {bool clampInside = true}) {
-          return Vector2(
-            playArea.position.x + v.x * playAreaScaleX,
-            playArea.position.y + v.y * playAreaScaleY,
+      // 성능 보호: 화면 도형이 상한이면 이번 틱은 건너뜀 (타임아웃 페널티는 계속 쌓임)
+      final aliveShapes = children.whereType<UserRemovable>().length;
+      if (aliveShapes < _maxAliveShapes) {
+        final enemies = controller.shouldSpawnParabolaVolley(elapsedGameTime)
+            ? controller.generateParabolaVolley(elapsedGameTime, 1)
+            : List.generate(
+                burstCount,
+                (_) => controller.generateRandomEnemy(elapsedGameTime, 1),
+              );
+        for (final enemy in enemies) {
+          // 스토리 모드와 같은 시트 좌표계 사용 (포물선 발사 위치 등)
+          final prepared = buildPreparedEnemy(
+            enemy: enemy,
+            flipY: flipY,
+            toPlayArea: toPlayArea,
+            checkBehavior: checkBehavior,
           );
-        }
 
-        final prepared = buildPreparedEnemy(
-          enemy: enemy,
-          flipY: flipY,
-          toPlayArea: toPlayArea,
-          checkBehavior: checkBehavior,
-        );
-
-        if (prepared != null) {
-          await spawnPreparedEnemy(
-            prepared,
-            {},
-            {},
-            runId: 0,
-          );
+          if (prepared != null) {
+            await spawnPreparedEnemy(
+              prepared,
+              {},
+              {},
+              runId: 0,
+            );
+          }
         }
       }
 
-      final interval = controller.getSpawnInterval(elapsedGameTime);
+      final interval = controller.getSpawnInterval(elapsedGameTime, burstCount);
       await Future.delayed(Duration(milliseconds: (interval * 1000).toInt()));
     }
   }

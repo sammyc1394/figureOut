@@ -1156,7 +1156,8 @@ class OneSecondGame extends FlameGame
     }
     void handleShapePopped() {
       if (!isDark) {
-        addTimeReward(1.0);
+        // Endless: max(1s, HP/2s) — e.g. HP 4 circle gives 2s.
+        addTimeReward(math.max(1.0, enemy.energy / 2));
       }
       _onOrderedShapeRemoved();
     }
