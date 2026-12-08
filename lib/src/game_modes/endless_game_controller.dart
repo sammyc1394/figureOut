@@ -48,6 +48,12 @@ class EndlessGameController {
     return inBreather ? rate * breatherFactor : rate;
   }
 
+  /// 일반 도형 공격 타이머 범위(초): 0초 4~7초 → 180초 이후 1.5~3.5초로 점점 짧아짐
+  (double, double) attackWindow(double t) {
+    final f = (t / 180).clamp(0.0, 1.0);
+    return (4.0 - 2.5 * f, 7.0 - 3.5 * f);
+  }
+
   /// 한 번에 스폰할 도형 개수
   int getBurstCount(double t) {
     if (t >= orderUnlock) return _random.nextInt(3) + 1; // 1~3
@@ -134,16 +140,16 @@ class EndlessGameController {
       order = _random.nextInt(3) + 1;
     }
 
-    // 공격 시간: 검은 도형 0.5~3초, 오각형 HP+1.5~3초, 기타 3~4.5초. 벽 구간부터 -20%.
-    double attack;
+    // 공격 시간: 검은 도형은 0.5~3초 동안 머묾. 나머지는 attackWindow(t) 범위에서 무작위
+    // (길고 짧은 타이머가 섞임), 오각형은 누르는 시간만큼 HP를 더함.
+    final double attack;
     if (isDark) {
       attack = 0.5 + _random.nextDouble() * 2.5;
-    } else if (shapeName == 'Pentagon') {
-      attack = energy + 1.5 + _random.nextDouble() * 1.5;
     } else {
-      attack = 3.0 + _random.nextDouble() * 1.5;
+      final (minSec, maxSec) = attackWindow(t);
+      final window = minSec + _random.nextDouble() * (maxSec - minSec);
+      attack = shapeName == 'Pentagon' ? energy + window * 0.5 : window;
     }
-    if (t >= wallStart) attack *= 0.8;
 
     return EnemyData(
       command: 'e',

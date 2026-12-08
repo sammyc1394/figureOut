@@ -22,6 +22,21 @@ void main() {
     expect(triangles.where((e) => !e.darkYN).every((e) => e.energy == 1), isTrue);
   });
 
+  test('attack timers mix long and short and shrink over time', () {
+    final c = EndlessGameController(random: math.Random(4));
+    List<double> timers(double t) => List.generate(2000, (_) => c.generateRandomEnemy(t, 1))
+        .where((e) => !e.darkYN && !e.shape.startsWith('Pentagon'))
+        .map((e) => e.attackSeconds!)
+        .toList();
+    final early = timers(0);
+    final late = timers(200);
+    expect(early.reduce(math.min), greaterThanOrEqualTo(4.0));
+    expect(early.reduce(math.max), lessThanOrEqualTo(7.0));
+    expect(early.reduce(math.max) - early.reduce(math.min), greaterThan(2.0));
+    expect(late.reduce(math.max), lessThanOrEqualTo(3.5));
+    expect(late.reduce(math.min), greaterThanOrEqualTo(1.5));
+  });
+
   test('no gimmicks before they unlock', () {
     final c = EndlessGameController(random: math.Random(3));
     for (var i = 0; i < 500; i++) {
