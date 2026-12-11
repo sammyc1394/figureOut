@@ -80,9 +80,9 @@ assets/
 | `audio/` | 재생되는 모든 사운드. BGM은 `bgm_*`, 효과음은 도형/동작 이름 접두사 | `bgm_main_1.mp3`, `pop_circle.mp3`, `pop_hexagon_loop.mp3` |
 | `fonts/` | 폰트 파일. `pubspec.yaml`의 `fonts:`에 family로 등록 | `Gaegu-Regular.ttf` |
 | `shapes/` | 게임 월드에 그려지는 도형 이미지 | `Circle_3x.png`, `Pentagon_3x.png` |
-| `menu/common/` | 여러 화면에서 함께 쓰는 UI 요소 | `Heart_full.svg`, `Result_card.svg`, `Pause_button_blue.svg`, `noise_texture.webp` |
+| `menu/common/` | 여러 화면에서 함께 쓰는 UI 요소 | `Heart_full.svg`, `Result_card.svg`, `Pause_button_blue.svg` |
 | `menu/mission/` | 미션 선택 화면 전용 | `Star_gold_left.svg`, `Star_blue_center.svg` |
-| `menu/stage/` | 스테이지 선택 화면 전용 | `stage_1.png`, `stage_name_outline.png` |
+| `menu/stage/` | 스테이지 선택 화면 전용 | `stage_1.webp`, `stage_name_outline.png` |
 | `source/` | 보관용 원본. `pubspec.yaml`에 등록하지 않는다. | `noise_texture.png`, `tutorial_hand.png` |
 | 루트 | 기존에 루트에 있던 UI 이미지, 텍스처. **새 에셋은 루트에 추가하지 않는다** | `HeartBox_outline.png` |
 
@@ -98,9 +98,11 @@ assets/
 - 코드에서 에셋 경로를 문자열로 직접 반복해서 쓰지 말고, 반복되는 경로는 상수로 모아서 사용한다.
 - 에셋을 삭제하거나 이동할 때는 `lib/`에서 해당 경로를 참조하는 곳이 없는지 먼저 검색한다.
 
-공용 배경 질감은 `menu/common/noise_texture.webp`를 사용한다. `source/noise_texture.png` 원본은 바이트 그대로 보관한다. Pillow 12.1.1/libwebp 1.6.0에서 무손실, quality 65, method 3, exact 모드로 변환하고 sRGB 프로필을 포함했다. 디코딩한 1875×4060 RGBA 픽셀은 모두 일치하며, 파일 크기는 14,394,422바이트에서 9,236,194바이트로 줄었다.
+화면 배경은 단색으로 표시한다. 이전 배경 질감의 WebP와 PNG 원본은 `assets/source/`에 보관하며 Flutter 번들에서 제외한다. Pillow 12.1.1/libwebp 1.6.0에서 무손실, quality 65, method 3, exact 모드로 변환하고 sRGB 프로필을 포함했다. 디코딩한 1875×4060 RGBA 픽셀은 모두 일치하며, 파일 크기는 14,394,422바이트에서 9,236,194바이트로 줄었다.
 
-튜토리얼 조작 안내와 애니메이션은 `menu/common/tutorial_hand.svg`를 공유한다. 기존 손 아이콘의 화면 크기와 배치 기준을 따르는 임시 벡터이며, 기존 PNG는 `source/tutorial_hand.png`에 보관한다.
+스테이지 선택 화면에는 아티스트가 제공한 스테이지 1~7 일반·잠금 그래픽의 무손실 WebP 14개를 포함한다. 고해상도 PNG 원본은 `assets/source/stage/`, 이전 저해상도 PNG는 `assets/source/stage_legacy/`에 보관한다. 일반 스테이지 3~5에는 이전 배치를 유지하도록 투명 여백만 추가했다. WebP는 lossless, quality 75, method 3, exact 모드와 sRGB 프로필을 사용하며 변환 전후 RGBA가 일치한다. 고해상도 PNG 451,805바이트를 WebP 147,742바이트로 줄였다.
+
+미션 시작 전 조작 안내에는 디자이너의 Tap·Trap·Slice·Hold·Stretch 원본을 무손실 WebP로 변환해 `menu/common/how_to_play_*.webp`로 포함한다. 원본 PNG는 `source/how_to_play/`에 보관한다. 변환본은 해상도와 디코딩한 RGBA 픽셀이 원본과 일치하고, 총 49,246바이트에서 20,982바이트로 줄었다. 이전 조작 안내에 사용한 손 이미지 `how_to_play_hand.png`와 변환본은 `assets/source/`에 보관한다. 기존 튜토리얼 애니메이션은 `menu/common/tutorial_hand.svg`를 사용하며, 해당 PNG 원본은 `source/tutorial_hand.png`에 보관한다.
 
 ## 3. 코드 컨벤션
 

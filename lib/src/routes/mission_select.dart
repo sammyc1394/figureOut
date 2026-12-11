@@ -134,18 +134,6 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
           child: Container(color: missionBg),
         ),
 
-        Positioned.fill(
-          child: IgnorePointer(
-            child: Opacity(
-              opacity: 0.30,
-              child: Image.asset(
-                grainTexture,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-        ),
-
         Scaffold(
           backgroundColor: Colors.transparent,
           appBar: const Menuappbar(
@@ -204,8 +192,8 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 3,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
+                    crossAxisSpacing: 11,
+                    mainAxisSpacing: 11,
                     childAspectRatio: 1,
                   ),
                   itemCount: missionNumbers.length,
@@ -324,26 +312,44 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
                                 ),
                               ),
                             ),
-                            Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Padding(
-                                    padding: EdgeInsets.only(top: isEndlessCard ? 8.0 : 0.0),
-                                    child: Text(
-                                      isEndlessCard ? '∞' : (isBossMission ? 'Boss' : '$missionNo'),
-                                      style: TextStyle(
-                                        fontFamily: appFontFamily,
-                                        fontSize: isEndlessCard ? 46 : 40,
-                                        fontWeight: FontWeight.w400,
-                                        color: Colors.black,
-                                        decoration: TextDecoration.none,
+                            Positioned.fill(
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final bottomPadding =
+                                      constraints.maxHeight * 0.12;
+                                  return Padding(
+                                    padding: EdgeInsets.only(
+                                      bottom: bottomPadding,
+                                    ),
+                                    child: Align(
+                                      alignment: Alignment.bottomCenter,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Padding(
+                                            padding: EdgeInsets.only(
+                                              top: isEndlessCard ? 8.0 : 0.0,
+                                            ),
+                                            child: Text(
+                                              isEndlessCard
+                                                  ? '∞'
+                                                  : (isBossMission ? 'Boss' : '$missionNo'),
+                                              style: TextStyle(
+                                                fontFamily: appFontFamily,
+                                                fontSize: isEndlessCard ? 46 : 40,
+                                                fontWeight: FontWeight.w400,
+                                                color: Colors.black,
+                                                decoration: TextDecoration.none,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          _MissionStars(filled: isCleared),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  _MissionStars(filled: isCleared),
-                                ],
+                                  );
+                                },
                               ),
                             ),
                           ],
@@ -400,8 +406,9 @@ class _MissionStars extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              // Center the painted SVG outlines after rotating the side stars.
               Positioned(
-                left: 1.15,
+                left: 2.13,
                 top: 9.125,
                 child: Transform.rotate(
                   angle: -8.8 * math.pi / 180,
@@ -409,12 +416,12 @@ class _MissionStars extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: 21.44,
+                left: 24.73,
                 top: 0.36,
                 child: SvgPicture.asset('${_dir}Star_${color}_center.svg'),
               ),
               Positioned(
-                left: 51.925,
+                left: 52.91,
                 top: 7.345,
                 child: Transform.rotate(
                   angle: 29.93 * math.pi / 180,

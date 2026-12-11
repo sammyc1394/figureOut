@@ -34,15 +34,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
   int _highestClearedStage = 0;
   bool _stageLockEnabled = false;
 
-  final List<String> stagesSVG = [
-    "assets/menu/stage/stage_1.png",
-    "assets/menu/stage/stage_2.png",
-    "assets/menu/stage/stage_3.png",
-    "assets/menu/stage/stage_4.png",
-    "assets/menu/stage/stage_5.png",
-    "assets/menu/stage/stage_6.png",
-    "assets/menu/stage/stage_7.png",
-  ];
+  static const _stageArtworkCount = 7;
 
   Future<void> _loadStageLockState() async {
     final highestClearedStage = await StageLockService.getHighestClearedStage();
@@ -127,13 +119,8 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
     return Stack(
       children: [
         Positioned.fill(
-          child: Container(color: Color(isDarkMode ? darkBgColor : bgColor)),
-        ),
-
-        Positioned.fill(
-          child: Opacity(
-            opacity: 0.50,
-            child: Image.asset(grainTexture, fit: BoxFit.cover),
+          child: Container(
+            color: Color(isDarkMode ? darkBgColor : stageSelectBgColor),
           ),
         ),
 
@@ -175,7 +162,6 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                         setState(() => _currentIndex = index);
                       },
                       itemBuilder: (context, index) {
-                        final svgPath = stagesSVG[index % stagesSVG.length];
                         final isSelected = index == _currentIndex;
 
                         final stageNumber = index + 1;
@@ -192,6 +178,10 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                               stageNumber,
                               _highestClearedStage,
                             );
+                        final artworkNumber = index % _stageArtworkCount + 1;
+                        final artworkSuffix = isLocked ? '_locked' : '';
+                        final artworkPath =
+                            'assets/menu/stage/stage_$artworkNumber$artworkSuffix.webp';
 
                         return GestureDetector(
                           onTap: () async {
@@ -239,16 +229,12 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                                         ) -
                                         carouselTop,
                                     scale: scale,
+                                    minSelectedTop: stageTitleHeight + 12 * scale,
                                     child: Stack(
                                       alignment: Alignment.center,
                                       children: [
                                         Image.asset(
-                                          isLocked
-                                              ? svgPath.replaceFirst(
-                                                  '.png',
-                                                  '_locked.png',
-                                                )
-                                              : svgPath,
+                                          artworkPath,
                                           width: double.infinity,
                                           height: double.infinity,
                                           fit: BoxFit.contain,
@@ -267,10 +253,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                                   ),
                                 ),
                                 Positioned(
-                                  top:
-                                      atY(589) -
-                                      carouselTop -
-                                      stageTitleHeight / 2,
+                                  top: 0,
                                   left: 0,
                                   right: 0,
                                   child: Center(
@@ -439,9 +422,10 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
     required bool selected,
     required double top,
     required double scale,
+    required double minSelectedTop,
     required Widget child,
   }) {
-    // These boxes include the transparent pixels around the existing PNGs.
+    // These boxes include the transparent margins of the stage artwork.
     final size = switch (index) {
       0 => const Size(233.5, 294.9),
       1 => const Size(257.6, 227.0),
@@ -450,6 +434,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
     };
     final width = size.width * scale;
     final height = size.height * scale;
+    final artworkTop = top - height / 2;
     final offsetX = selected && index == 1 ? -8.5 * scale : 0.0;
     return LayoutBuilder(
       builder: (context, constraints) => Stack(
@@ -458,7 +443,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
           AnimatedPositioned(
             duration: const Duration(milliseconds: 250),
             left: (constraints.maxWidth - width) / 2 + offsetX,
-            top: top - height / 2,
+            top: selected ? math.max(artworkTop, minSelectedTop) : artworkTop,
             width: width,
             height: height,
             child: AnimatedScale(

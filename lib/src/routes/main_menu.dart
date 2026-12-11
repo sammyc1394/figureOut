@@ -52,6 +52,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
   static const _assetDir = 'assets/menu/common/';
   static const _frameW = 375.0;
   static const _frameH = 812.0;
+  static const _artworkScale = 1.05;
 
   // Figma 프레임(375x812) 좌표 기준으로 도형을 배치한다.
   // (cx, cy, innerW, innerH)로 회전 박스를 만들고, child 는 박스 안 (ox, oy)에 놓인다.
@@ -70,7 +71,10 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       top: top + (h - innerH) / 2,
       width: innerW,
       height: innerH,
-      child: Transform.rotate(angle: deg * pi / 180, child: child),
+      child: Transform.rotate(
+        angle: deg * pi / 180,
+        child: Transform.scale(scale: _artworkScale, child: child),
+      ),
     );
   }
 
@@ -101,7 +105,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     final textColor = isDarkMode ? Colors.white : const Color(0xFF232323);
 
     return Scaffold(
-      backgroundColor: Color(isDarkMode ? darkBgColor : bgColor),
+      backgroundColor: Color(isDarkMode ? darkBgColor : titleBgColor),
       body: GestureDetector(
         behavior: HitTestBehavior.opaque, // 빈 영역 터치도 인식
         onTap: _isLoading ? null : () {
@@ -109,12 +113,6 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
         },
         child: Stack(
           children: [
-            Positioned.fill(
-              child: Opacity(
-                opacity: 0.50,
-                child: Image.asset(grainTexture, fit: BoxFit.cover),
-              ),
-            ),
             Positioned.fill(
               child: ClipRect(
                 child: FittedBox(
@@ -132,17 +130,20 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                           width: 320,
                           height: 180,
                           child: Center(
-                            child: Text(
-                              'Figure\nOut',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: 'GaeguTitle',
-                                fontSize: 98,
-                                fontWeight: FontWeight.w300,
-                                letterSpacing: -0.9019,
-                                height: 0.9,
-                                color: textColor,
-                                decoration: TextDecoration.none,
+                            child: Transform.scale(
+                              scale: _artworkScale,
+                              child: Text(
+                                'Figure\nOut',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: 'GaeguTitle',
+                                  fontSize: 98,
+                                  fontWeight: FontWeight.w300,
+                                  letterSpacing: -0.9019,
+                                  height: 0.9,
+                                  color: textColor,
+                                  decoration: TextDecoration.none,
+                                ),
                               ),
                             ),
                           ),

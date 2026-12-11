@@ -72,8 +72,8 @@ final Map<String, Map<String, String>> translationData = {
     'ko': '한 번에 끝까지 쭉 늘리세요. 손을 떼면 되돌아가요.',
   },
   'tutorial_dark': {
-    'en': "Don't touch black shapes. You'll lose time.",
-    'ko': '검은 도형은 건드리면 안 돼요. 시간이 깎여요.',
+    'en': "Don't touch black shapes.",
+    'ko': '검은 도형은 건드리면 안 돼요.',
   },
   'tutorial_move_line': {
     'en': 'Moves along a set path in straight lines.',

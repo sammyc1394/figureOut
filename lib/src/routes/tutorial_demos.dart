@@ -776,8 +776,7 @@ TutorialDemo darkDemo() => TutorialDemo(
         return [
           ..._shaken(t, 0.3, 4000, [
             ..._bar(
-              0.8 - 0.15 * _seg(t, 0.3, 0.4),
-              note: t >= 0.3 && t < 0.75 ? '-10' : null,
+              t < 0.3 ? 0.8 : 0.0,
               flash: hit,
             ),
             _shape(

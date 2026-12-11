@@ -31,8 +31,9 @@ const shapeNumberStyle = TextStyle(
 
 const bgColor = 0xFFF2EFE6;
 const darkBgColor = 0xFF1E1C18;
+const titleBgColor = 0xFFE4E0D3;
+const stageSelectBgColor = 0xFFE4E0D3;
 
-const grainTexture = 'assets/menu/common/noise_texture.webp';
 const tutorialHandAsset = 'assets/menu/common/tutorial_hand.svg';
 const tutorialHandAspectRatio = 40 / 35;
 
@@ -87,5 +88,3 @@ Map<String, Map<String, String>> cachedTranslations = {};
 const int maxHearts = 5;
 // 테스트: 30초, 실서비스: 1800 (30분)
 const int heartRefillIntervalSec = 5;
-
-enum GestureType { tap, trap, slice, hold,  stretch }

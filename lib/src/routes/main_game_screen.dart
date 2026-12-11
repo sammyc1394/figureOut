@@ -214,26 +214,9 @@ class _MainGameScreenState extends State<MainGameScreen> with WidgetsBindingObse
                     );
                   },
                 },
-                backgroundBuilder: (context) => Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(color: Color(isDarkMode ? darkBgColor : bgColor)),
-                    Opacity(
-                      opacity: 0.15,
-                      child: ColorFiltered(
-                        colorFilter: const ColorFilter.matrix([
-                          -1,  0,  0, 0, 255,
-                           0, -1,  0, 0, 255,
-                           0,  0, -1, 0, 255,
-                           0,  0,  0, 1,   0,
-                        ]),
-                        child: Image.asset(
-                          grainTexture,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                  ],
+                backgroundBuilder: (context) => ColoredBox(
+                  color: Color(isDarkMode ? darkBgColor : bgColor),
+                  child: const SizedBox.expand(),
                 ),
               ),
             ),

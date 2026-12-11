@@ -145,26 +145,9 @@ class _EndlessGameScreenState extends State<EndlessGameScreen> with WidgetsBindi
                     );
                   },
                 },
-                backgroundBuilder: (context) => Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(color: Color(isDarkMode ? darkBgColor : bgColor)),
-                    Opacity(
-                      opacity: 0.15,
-                      child: ColorFiltered(
-                        colorFilter: const ColorFilter.matrix([
-                          -1,  0,  0, 0, 255,
-                           0, -1,  0, 0, 255,
-                           0,  0, -1, 0, 255,
-                           0,  0,  0, 1,   0,
-                        ]),
-                        child: Image.asset(
-                          grainTexture,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                  ],
+                backgroundBuilder: (context) => ColoredBox(
+                  color: Color(isDarkMode ? darkBgColor : bgColor),
+                  child: const SizedBox.expand(),
                 ),
               ),
             ),
@@ -225,8 +208,7 @@ class EndlessOneSecondGame extends OneSecondGame {
   void _startEndlessSpawnLoop() async {
     while (_isEndlessActive && !isPausedGlobally) {
       if (currentMissionTime <= 0) {
-        _isEndlessActive = false;
-        onGameOver(elapsedGameTime);
+        showTimeOverResult();
         break;
       }
 
@@ -283,11 +265,18 @@ class EndlessOneSecondGame extends OneSecondGame {
       );
 
       if (currentMissionTime <= 0) {
-        currentMissionTime = 0.0;
-        _isEndlessActive = false;
-        onGameOver(elapsedGameTime);
+        showTimeOverResult();
       }
     }
+  }
+
+  @override
+  void showTimeOverResult() {
+    if (!_isEndlessActive) return;
+    _isEndlessActive = false;
+    currentMissionTime = 0;
+    updateTimerUI();
+    onGameOver(elapsedGameTime);
   }
 
   /// 도형 성공 처치 시 시간 보상 (+1.0초)

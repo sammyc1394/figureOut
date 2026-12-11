@@ -116,12 +116,11 @@ pressed and resumes it when released. Shape health and order numbers use
 bold digits, with white health digits inside blue rectangles.
 
 Multiple matching shapes can be attacked at the same time when the gesture
-supports it. If a visible forbidden shape passes over the touch point while a
-pentagon is held, it applies the usual touch penalty once and releases that
-hold. Other pentagons can remain held and keep the hold sound playing. The
-pentagon touch outline is scaled to 110% of the painted shape. A pentagon
-loses its first health point after a 200 ms hold, then one per additional
-second held.
+supports it. Touching a visible forbidden shape (`-1`) ends the run immediately.
+This also applies when a forbidden shape crosses the touch point of a held
+pentagon. The pentagon touch outline is scaled to 110% of the painted shape.
+A pentagon loses its first health point after a 500 ms hold, then one per
+additional second held.
 
 ## Enemy Data
 
@@ -276,9 +275,9 @@ Disappear(3)
 - `Wait 0`: wait until all current non-dark enemies and their removal effects
   have finished, including sliced Rectangle pieces
 - Movement and penalty flash effects do not delay `Wait 0`.
-- At the end of the mission, clear once the last target is gone, even if
-  forbidden shapes are present. Falling Rectangle pieces can finish animating
-  during the result transition.
+- At the end of the mission, stop the timer when the last target is gone.
+  Forbidden shapes are cleared, remaining removal effects finish, and the clear
+  pop-up opens after a 0.3-second delay.
 - `Wait 0` waits for newly spawned enemies to mount before checking clear state.
 - Removed targets no longer block the next wave once their removal effects
   finish. A temporarily hidden D/DR target still counts if it will reappear.
@@ -294,23 +293,24 @@ Disappear(3)
 - App-owned Flutter text uses its authored size regardless of system font
   scaling. Native system prompts use the operating system's settings.
 - Preserve smooth frame pacing and avoid unnecessary memory churn.
-- The start title uses 98-unit Gaegu Light from a bundled title-only subset.
-  Decorative shapes stay at their authored positions. Body text and gameplay
-  numbers use Regular, with Bold retained on the 15-unit popup text and
-  existing Settings-family headers. The Gaegu license is included in
+- The start title uses Gaegu Light from a bundled title-only subset. The title,
+  decorative shapes, and line artwork render at 105% of their reference size.
+  Body text uses Regular. Health and order digits, 15-unit popup text, and
+  existing Settings-family headers use Bold. The Gaegu license is included in
   `assets/fonts/Gaegu-OFL.txt`.
 - Stage selection scales the header, artwork, stage name, and page indicators
-  from the Figma layout. The first three stages have individual artwork
-  placements, and each indicator selects its corresponding stage.
-- Mission tiles have a 10-unit corner radius. Pause, result, and no-hearts
-  panels have a 20-unit corner radius on their reference frames.
+  from the Figma layout. The stage name sits above the artwork, and each
+  indicator selects its corresponding stage.
+- Mission tiles have a 10-unit corner radius and 11-unit grid spacing. Their
+  artwork is centered horizontally, with the star row 12% of the tile height
+  above the bottom. Pause, result, and no-hearts panels have a 20-unit corner radius.
 - Mission result popups use a parchment panel, shared blue ribbon, and blue
   action pill buttons. Failure explanations wrap and the AD badge grows to
   fit its label. The panel expands for longer translations and scrolls when
   the available height is too small.
-- The tutorial gesture overlay and animated demos share a temporary vector
-  hand icon. The original PNG is archived at
-  `assets/source/tutorial_hand.png`, outside the Flutter asset declarations.
+- The mission-start tutorial displays the five artist-supplied gesture images
+  and a session-only “Don't show again” checkbox. The animated demos use
+  `assets/menu/common/tutorial_hand.svg`.
 - The gameplay timer uses a thin green bar and briefly flashes red for a time
   penalty. The top-right counter shows the remaining shape types and counts.
   Stage missions show the mission ID above the center of the bar, such as
@@ -362,12 +362,16 @@ long and the decoded audio after 183 ms and the separate sustain loop are
 unchanged. The FLAC is 82,799 bytes. The original 81,127-byte MP3 is preserved
 in `assets/source/pop_pentagon_hold.mp3`.
 
-The packaged background is `assets/menu/common/noise_texture.webp`. Its
-original PNG is archived at `assets/source/noise_texture.png` outside the
-Flutter asset declarations.
+Screen backgrounds use solid colors. The title and stage selection use
+`#E4E0D3` in light mode. The old grain PNG and its 9,236,194-byte WebP are
+archived in `assets/source/`, outside the Flutter bundle.
 
-The background swap saves about 4.92 MiB at the file level with identical
-decoded pixels. The asset cleanup also removes retired BGM samples, an unused
+Stage 1–7 artwork and the five mission-start tutorial images ship as lossless
+WebP, with source PNGs archived under `assets/source/`. See the
+[asset conventions](docs/architecture-and-conventions.md#2-에셋-구조) for paths
+and size comparisons.
+
+The asset cleanup also removes retired BGM samples, an unused
 slice sound, and a duplicate result ribbon SVG. Gameplay cleanup removes unused
 helpers and overlap calculations whose result was never read.
 
@@ -546,9 +550,8 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
   selection, page indicator navigation, and the failure popup and retry.
   At that point the clear popup was compared in source only. The device
   comparison and later source fixes are recorded below.
-- The current stage PNGs use a higher-quality scaling filter. High-resolution
-  stage artwork, the tutorial hand, and the revised hand-drawn assets still
-  need the artist's source files before replacement can be verified.
+- At the time, stage PNGs used a higher-quality scaling filter while the team
+  awaited high-resolution artwork and the artist's source files.
 - Removed the unread critical-time flag, the unused forced nickname refresh
   argument, and the unused outline option for sliced rectangle pieces.
 - Before syncing with the newer upstream audio changes, `flutter analyze
@@ -633,3 +636,12 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
   moving pentagon, and continuing after a normal or early failure.
   The Continue tests exercise the game after reward handoff. On-device ad
   playback and the complete ad-to-game flow were outside this run.
+
+## Maintenance check for 2026-12-10
+
+- Archived the unused grain WebP outside the Flutter bundle, retaining both
+  it and the original PNG.
+- Before syncing with the upstream Endless mode changes, `flutter analyze
+  --no-pub` reported no issues and `flutter test --no-pub --reporter expanded`
+  passed all 20 tests. The run covered game over when a forbidden shape crossed
+  a held finger.

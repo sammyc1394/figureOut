@@ -247,7 +247,7 @@ void main() {
     );
   });
 
-  testWidgets('a forbidden shape intercepts only the finger it crosses once', (
+  testWidgets('a forbidden shape crossing a held finger ends the mission', (
     tester,
   ) async {
     final game = await _startGame(tester);
@@ -266,28 +266,28 @@ void main() {
 
     final leftFinger = await tester.startGesture(left.toOffset(), pointer: 1);
     final rightFinger = await tester.startGesture(right.toOffset(), pointer: 2);
-    await tester.pump(const Duration(milliseconds: 199));
+    await tester.pump(const Duration(milliseconds: 499));
     expect(pentagons.map((shape) => shape.energy), [5, 5]);
     await tester.pump(const Duration(milliseconds: 1));
     expect(pentagons.map((shape) => shape.energy), [4, 4]);
     expect(game.penalties, isEmpty);
-    final beforeContact = game.currentMissionTime;
-
     await forbidden.add(
       MoveEffect.to(left.clone(), EffectController(duration: 0.25)),
     );
     for (var frame = 0; frame < 20; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(game.penalties, [7.0]);
-    expect(game.currentMissionTime, beforeContact - 7);
+    expect(game.penalties, isEmpty);
+    expect(game.currentMissionTime, 0);
+    expect(game.currentAftermathResult, StageResult.fail);
+    expect(game.overlays.isActive('aftermath'), isTrue);
 
-    // Both physical pointers stay down while the forbidden shape covers left.
+    // Neither held pentagon takes more damage after game over.
     for (var frame = 0; frame < 70; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(game.penalties, [7.0]);
-    expect(pentagons.map((shape) => shape.energy), [4, 3]);
+    expect(game.penalties, isEmpty);
+    expect(pentagons.map((shape) => shape.energy), [4, 4]);
 
     await leftFinger.up();
     await rightFinger.up();
@@ -680,7 +680,7 @@ void main() {
     final pentagon = game.children.whereType<PentagonShape>().single;
     final initialPosition = pentagon.position.clone();
     final finger = await tester.startGesture(pentagon.absoluteCenter.toOffset());
-    await _advance(tester, 190);
+    await _advance(tester, 490);
     expect(pentagon.position.distanceTo(initialPosition), closeTo(0, 0.1));
     expect(pentagon.energy, 3);
     await _advance(tester, 30);

@@ -28,6 +28,8 @@ import 'package:figureout/src/effect/attack_explosion_effect.dart';
 import 'package:figureout/src/effect/encircle_slice_effect.dart';
 import 'package:figureout/src/effect/circle_disappear_effect.dart';
 import 'package:figureout/src/effect/falling_clipped_piece.dart';
+import 'package:figureout/src/effect/hexagon_burst_effect.dart';
+import 'package:figureout/src/effect/pentagon_burst_effect.dart';
 
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
@@ -59,7 +61,7 @@ class _GameTapDispatcher extends MultiTapDispatcher {
   ComponentKey get key => const MultiTapDispatcherKey();
 
   @override
-  double get longTapDelay => 0.2;
+  double get longTapDelay => 0.5;
 
   @override
   void onTapDown(TapDownEvent event) {
@@ -380,7 +382,7 @@ class OneSecondGame extends FlameGame
     await super.onLoad();
     if (!navigatorContext.mounted) return;
 
-    // Preserve Flame's per-pointer cancellation while shortening the hold threshold.
+    // Preserve Flame's per-pointer cancellation with the game's hold threshold.
     add(_GameTapDispatcher());
 
     screenArea = RectangleComponent(
@@ -532,7 +534,7 @@ class OneSecondGame extends FlameGame
       'one_second_game',
       "[Time penalty check] seconds : $seconds",
     );
-    if (_isTimeOver || _restoringRewind) return;
+    if (_isTimeOver || _missionResolved || _restoringRewind) return;
         
     // Sync both legacy and new timer variables
     currentMissionTime = math.max(0, currentMissionTime - seconds);
@@ -557,6 +559,7 @@ class OneSecondGame extends FlameGame
   void resetGameState() {
     _isTimeOver = false;
     _timerEndedNotified = false;
+    _timerPaused = false;
     elapsedGameTime = 0.0;
   }
 
@@ -611,6 +614,11 @@ class OneSecondGame extends FlameGame
       return;
     }
 
+    showTimeOverResult();
+  }
+
+  @protected
+  void showTimeOverResult() {
     _removeAftermathOverlay();
 
     Future.microtask(() async{
@@ -654,7 +662,9 @@ class OneSecondGame extends FlameGame
           c is Effect ||
           c is AttackExplosionEffect ||
           c is EncircleSliceEffect ||
-          c is CircleDisappearEffect) {
+          c is CircleDisappearEffect ||
+          c is HexagonBurstEffect ||
+          c is PentagonBurstEffect) {
         c.removeFromParent();
       }
     }
@@ -1200,7 +1210,13 @@ class OneSecondGame extends FlameGame
     PositionComponent? shape;
 
     final isDark = enemy.isDark;
-    darkTouchPenalty() {
+    void handleForbiddenTouch() {
+      if (isDark) {
+        final target = shape;
+        if (target is BlinkAlphaTarget && target.blinkAlpha <= 0) return;
+        _hitForbiddenShape();
+        return;
+      }
       applyTimePenalty((enemy.attackDamage ?? 10.0).abs());
       _forbiddenHit();
     }
@@ -1227,7 +1243,7 @@ class OneSecondGame extends FlameGame
           health ?? enemy.energy,
           isDark: enemy.isDark,
           isAttackable: isAttackable,
-          onForbiddenTouch: darkTouchPenalty,
+          onForbiddenTouch: handleForbiddenTouch,
           attackTime: enemy.attackTime,
           onExplode: timeoutPenalty,
           customSize: enemy.customSize,
@@ -1240,7 +1256,7 @@ class OneSecondGame extends FlameGame
           enemy.actPosition,
           health ?? enemy.energy,
           isDark: enemy.isDark,
-          onForbiddenTouch: darkTouchPenalty,
+          onForbiddenTouch: handleForbiddenTouch,
           isAttackable: isAttackable,
           attackTime: enemy.attackTime,
           onExplode: timeoutPenalty,
@@ -1256,7 +1272,7 @@ class OneSecondGame extends FlameGame
           enemy.actPosition,
           health ?? enemy.energy,
           isDark: enemy.isDark,
-          onForbiddenTouch: darkTouchPenalty,
+          onForbiddenTouch: handleForbiddenTouch,
           attackTime: enemy.attackTime,
           onExplode: timeoutPenalty,
           customSize: enemy.customSize,
@@ -1268,7 +1284,7 @@ class OneSecondGame extends FlameGame
           enemy.actPosition,
           health ?? enemy.energy,
           isDark: enemy.isDark,
-          onForbiddenTouch: darkTouchPenalty,
+          onForbiddenTouch: handleForbiddenTouch,
           findForbiddenTouch: _findForbiddenTouchAbove,
           attackTime: enemy.attackTime,
           onExplode: timeoutPenalty,
@@ -1281,7 +1297,7 @@ class OneSecondGame extends FlameGame
           enemy.actPosition,
           enemy.energy,
           isDark: enemy.isDark,
-          onForbiddenTouch: darkTouchPenalty,
+          onForbiddenTouch: handleForbiddenTouch,
           attackTime: enemy.attackTime,
           onExplode: timeoutPenalty,
           customSize: enemy.customSize,
@@ -1482,13 +1498,16 @@ class OneSecondGame extends FlameGame
     );
   }
 
-  bool _hasPendingRemovalEffects() => children.any(
+  bool _hasPendingRemovalEffects({bool includeBursts = false}) => children.any(
     (component) =>
         !component.isRemoving &&
         (component is FallingClippedPiece ||
             component is AttackExplosionEffect ||
             component is EncircleSliceEffect ||
-            component is CircleDisappearEffect),
+            component is CircleDisappearEffect ||
+            (includeBursts &&
+                (component is HexagonBurstEffect ||
+                    component is PentagonBurstEffect))),
   );
 
   // 그냥 도형 다 죽였는지 여부
@@ -1520,8 +1539,8 @@ class OneSecondGame extends FlameGame
         if (runId != _runToken) return StageResult.cancelled;
         if (_isTimeOver) return StageResult.fail;
 
-        // Wait 0 drains effects before the next wave. The final result can
-        // resolve once the targets are gone, even if sliced pieces still fall.
+        // Wait 0 drains effects before the next wave. The result flow handles
+        // any remaining effects after the final clear.
         if (waitForVisualEffects && _hasPendingRemovalEffects()) {
           await Future.delayed(const Duration(milliseconds: 60));
           continue;
@@ -1892,6 +1911,22 @@ class OneSecondGame extends FlameGame
     _shakeLeft = _shakeDuration;
   }
 
+  void _hitForbiddenShape() {
+    if (paused ||
+        _isPausedGlobally ||
+        _isTimeOver ||
+        _missionResolved ||
+        _restoringRewind) {
+      return;
+    }
+    currentMissionTime = 0;
+    _timerEndedNotified = true;
+    updateTimerUI();
+    _forbiddenHit();
+    _onTimeOver();
+    _pauseAllGameplayComponents();
+  }
+
   @override
   void updateTree(double dt) {
     final history = !_timerPaused &&
@@ -1985,29 +2020,37 @@ class OneSecondGame extends FlameGame
     _missionResolved = true;
     _timerPaused = true;
 
-    // Freeze shapes in place behind the aftermath dialog — without this,
-    // fail/continue results (which don't go through _clearAllShapes below)
-    // left every shape running its normal update loop under the overlay.
-    _pauseAllGameplayComponents();
-
     if (result == StageResult.success) {
+      final runId = _runToken;
       _missionRewind?.finishWait();
       _missionRewind = null;
       _stopEnemyBehaviors();
       _clearAllShapes();
-      await _markMissionCleared(
-        _selectedStageIndex,
-        _selectedMissionIndex,
-      );
-
-      await Future.delayed(const Duration(milliseconds: 100));
+      // A clear detected during pause can leave removal effects paused.
+      _resumeRemovalEffects();
+      await Future.wait<void>([
+        _markMissionCleared(stgIndex, msnIndex),
+        _waitForClearPresentation(runId),
+      ]);
+      if (runId != _runToken) return;
     }
 
+    _pauseAllGameplayComponents();
     _currentAftermathResult = result;
     _currentAftermathStars = starCount;
     _currentAftermathStgIndex = stgIndex;
     _currentAftermathMsnIndex = msnIndex;
     overlays.add('aftermath');
+  }
+
+  Future<void> _waitForClearPresentation(int runId) async {
+    while (runId == _runToken &&
+        _hasPendingRemovalEffects(includeBursts: true)) {
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+    }
+    if (runId == _runToken) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
   }
 
   Future<bool> _restoreMissionShapes(
@@ -2279,6 +2322,10 @@ class OneSecondGame extends FlameGame
   @override
   void onDragEnd(DragEndEvent event) {
     super.onDragEnd(event);
+    if (_isTimeOver || _missionResolved) {
+      _resetPathState();
+      return;
+    }
     final endPos = _dragLastPos ?? _dragStartPos ?? Vector2.zero();
     final nowMs = DateTime.now().millisecondsSinceEpoch.toDouble();
     final durMs = nowMs - _dragStartTimeMs;
@@ -2347,6 +2394,16 @@ class OneSecondGame extends FlameGame
         shape,
         () => _judgeDragPath(relativePathFor(shape)),
       );
+    }
+
+    for (final shape in children.whereType<PositionComponent>()) {
+      if (!shape.isRemoving &&
+          _isDarkShape(shape) &&
+          _doesPathTouchComponent(shape, pathFor(shape))) {
+        _hitForbiddenShape();
+        _resetPathState();
+        return;
+      }
     }
 
     // straightDist는 스무딩 전 실제 제스처 시작·끝 거리로 측정
@@ -2678,6 +2735,7 @@ class OneSecondGame extends FlameGame
   }
 
   void pauseGame() {
+    if (_missionResolved) return;
     debugPrint("blinkingMap:${blinkingMap.values}");
     if (overlays.isActive('howto') ||
         overlays.isActive('darkIntro') ||
@@ -2837,22 +2895,26 @@ class OneSecondGame extends FlameGame
   for (final c in children.whereType<HexagonShape>()) {
     c.isPaused = false;
   }
-  for (final c in children.whereType<AttackExplosionEffect>()) {
-    c.isPaused = false;
-  }
-  for (final c in children.whereType<EncircleSliceEffect>()) {
-    c.isPaused = false;
-  }
-  for (final c in children.whereType<CircleDisappearEffect>()) {
-    c.isPaused = false;
-  }
-  for (final c in children.whereType<FallingClippedPiece>()) {
-    c.isPaused = false;
-  }
+  _resumeRemovalEffects();
   for (final b in blinkingMap.values) {
     b.isPaused = false;
   }
 }
+
+  void _resumeRemovalEffects() {
+    for (final c in children.whereType<AttackExplosionEffect>()) {
+      c.isPaused = false;
+    }
+    for (final c in children.whereType<EncircleSliceEffect>()) {
+      c.isPaused = false;
+    }
+    for (final c in children.whereType<CircleDisappearEffect>()) {
+      c.isPaused = false;
+    }
+    for (final c in children.whereType<FallingClippedPiece>()) {
+      c.isPaused = false;
+    }
+  }
   
   void _removeAftermathOverlay() {
     if (overlays.isActive('aftermath')) overlays.remove('aftermath');
