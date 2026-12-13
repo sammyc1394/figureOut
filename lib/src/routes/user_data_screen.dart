@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
+import '../../word_text.dart';
 
 class UserDataScreen extends StatelessWidget {
   const UserDataScreen({super.key});
@@ -52,7 +53,7 @@ class UserDataScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
+                  WordText(
                     i18n.t('settings_user_data'),
                     style: TextStyle(
                       fontFamily: appFontFamily,
@@ -116,7 +117,7 @@ class _UserDataRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: WordText(
               label,
               style: TextStyle(
                 fontFamily: appFontFamily,

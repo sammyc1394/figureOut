@@ -9,6 +9,7 @@ import 'package:figureout/src/services/localization_service.dart';
 import 'package:figureout/src/services/audio_manager.dart';
 import 'package:figureout/src/services/ad_manager.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
+import '../../word_text.dart';
 
 // Sunny Innovation Lab 공용 링크 (General Settings 기획서 slide 5)
 const String _sunnyHomepageUrl = 'https://ssongyc.github.io/sunny-homepage/';
@@ -380,7 +381,7 @@ class _SoundOptions extends StatelessWidget {
                                   padding: const EdgeInsets.symmetric(vertical: 14),
                                   child: Row(
                                     children: [
-                                      Text(
+                                      WordText(
                                         i18n.t(keys[index]),
                                         style: _labelStyle(dark),
                                       ),
@@ -392,7 +393,7 @@ class _SoundOptions extends StatelessWidget {
                                   ),
                                 ),
                               )
-                            : Text(i18n.t(keys[index]), style: _labelStyle(dark)),
+                            : WordText(i18n.t(keys[index]), style: _labelStyle(dark)),
                       ),
                       Switch.adaptive(
                         value: values[index],
@@ -432,7 +433,7 @@ class _SettingsRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: WordText(
               label,
               style: TextStyle(
                 fontFamily: appFontFamily,
@@ -443,7 +444,7 @@ class _SettingsRow extends StatelessWidget {
             ),
           ),
           if (trailingText != null) ...[
-            Text(
+            WordText(
               trailingText!,
               style: TextStyle(
                 fontFamily: appFontFamily,

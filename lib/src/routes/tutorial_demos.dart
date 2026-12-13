@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
+import '../../word_text.dart';
 
 // Flutter-only looping demos for the tutorial screen. They imitate the game
 // (sprites, timer bar, attack ring) but do not use the Flame components, which
@@ -109,7 +110,7 @@ class _TutorialDemoState extends State<TutorialDemo>
               ),
             ),
             const SizedBox(height: 20),
-            Text(
+            WordText(
               i18n.t(widget.captionKey(t)),
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -343,7 +344,7 @@ List<Widget> _bar(double ratio, {String? note, bool flash = false}) {
       Positioned(
         right: 14,
         top: 26,
-        child: Text(
+        child: WordText(
           note,
           style: TextStyle(
             fontSize: 16,

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
+import '../../word_text.dart';
 
 class MainMenuScreen extends StatefulWidget {
   const MainMenuScreen({super.key});
@@ -37,12 +38,12 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
       debugPrint("${cachedStages.length}개의 StageData 불러옴!");
       messenger.showSnackBar(
-        const SnackBar(content: Text("데이터가 새로고침되었습니다.")),
+        const SnackBar(content: WordText("데이터가 새로고침되었습니다.")),
       );
     } catch (e) {
       debugPrint("데이터 불러오기 실패: $e");
       messenger.showSnackBar(
-        const SnackBar(content: Text("데이터 불러오기에 실패했습니다.")),
+        const SnackBar(content: WordText("데이터 불러오기에 실패했습니다.")),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -175,7 +176,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                           width: 200,
                           height: 35,
                           child: Center(
-                            child: Text(
+                            child: WordText(
                               i18n.t('main_menu_tap_to_enter'),
                               style: TextStyle(
                                 fontFamily: appFontFamily,

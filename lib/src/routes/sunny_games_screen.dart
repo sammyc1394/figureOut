@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
+import '../../word_text.dart';
 
 class _SunnyApp {
   final String name;
@@ -87,7 +88,7 @@ class SunnyGamesScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
+                  WordText(
                     i18n.t('settings_sunny_games'),
                     style: TextStyle(
                       fontFamily: appFontFamily,
@@ -138,7 +139,7 @@ class SunnyGamesScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                WordText(
                                   app.name,
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
@@ -148,7 +149,7 @@ class SunnyGamesScreen extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                Text(
+                                WordText(
                                   app.desc,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,

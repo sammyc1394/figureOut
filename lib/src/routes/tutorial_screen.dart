@@ -5,6 +5,7 @@ import 'package:figureout/main.dart' show cachedStages;
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
 import 'package:figureout/src/routes/tutorial_demos.dart';
+import '../../word_text.dart';
 
 const _accent = Color(0xFFED613D);
 
@@ -37,7 +38,7 @@ class TutorialScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Text(
+                    WordText(
                       i18n.t('settings_tutorial'),
                       style: TextStyle(
                         fontFamily: appFontFamily,
@@ -179,7 +180,7 @@ class _DemoPagerState extends State<_DemoPager> {
                       valueListenable: widget.demos[_page].ended,
                       builder: (context, ended, _) => Opacity(
                         opacity: ended ? 1 : 0,
-                        child: Text(
+                        child: WordText(
                           i18n.t(
                             widget.isLastTab && _page == widget.demos.length - 1
                                 ? 'tutorial_go_game'

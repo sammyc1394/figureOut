@@ -13,6 +13,7 @@ import 'package:figureout/src/game_modes/one_second_game.dart';
 import 'package:figureout/src/components/user_removable.dart';
 import 'main_game_screen.dart';
 import 'paused_screen.dart';
+import '../../word_text.dart';
 
 class EndlessGameScreen extends StatefulWidget {
   const EndlessGameScreen({super.key});
@@ -337,7 +338,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
       builder: (ctx) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('✏️ 닉네임 수정', style: TextStyle(fontWeight: FontWeight.w400, fontSize: 18)),
+          title: const WordText('✏️ 닉네임 수정', style: TextStyle(fontWeight: FontWeight.w400, fontSize: 18)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -357,7 +358,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                   controller.text = newRandom;
                 },
                 icon: const Icon(Icons.casino, size: 18),
-                label: const Text('무작위 닉네임 생성'),
+                label: const WordText('무작위 닉네임 생성'),
               ),
             ],
           ),
@@ -399,7 +400,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                Text(
+                WordText(
                   '🏆 무한모드 명예의 전당 🏆',
                   style: TextStyle(
                     fontFamily: appFontFamily,
@@ -420,7 +421,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                       final list = snapshot.data ?? [];
                       if (list.isEmpty) {
                         return Center(
-                          child: Text(
+                          child: WordText(
                             '등록된 랭킹 기록이 없습니다.',
                             style: TextStyle(fontFamily: appFontFamily),
                           ),
@@ -575,7 +576,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
+                                WordText(
                                   '🏆 순위: ${widget.rank}위',
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
@@ -586,7 +587,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                Text(
+                                WordText(
                                   '(전체 랭킹 보기 >)',
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
@@ -614,7 +615,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
+                                WordText(
                                   '플레이어: $_currentNickname',
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
@@ -630,7 +631,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                           ),
                         ),
                         SizedBox(height: panelHeight * 0.02),
-                        Text(
+                        WordText(
                           '생존 시간: ${widget.score.toStringAsFixed(1)}초',
                           style: TextStyle(
                             fontFamily: appFontFamily,

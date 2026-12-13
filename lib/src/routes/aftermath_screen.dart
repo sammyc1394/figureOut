@@ -5,6 +5,7 @@ import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/services/ad_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../word_text.dart';
 
 class AftermathOverlayWidget extends StatefulWidget {
   final StageResult result;
@@ -249,7 +250,7 @@ class _ResultPanel extends StatelessWidget {
             width: _copyWidth,
             height: headingHeight,
             child: Center(
-              child: Text(
+              child: WordText(
                 heading,
                 textAlign: TextAlign.center,
                 style: headingStyle,
@@ -266,7 +267,7 @@ class _ResultPanel extends StatelessWidget {
               left: 23.5,
               top: descriptionTop,
               width: _copyWidth,
-              child: Text(
+              child: WordText(
                 description,
                 textAlign: TextAlign.center,
                 style: descriptionStyle,
@@ -448,7 +449,7 @@ class _ResultPanel extends StatelessWidget {
                   ),
                 ),
                 Center(
-                  child: Text(
+                  child: WordText(
                     stageLabel,
                     style: TextStyle(
                       fontFamily: appFontFamily,

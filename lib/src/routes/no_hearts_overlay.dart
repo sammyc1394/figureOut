@@ -8,6 +8,7 @@ import 'package:figureout/src/services/ad_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../word_text.dart';
 
 class NoHeartsOverlay extends StatefulWidget {
   final VoidCallback onClose;
@@ -166,7 +167,7 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
                                     width: 305,
                                     height: 48,
                                     child: Center(
-                                      child: Text(
+                                      child: WordText(
                                         '${i18n.t('hearts_recharge_question')}\n($timerText)',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
@@ -207,7 +208,7 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
                                               ),
                                             ),
                                           ),
-                                          Text(
+                                          WordText(
                                             i18n.t('ad_button_confirm'),
                                             style: TextStyle(
                                               fontFamily: appFontFamily,
