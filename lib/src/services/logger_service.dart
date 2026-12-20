@@ -5,19 +5,13 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-enum LogLevel {
-  debug,
-  info,
-  warn,
-  error,
-}
+enum LogLevel { debug, info, warn, error }
 
 class LoggerService {
   LoggerService._internal();
   static final LoggerService instance = LoggerService._internal();
 
-  final String sessionId =
-  DateTime.now().millisecondsSinceEpoch.toString();
+  final String sessionId = DateTime.now().millisecondsSinceEpoch.toString();
 
   String _deviceName = 'unknown-device';
 
@@ -26,10 +20,7 @@ class LoggerService {
 
   bool _initialized = false;
 
-  Future<void> init({
-    required String apiKey,
-    required String sheetId,
-  }) async {
+  Future<void> init({required String apiKey, required String sheetId}) async {
     _apiKey = apiKey;
     _sheetId = sheetId;
 
@@ -44,25 +35,17 @@ class LoggerService {
     );
   }
 
-  void appLog(
-      String tag,
-      String message, {
-        LogLevel level = LogLevel.debug,
-      }) {
+  void appLog(String tag, String message, {LogLevel level = LogLevel.debug}) {
     final now = DateTime.now().toIso8601String();
 
-    final logText =
-        '[$now][${level.name.toUpperCase()}][$tag] $message';
+    final logText = '[$now][${level.name.toUpperCase()}][$tag] $message';
 
     debugPrint(logText);
 
     if (level == LogLevel.debug) return;
     if (!_initialized) return;
 
-    _sendLogToSheet(
-      tag: '${level.name.toUpperCase()}::$tag',
-      message: message,
-    );
+    _sendLogToSheet(tag: '${level.name.toUpperCase()}::$tag', message: message);
   }
 
   Future<void> _sendLogToSheet({
@@ -72,7 +55,7 @@ class LoggerService {
     try {
       final uri = Uri.parse(
         'https://sheets.googleapis.com/v4/spreadsheets/$_sheetId/values/log!A:E:append'
-            '?valueInputOption=RAW&key=$_apiKey',
+        '?valueInputOption=RAW&key=$_apiKey',
       );
 
       final body = {
@@ -83,21 +66,20 @@ class LoggerService {
             sessionId,
             tag,
             message,
-          ]
-        ]
+          ],
+        ],
       };
 
       final response = await http
           .post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      )
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
           .timeout(const Duration(seconds: 5));
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        debugPrint(
-            '[Logger] Failed: ${response.statusCode} ${response.body}');
+        debugPrint('[Logger] Failed: ${response.statusCode} ${response.body}');
       }
     } catch (e) {
       debugPrint('[Logger] Exception: $e');

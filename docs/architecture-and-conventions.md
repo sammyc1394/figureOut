@@ -68,7 +68,7 @@ assets/
 ├── source/                # 앱 패키지에 포함하지 않는 원본 에셋
 ├── menu/
 │   ├── common/            # 공통 UI 아이콘/카드 (하트, 설정, 결과 팝업, 시작 화면 등)
-│   ├── mission/           # 미션 선택 화면 (미션 카드, 별, 잠금)
+│   ├── mission/           # 미션 선택 화면 (격자선, 별, 미니게임 버튼)
 │   └── stage/             # 스테이지 선택 화면 (색상별 탭/카드, 스테이지 이미지)
 └── (루트)                 # 위 폴더에 정리되지 않은 기존 UI 이미지와 텍스처
 ```
@@ -81,7 +81,7 @@ assets/
 | `fonts/` | 폰트 파일. `pubspec.yaml`의 `fonts:`에 family로 등록 | `Gaegu-Regular.ttf` |
 | `shapes/` | 게임 월드에 그려지는 도형 이미지 | `Circle_3x.png`, `Pentagon_3x.png` |
 | `menu/common/` | 여러 화면에서 함께 쓰는 UI 요소 | `Heart_full.svg`, `Result_card.svg`, `Pause_button_blue.svg` |
-| `menu/mission/` | 미션 선택 화면 전용 | `Star_gold_left.svg`, `Star_blue_center.svg` |
+| `menu/mission/` | 미션 선택 화면 전용 | `grid_vertical_left.svg`, `Star_gold_left.svg`, `mini_game_label.svg` |
 | `menu/stage/` | 스테이지 선택 화면 전용 | `stage_1.webp`, `stage_name_outline.png` |
 | `source/` | 보관용 원본. `pubspec.yaml`에 등록하지 않는다. | `noise_texture.png`, `tutorial_hand.png` |
 | 루트 | 기존에 루트에 있던 UI 이미지, 텍스처. **새 에셋은 루트에 추가하지 않는다** | `HeartBox_outline.png` |

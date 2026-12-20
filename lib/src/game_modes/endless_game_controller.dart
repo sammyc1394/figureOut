@@ -6,7 +6,8 @@ import 'package:figureout/src/services/sheet_service.dart';
 /// 스폰 속도는 지수로 증가하고(체감상 꾸준한 상승), 새 기믹이 열릴 때마다
 /// 잠깐 숨을 고른다. 60초 ≈ 1개/초, 180초 ≈ 3.5개/초에서 사실상 벽이 된다.
 class EndlessGameController {
-  EndlessGameController({math.Random? random}) : _random = random ?? math.Random();
+  EndlessGameController({math.Random? random})
+    : _random = random ?? math.Random();
 
   final math.Random _random;
 
@@ -44,7 +45,9 @@ class EndlessGameController {
   /// 경과 시간에 따른 초당 스폰 수 (숨 고르기 포함)
   double spawnRate(double t) {
     final rate = baseRate * math.exp(rateGrowth * t);
-    final inBreather = unlockTimes.any((u) => t >= u && t < u + breatherSeconds);
+    final inBreather = unlockTimes.any(
+      (u) => t >= u && t < u + breatherSeconds,
+    );
     return inBreather ? rate * breatherFactor : rate;
   }
 
@@ -62,7 +65,8 @@ class EndlessGameController {
   }
 
   /// 다음 스폰까지 대기 시간(초)
-  double getSpawnInterval(double t, int burstCount) => burstCount / spawnRate(t);
+  double getSpawnInterval(double t, int burstCount) =>
+      burstCount / spawnRate(t);
 
   /// 포물선 무리를 보낼지 (해금 후 스폰 틱의 15%)
   bool shouldSpawnParabolaVolley(double t) =>
@@ -85,7 +89,8 @@ class EndlessGameController {
     return 'Circle';
   }
 
-  int _maxEnergy(double t) => t >= orderUnlock ? 4 : (t >= rotateUnlock ? 3 : 2);
+  int _maxEnergy(double t) =>
+      t >= orderUnlock ? 4 : (t >= rotateUnlock ? 3 : 2);
 
   double _darkChance(double t) {
     if (t < darkUnlock) return 0;
@@ -117,7 +122,9 @@ class EndlessGameController {
 
     final moves = <String>[];
     if (t >= darkUnlock && _random.nextDouble() < 0.4) {
-      final pool = t >= rotateUnlock ? [..._linearMoves, ..._rotateMoves] : _linearMoves;
+      final pool = t >= rotateUnlock
+          ? [..._linearMoves, ..._rotateMoves]
+          : _linearMoves;
       moves.add(pool[_random.nextInt(pool.length)]);
     }
 
@@ -190,7 +197,9 @@ class EndlessGameController {
           position = '(300,${_random.nextInt(201) - 50})';
           move = 'PX(-640,-100,-680)';
       }
-      final shape = _random.nextBool() ? 'Rectangle64:64/${_random.nextInt(180)}' : 'Circle4';
+      final shape = _random.nextBool()
+          ? 'Rectangle64:64/${_random.nextInt(180)}'
+          : 'Circle4';
       return EnemyData(
         command: 'e',
         shape: shape,

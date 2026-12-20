@@ -1,6 +1,8 @@
 import 'package:figureout/src/services/logger_service.dart';
-import 'package:figureout/src/behaviors/b_command.dart' show BounceMoveComponent;
-import 'package:figureout/src/behaviors/parabola_command.dart' show ParabolaMotion;
+import 'package:figureout/src/behaviors/b_command.dart'
+    show BounceMoveComponent;
+import 'package:figureout/src/behaviors/parabola_command.dart'
+    show ParabolaMotion;
 import 'package:flame/components.dart';
 
 import 'dart:async';
@@ -33,8 +35,10 @@ import 'package:figureout/src/effect/pentagon_burst_effect.dart';
 
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
-import 'package:figureout/src/functions/gesture_geometry.dart' as gesture_geometry;
-import 'package:figureout/src/functions/play_coordinates.dart' as play_coordinates;
+import 'package:figureout/src/functions/gesture_geometry.dart'
+    as gesture_geometry;
+import 'package:figureout/src/functions/play_coordinates.dart'
+    as play_coordinates;
 
 import 'package:figureout/src/services/sheet_service.dart';
 import 'package:figureout/src/behaviors/orbiting_component.dart';
@@ -73,8 +77,7 @@ class _GameTapDispatcher extends MultiTapDispatcher {
   }
 }
 
-class OneSecondGame extends FlameGame
-    with DragCallbacks, CollisionCallbacks {
+class OneSecondGame extends FlameGame with DragCallbacks, CollisionCallbacks {
   // ← 이것 추가 {
   final BuildContext navigatorContext;
   final List<StageData> stages;
@@ -89,7 +92,7 @@ class OneSecondGame extends FlameGame
   });
 
   //Mission execution lock
-  bool _isMissionRunning=false;
+  bool _isMissionRunning = false;
 
   HexagonShape? _pinchedHexagon;
   final _hexagonTouches = <int, Vector2>{};
@@ -106,7 +109,8 @@ class OneSecondGame extends FlameGame
       overlays.isActive('endless_aftermath');
 
   void onHexagonPointerDown(gestures.PointerDownEvent event) {
-    final isMouse = event.kind == gestures.PointerDeviceKind.mouse &&
+    final isMouse =
+        event.kind == gestures.PointerDeviceKind.mouse &&
         event.buttons == gestures.kPrimaryMouseButton;
     if (_hexagonInputBlocked ||
         (event.kind != gestures.PointerDeviceKind.touch && !isMouse) ||
@@ -280,12 +284,10 @@ class OneSecondGame extends FlameGame
   late double playAreaScaleY;
   double _lastValidRangeX = 1;
 
-
   // order (circle / other shapes)
   List<OrderableShape> _orderedShapes = [];
   int _currentOrderIndex = 0;
   bool _hasOrder = false;
-
 
   // gestures
   final List<Vector2> _userPath = [];
@@ -347,8 +349,11 @@ class OneSecondGame extends FlameGame
     if (type == ChildrenChangeType.added) {
       _applyDebugToTree(child, debugMode);
     }
-    if (child is CircleShape || child is PentagonShape || child is HexagonShape ||
-        child is RectangleShape || child is TriangleShape) {
+    if (child is CircleShape ||
+        child is PentagonShape ||
+        child is HexagonShape ||
+        child is RectangleShape ||
+        child is TriangleShape) {
       _updateShapeCount();
     }
   }
@@ -449,15 +454,13 @@ class OneSecondGame extends FlameGame
     refreshButton = RefreshButton(
       position: Vector2(size.x - 60, 40),
       onPressed: onRefresh,
-    )
-      ..priority = 3000;
+    )..priority = 3000;
     add(refreshButton);
 
     pauseButton = PauseButton(
       position: Vector2(size.x * 0.11, 40),
       onPressed: pauseGame,
-    )
-      ..priority = 3000;
+    )..priority = 3000;
     add(pauseButton);
 
     final timerBarHeight = size.x * 0.022;
@@ -466,12 +469,10 @@ class OneSecondGame extends FlameGame
       position: Vector2(20, 90 - timerBarHeight / 2),
       sizePx: Vector2(size.x - 40, timerBarHeight),
       isDarkMode: ThemeModeScope.of(navigatorContext),
-    )
-      ..priority = 3000;
+    )..priority = 3000;
     add(timerBar);
 
-    forbiddenShapeEffect = ForbiddenShapeEffect()
-      ..size = size;
+    forbiddenShapeEffect = ForbiddenShapeEffect()..size = size;
 
     add(forbiddenShapeEffect);
 
@@ -535,7 +536,7 @@ class OneSecondGame extends FlameGame
       "[Time penalty check] seconds : $seconds",
     );
     if (_isTimeOver || _missionResolved || _restoringRewind) return;
-        
+
     // Sync both legacy and new timer variables
     currentMissionTime = math.max(0, currentMissionTime - seconds);
     remainingTime = currentMissionTime;
@@ -547,7 +548,7 @@ class OneSecondGame extends FlameGame
     updateTimerUI();
     timerBar.flashPenalty();
     timerBar.showDamageNumber(seconds); // 데미지 숫자 타이머 바 위에 표시
-    
+
     if (currentMissionTime <= 0 && !_timerEndedNotified) {
       _timerEndedNotified = true;
       // _isTimeOver = true;
@@ -602,7 +603,7 @@ class OneSecondGame extends FlameGame
     _isTimeOver = true;
     _timerPaused = true; // 타이머 틱 중단
     _missionRewind?.finishWait();
-    
+
     _stopEnemyBehaviors(); // Blink 등 중단
 
     for (final b in blinkingMap.values) {
@@ -621,11 +622,11 @@ class OneSecondGame extends FlameGame
   void showTimeOverResult() {
     _removeAftermathOverlay();
 
-    Future.microtask(() async{
+    Future.microtask(() async {
       // if (_isPausedGlobally){
       //   _pendingResult=StageResult.fail;
       //   return;
-      // } 
+      // }
       final starRating = _calculateStarRating(StageResult.fail);
       showAftermathScreen(
         StageResult.fail,
@@ -682,7 +683,9 @@ class OneSecondGame extends FlameGame
     debugPrint("stage index = $stageIndex, mission index = $missionIndex");
     // if (_isPausedGlobally) return;
     if (_isMissionRunning) {
-      debugPrint('[BLOCK] runStageWithAftermath ignored: mission already running');
+      debugPrint(
+        '[BLOCK] runStageWithAftermath ignored: mission already running',
+      );
       return;
     }
     _isMissionRunning = true;
@@ -713,14 +716,8 @@ class OneSecondGame extends FlameGame
       }
 
       if (result != StageResult.cancelled) {
-        
         final starRating = _calculateStarRating(result);
-        showAftermathScreen(
-          result,
-          starRating,
-          stageIndex,
-          missionIndex,
-        );
+        showAftermathScreen(result, starRating, stageIndex, missionIndex);
       }
     } finally {
       if (localToken == _runToken) {
@@ -729,10 +726,8 @@ class OneSecondGame extends FlameGame
     }
   }
 
-  Future<StageResult> runSingleMissions(
-    StageData stage,
-    int missionIndex,
-  ) => _runSingleMissions(stage, missionIndex);
+  Future<StageResult> runSingleMissions(StageData stage, int missionIndex) =>
+      _runSingleMissions(stage, missionIndex);
 
   Future<StageResult> _runSingleMissions(
     StageData stage,
@@ -742,7 +737,6 @@ class OneSecondGame extends FlameGame
     if (_refreshCompleter != null) {
       await _refreshCompleter!.future;
     }
-
 
     // 게임 시작전 토큰확인
     final runId = _runToken;
@@ -757,7 +751,11 @@ class OneSecondGame extends FlameGame
     _clearAllShapes();
 
     // Stage 1 Mission 1: show how-to-play before the timer starts
-    final canProceed = await _awaitHowToPlayIfNeeded(stageIndex, missionIndex, runId);
+    final canProceed = await _awaitHowToPlayIfNeeded(
+      stageIndex,
+      missionIndex,
+      runId,
+    );
     if (!canProceed) {
       return StageResult.cancelled;
     }
@@ -774,7 +772,7 @@ class OneSecondGame extends FlameGame
       stageSeconds = _parseTimeLimitToSeconds(stage.timeLimit);
     }
     final chosen = missionSeconds ?? stageSeconds;
-    
+
     if (!_isContinuing) initialMaxTime = chosen ?? 0.0;
     final enemies = stage.missions[missionIndex]!;
     final spawnedThisMission = <Component>{};
@@ -832,9 +830,11 @@ class OneSecondGame extends FlameGame
       final enemy = enemies[i];
 
       // run token 불일치시 취소
-      debugPrint("[TOKEN CHECK] runId = $runId, run token = $_runToken, logic survive y/n = ${runId == _runToken}");
+      debugPrint(
+        "[TOKEN CHECK] runId = $runId, run token = $_runToken, logic survive y/n = ${runId == _runToken}",
+      );
 
-      if(runId != _runToken) {
+      if (runId != _runToken) {
         debugPrint("[TOKEN CHECK] run token not matching, stage cancelled");
         return StageResult.cancelled;
       }
@@ -887,7 +887,9 @@ class OneSecondGame extends FlameGame
       }
 
       final spawnStart = DateTime.now();
-      debugPrint('[SPAWN START] index=$i time=${spawnStart.millisecondsSinceEpoch}');
+      debugPrint(
+        '[SPAWN START] index=$i time=${spawnStart.millisecondsSinceEpoch}',
+      );
 
       final prepared = buildPreparedEnemy(
         enemy: enemy,
@@ -898,7 +900,9 @@ class OneSecondGame extends FlameGame
 
       if (prepared == null) continue;
 
-      debugPrint("[PREPARED CHECK END] prepared size : (${prepared.customSize.x}, ${prepared.customSize.y})");
+      debugPrint(
+        "[PREPARED CHECK END] prepared size : (${prepared.customSize.x}, ${prepared.customSize.y})",
+      );
 
       await spawnPreparedEnemy(
         prepared,
@@ -917,7 +921,9 @@ class OneSecondGame extends FlameGame
       if (runId != _runToken) return StageResult.cancelled;
 
       final loopEnd = DateTime.now();
-      debugPrint('[LOOP END] index=$i total=${loopEnd.difference(spawnStart).inMilliseconds}ms');
+      debugPrint(
+        '[LOOP END] index=$i total=${loopEnd.difference(spawnStart).inMilliseconds}ms',
+      );
     }
 
     history.nextRow = enemies.length;
@@ -931,11 +937,11 @@ class OneSecondGame extends FlameGame
   }
 
   Future<StageResult> finishCurrentWave(
-      Set<Component> currentWave,
-      Set<Component> spawnedThisMission, {
-      required int runId,
-      bool waitForVisualEffects = true,
-      }) async {
+    Set<Component> currentWave,
+    Set<Component> spawnedThisMission, {
+    required int runId,
+    bool waitForVisualEffects = true,
+  }) async {
     await _waitForTargetsMounted(currentWave);
 
     // A fail->continue can supersede this run while the awaits above were
@@ -994,10 +1000,7 @@ class OneSecondGame extends FlameGame
   }
 
   Set<Component> _currentClearTargets(Set<Component> currentWave) {
-    return <Component>{
-      ...currentWave,
-      ..._mountedNonDarkShapes(),
-    };
+    return <Component>{...currentWave, ..._mountedNonDarkShapes()};
   }
 
   Iterable<PositionComponent> _mountedNonDarkShapes() {
@@ -1021,7 +1024,8 @@ class OneSecondGame extends FlameGame
       String movement,
       Vector2 actPosition, {
       double? offscreenExitPenalty,
-    }) checkBehavior,
+    })
+    checkBehavior,
   }) {
     // 1. 도형 & 사이즈 파싱
     String shapeType = "";
@@ -1039,37 +1043,35 @@ class OneSecondGame extends FlameGame
       debugPrint("[PreparedEnemy] size = (${size.x}, ${size.y})");
 
       shapeType = "Circle";
-
     } else if (enemy.shape.startsWith('Rectangle')) {
       // Rectangles use w:h for size; apply size-index scale only when S(...) is present.
       final base = _parseRectSize(enemy.shape) ?? Vector2(40, 80);
       size = sizeChange == null ? base : base * sizeChange.startScale;
-      sizeChangeTarget =
-          sizeChange == null ? null : base * sizeChange.endScale;
+      sizeChangeTarget = sizeChange == null ? null : base * sizeChange.endScale;
       shapeType = "Rectangle";
       rectAngle = _parseRectAngle(enemy.shape);
-
     } else if (enemy.shape.startsWith('Pentagon')) {
       final sized = _indexedSize(Vector2.all(100), enemy.shape, sizeChange);
       size = sized.size;
       sizeChangeTarget = sized.target;
 
       shapeType = "Pentagon";
-
     } else if (enemy.shape.startsWith('Triangle')) {
-      final sized = _indexedSize(TriangleShape.defaultSize, enemy.shape, sizeChange);
+      final sized = _indexedSize(
+        TriangleShape.defaultSize,
+        enemy.shape,
+        sizeChange,
+      );
       size = sized.size;
       sizeChangeTarget = sized.target;
 
       shapeType = "Triangle";
-
     } else if (enemy.shape.startsWith('Hexagon')) {
       final sized = _indexedSize(Vector2.all(100), enemy.shape, sizeChange);
       size = sized.size;
       sizeChangeTarget = sized.target;
 
       shapeType = "Hexagon";
-
     }
 
     if (shapeType.isEmpty) {
@@ -1081,7 +1083,7 @@ class OneSecondGame extends FlameGame
     final energy = enemy.energy;
 
     bool isDark = false;
-    if(enemy.energy == -1) {
+    if (enemy.energy == -1) {
       isDark = true;
     }
 
@@ -1137,12 +1139,12 @@ class OneSecondGame extends FlameGame
   }
 
   Future<void> spawnPreparedEnemy(
-      PreparedEnemy enemy,
-      Set<Component> spawnedThisMission,
-      Set<Component> currentWave, {
-      required int runId,
-        int? rewindRow,
-      }) async {
+    PreparedEnemy enemy,
+    Set<Component> spawnedThisMission,
+    Set<Component> currentWave, {
+    required int runId,
+    int? rewindRow,
+  }) async {
     final shape = _createShapeFromPrepared(enemy);
     final behavior = enemy.behavior;
     if (shape is AttackTimerGate && behavior is InitialWaitBehavior) {
@@ -1176,11 +1178,13 @@ class OneSecondGame extends FlameGame
       await behavior.apply(shape);
     }
     if (enemy.isBlinking) {
-      await add(BlinkingBehaviorComponent(
-        shape: shape,
-        visibleDuration: 1.5,
-        invisibleDuration: 1.5,
-      ));
+      await add(
+        BlinkingBehaviorComponent(
+          shape: shape,
+          visibleDuration: 1.5,
+          invisibleDuration: 1.5,
+        ),
+      );
     }
 
     // The awaits above (add/loaded/behavior) can take long enough for a
@@ -1203,10 +1207,12 @@ class OneSecondGame extends FlameGame
     if (!enemy.isDark) {
       currentWave.add(shape);
     }
-
   }
 
-  PositionComponent _createShapeFromPrepared(PreparedEnemy enemy, {int? health}) {
+  PositionComponent _createShapeFromPrepared(
+    PreparedEnemy enemy, {
+    int? health,
+  }) {
     PositionComponent? shape;
 
     final isDark = enemy.isDark;
@@ -1220,11 +1226,13 @@ class OneSecondGame extends FlameGame
       applyTimePenalty((enemy.attackDamage ?? 10.0).abs());
       _forbiddenHit();
     }
+
     timeoutPenalty() {
       if (!isDark) {
-        applyTimePenalty((enemy.attackDamage?? 1.0).abs());
+        applyTimePenalty((enemy.attackDamage ?? 1.0).abs());
       }
     }
+
     void handleShapePopped() {
       if (!isDark) {
         // Endless: max(1s, HP/2s) — e.g. HP 4 circle gives 2s.
@@ -1399,29 +1407,30 @@ class OneSecondGame extends FlameGame
     final from = shape.size.clone();
     var last = from.clone();
 
-    shape.add(ShapeTimerComponent(
-      duration: seconds,
-      onTick: (progress) {
-        final next = Vector2(
-          from.x + (target.x - from.x) * progress,
-          from.y + (target.y - from.y) * progress,
-        );
-        // Outline path rebuild isn't free; skip sub-0.5px changes.
-        if (progress < 1.0 && (next - last).length < _sizeChangeMinStep) return;
-        last = next;
-        resizable.setShapeSize(next);
-      },
-    ));
+    shape.add(
+      ShapeTimerComponent(
+        duration: seconds,
+        onTick: (progress) {
+          final next = Vector2(
+            from.x + (target.x - from.x) * progress,
+            from.y + (target.y - from.y) * progress,
+          );
+          // Outline path rebuild isn't free; skip sub-0.5px changes.
+          if (progress < 1.0 && (next - last).length < _sizeChangeMinStep) {
+            return;
+          }
+          last = next;
+          resizable.setShapeSize(next);
+        },
+      ),
+    );
   }
 
   // 2) Rectangle 직접 크기 파싱 (Rectangle40:200 or Rectangle40:200@45)
   Vector2? _parseRectSize(String s) {
     final m = RegExp(r'Rectangle(\d+):(\d+)').firstMatch(s);
     if (m != null) {
-      LoggerService.instance.appLog(
-        'one_second_game',
-        "[Scale parse] m : $m ",
-      );
+      LoggerService.instance.appLog('one_second_game', "[Scale parse] m : $m ");
       final w = double.parse(m.group(1)!);
       final h = double.parse(m.group(2)!);
       return Vector2(w, h);
@@ -1489,9 +1498,9 @@ class OneSecondGame extends FlameGame
     final prefs = await SharedPreferences.getInstance();
 
     final key = 'stage_${stageIndex}_mission_${missionNo}_cleared';
-    
+
     debugPrint("SAVE KEY: $key");
-    
+
     await prefs.setBool(
       'stage_${stageIndex}_mission_${missionNo}_cleared',
       true,
@@ -1511,74 +1520,73 @@ class OneSecondGame extends FlameGame
   );
 
   // 그냥 도형 다 죽였는지 여부
-    Future<StageResult> waitUntilMissionCleared(
-      Set<Component> targets, {
-      required int runId,
-      bool waitForVisualEffects = true,
-    }) async {
-      // add 직후 같은 프레임 race 방지
-      await Future<void>.delayed(Duration.zero);
+  Future<StageResult> waitUntilMissionCleared(
+    Set<Component> targets, {
+    required int runId,
+    bool waitForVisualEffects = true,
+  }) async {
+    // add 직후 같은 프레임 race 방지
+    await Future<void>.delayed(Duration.zero);
 
-      debugPrint('[CLEAR CHECK] start wave size=${targets.length}');
+    debugPrint('[CLEAR CHECK] start wave size=${targets.length}');
 
-      // to get log
-      // 순서도형이 마지막에 오는 경우 아래 로그 찍으면 에러남
-      // debugPrint("[CLEAR CHECK] mounted = ${targets.first.isMounted}");
-      // debugPrint("[CLEAR CHECK] parent = ${targets.first.parent}");
-      // debugPrint("[CLEAR CHECK] dark shape? ${_isDarkShape(targets.first)}");
+    // to get log
+    // 순서도형이 마지막에 오는 경우 아래 로그 찍으면 에러남
+    // debugPrint("[CLEAR CHECK] mounted = ${targets.first.isMounted}");
+    // debugPrint("[CLEAR CHECK] parent = ${targets.first.parent}");
+    // debugPrint("[CLEAR CHECK] dark shape? ${_isDarkShape(targets.first)}");
 
-      while (true) {
-        // Check staleness/timeout BEFORE the visual-effects wait below, not
-        // after: a lingering unpaused effect (e.g. a top-level slice-line
-        // effect not covered by _pauseAllGameplayComponents) can otherwise
-        // keep this loop stuck in the "continue" branch, past the point
-        // where a fail->continue has already superseded this run, and it
-        // would resurface later mid-way through a *newer* run's attempt
-        // with a stale success/fail verdict computed against a scene that's
-        // no longer this run's.
-        if (runId != _runToken) return StageResult.cancelled;
-        if (_isTimeOver) return StageResult.fail;
+    while (true) {
+      // Check staleness/timeout BEFORE the visual-effects wait below, not
+      // after: a lingering unpaused effect (e.g. a top-level slice-line
+      // effect not covered by _pauseAllGameplayComponents) can otherwise
+      // keep this loop stuck in the "continue" branch, past the point
+      // where a fail->continue has already superseded this run, and it
+      // would resurface later mid-way through a *newer* run's attempt
+      // with a stale success/fail verdict computed against a scene that's
+      // no longer this run's.
+      if (runId != _runToken) return StageResult.cancelled;
+      if (_isTimeOver) return StageResult.fail;
 
-        // Wait 0 drains effects before the next wave. The result flow handles
-        // any remaining effects after the final clear.
-        if (waitForVisualEffects && _hasPendingRemovalEffects()) {
-          await Future.delayed(const Duration(milliseconds: 60));
-          continue;
-        }
-
-        final remaining = targets.where((c) {
-          // 1) 다크 도형 제외
-          if (_isDarkShape(c)) return false;
-
-          // 2) 아직 트리에 붙어 있으면(=애니메이션 중 포함) 무조건 남아있는 것으로 간주
-          if (c.isMounted) return true;
-
-          // 3) mount 해제면 기본 cleared
-          //    단, blinking(D/DR)은 "다시 돌아올 예정"이면 남아있음 처리
-          if (c is PositionComponent) {
-            final blinking = blinkingMap[c];
-            if (blinking != null) {
-              if (!blinking.isRemoving && blinking.willReappear) return true;
-            }
-          }
-
-          return false;
-        }).toList();
-
-        if (remaining.isEmpty) {
-          debugPrint('Mission cleared');
-          break;
-        }
-        // else {
-        //   debugPrint('Still left : ${remaining.length}');
-        // }
-
-        await Future.delayed(const Duration(milliseconds: 120));
+      // Wait 0 drains effects before the next wave. The result flow handles
+      // any remaining effects after the final clear.
+      if (waitForVisualEffects && _hasPendingRemovalEffects()) {
+        await Future.delayed(const Duration(milliseconds: 60));
+        continue;
       }
 
-      return StageResult.success;
+      final remaining = targets.where((c) {
+        // 1) 다크 도형 제외
+        if (_isDarkShape(c)) return false;
+
+        // 2) 아직 트리에 붙어 있으면(=애니메이션 중 포함) 무조건 남아있는 것으로 간주
+        if (c.isMounted) return true;
+
+        // 3) mount 해제면 기본 cleared
+        //    단, blinking(D/DR)은 "다시 돌아올 예정"이면 남아있음 처리
+        if (c is PositionComponent) {
+          final blinking = blinkingMap[c];
+          if (blinking != null) {
+            if (!blinking.isRemoving && blinking.willReappear) return true;
+          }
+        }
+
+        return false;
+      }).toList();
+
+      if (remaining.isEmpty) {
+        debugPrint('Mission cleared');
+        break;
+      }
+      // else {
+      //   debugPrint('Still left : ${remaining.length}');
+      // }
+
+      await Future.delayed(const Duration(milliseconds: 120));
     }
 
+    return StageResult.success;
+  }
 
   bool _isDarkShape(Component c) {
     if (c is CircleShape) return c.isDark;
@@ -1621,12 +1629,16 @@ class OneSecondGame extends FlameGame
   bool _onOrderInteracted(OrderableShape c) {
     // order 없는 도형은 항상 패스
 
-    debugPrint('[GAME] shape order YN(c.order == null) check = ${c.order == null}');
+    debugPrint(
+      '[GAME] shape order YN(c.order == null) check = ${c.order == null}',
+    );
     if (c.order == null) return true;
 
     // 1) order 퍼즐인지 아닌지 판단
     debugPrint('[GAME] order shape YN(_hasOrder) = $_hasOrder');
-    debugPrint('[GAME] _currentOrderIndex = $_currentOrderIndex, _orderedShapes.length = ${_orderedShapes.length}');
+    debugPrint(
+      '[GAME] _currentOrderIndex = $_currentOrderIndex, _orderedShapes.length = ${_orderedShapes.length}',
+    );
 
     // 만약 모든 순서 도형을 제거한 상태라면 남은 도형 자유 터치 가능
     if (_currentOrderIndex >= _orderedShapes.length) {
@@ -1641,7 +1653,9 @@ class OneSecondGame extends FlameGame
     // 2) order 퍼즐이고 순서가 맞는지 판단
     final expected = _orderedShapes[_currentOrderIndex];
 
-    debugPrint('[GAME] shape input checking for validity. validity = ${identical(c, expected)}');
+    debugPrint(
+      '[GAME] shape input checking for validity. validity = ${identical(c, expected)}',
+    );
     return identical(c.order, expected.order);
   }
 
@@ -1650,15 +1664,15 @@ class OneSecondGame extends FlameGame
     debugPrint('[ORDER] next index = $_currentOrderIndex');
   }
 
-
   void _initOrder() {
     debugPrint("[ORDER] order reset");
-    _orderedShapes = children
-        .whereType<OrderableShape>()
-        // RectangleShape는 슬라이스 전용 순서(_orderedRects)로 관리, 여기설 제외
-        .where((c) => c.order != null && c is! RectangleShape)
-        .toList()
-      ..sort((a, b) => a.order!.compareTo(b.order!));
+    _orderedShapes =
+        children
+            .whereType<OrderableShape>()
+            // RectangleShape는 슬라이스 전용 순서(_orderedRects)로 관리, 여기설 제외
+            .where((c) => c.order != null && c is! RectangleShape)
+            .toList()
+          ..sort((a, b) => a.order!.compareTo(b.order!));
 
     _currentOrderIndex = 0;
     _hasOrder = _orderedShapes.isNotEmpty;
@@ -1695,7 +1709,6 @@ class OneSecondGame extends FlameGame
     }
     return path.length; // 미취시 가장 뒤로
   }
-
 
   // Convert from your coordinate system to play area coordinates
   Vector2 toPlayArea(
@@ -1831,8 +1844,9 @@ class OneSecondGame extends FlameGame
       _removeDarkIntroOverlay();
       _removeOrderIntroOverlay();
 
-      children.whereType<BlinkingBehaviorComponent>()
-          .forEach((b) => b.removeFromParent());
+      children.whereType<BlinkingBehaviorComponent>().forEach(
+        (b) => b.removeFromParent(),
+      );
 
       children.whereType<CircleShape>().forEach((s) => s.removeFromParent());
       children.whereType<RectangleShape>().forEach((s) => s.removeFromParent());
@@ -1842,12 +1856,14 @@ class OneSecondGame extends FlameGame
 
       // 화면에 남은 도형이 완전히 제거될 때까지 대기 (최대 1.5초 안전망)
       final deadline = DateTime.now().add(const Duration(milliseconds: 1500));
-      bool hasShapes() => children.any((c) =>
-          c is CircleShape ||
-          c is RectangleShape ||
-          c is PentagonShape ||
-          c is TriangleShape ||
-          c is HexagonShape);
+      bool hasShapes() => children.any(
+        (c) =>
+            c is CircleShape ||
+            c is RectangleShape ||
+            c is PentagonShape ||
+            c is TriangleShape ||
+            c is HexagonShape,
+      );
 
       while (hasShapes() && DateTime.now().isBefore(deadline)) {
         await Future.delayed(const Duration(milliseconds: 50));
@@ -1865,7 +1881,7 @@ class OneSecondGame extends FlameGame
       // 기존 오브젝트, 타이머, 이펙트 다 정리
       _stopEnemyBehaviors();
       _clearAllShapes();
-      
+
       debugPrint("stage hash: ${_allStages[_selectedStageIndex].hashCode}");
 
       _refreshCompleter?.complete();
@@ -1891,14 +1907,15 @@ class OneSecondGame extends FlameGame
 
     // NOTE: timerBar.totalTime is already set in runSingleMissions
     updateTimerUI();
-    debugPrint('[TIMER] startMissionTimer -> $seconds sec (Basis: ${timerBar.totalTime})');
+    debugPrint(
+      '[TIMER] startMissionTimer -> $seconds sec (Basis: ${timerBar.totalTime})',
+    );
   }
 
   void updateTimerUI() {
     timerBar.updateTime(currentMissionTime, record: elapsedGameTime);
     remainingTime = currentMissionTime; // Sync with legacy if needed
   }
-
 
   // Forbidden touch feedback: red flash + buzzer + brief screen shake.
   static const double _shakeDuration = 0.35;
@@ -1929,10 +1946,10 @@ class OneSecondGame extends FlameGame
 
   @override
   void updateTree(double dt) {
-    final history = !_timerPaused &&
-        !_isPausedGlobally &&
-        !_isTimeOver &&
-        !_missionResolved ? _missionRewind : null;
+    final history =
+        !_timerPaused && !_isPausedGlobally && !_isTimeOver && !_missionResolved
+        ? _missionRewind
+        : null;
     if (history != null) {
       final tick = history.deltas.length;
       for (final entry in history.actors.entries) {
@@ -2012,8 +2029,8 @@ class OneSecondGame extends FlameGame
         b.removeFromParent();
       }
     }
-    if (_isPausedGlobally){
-      _pendingResult=result;
+    if (_isPausedGlobally) {
+      _pendingResult = result;
       return;
     }
     if (_missionResolved) return;
@@ -2076,7 +2093,7 @@ class OneSecondGame extends FlameGame
       final behavior = prepared.behavior;
       attack.waitingForInitialMovement =
           behavior is InitialWaitBehavior &&
-              (behavior as InitialWaitBehavior).hasInitialWait;
+          (behavior as InitialWaitBehavior).hasInitialWait;
       shape.position.setFrom(prepared.actPosition);
       setShapeMovementSeed(shape, saved.actor.seed);
       await add(shape);
@@ -2090,25 +2107,31 @@ class OneSecondGame extends FlameGame
 
     // Replay movement alone using the original frame durations and random
     // seeds. Attacks, touches, audio, timer and score are not replayed.
-    final simulated = restored.where((item) => item.needsMovementReplay).toList()
-      ..sort((a, b) =>
-        a.saved.actor.spawnTick.compareTo(b.saved.actor.spawnTick));
+    final simulated =
+        restored.where((item) => item.needsMovementReplay).toList()..sort(
+          (a, b) => a.saved.actor.spawnTick.compareTo(b.saved.actor.spawnTick),
+        );
     final active = <_RewindRestoration>[];
     var next = 0;
-    final startTick = simulated.isEmpty ? frame.tick : simulated.first.saved.actor.spawnTick;
+    final startTick = simulated.isEmpty
+        ? frame.tick
+        : simulated.first.saved.actor.spawnTick;
     for (var tick = startTick; tick <= frame.tick; tick++) {
-      while (next < simulated.length && simulated[next].saved.actor.spawnTick == tick) {
+      while (next < simulated.length &&
+          simulated[next].saved.actor.spawnTick == tick) {
         final item = simulated[next++];
         final shape = item.shape;
         final prepared = item.enemy;
         _attachSizeChange(shape, prepared);
         await prepared.behavior?.apply(shape);
         if (prepared.isBlinking) {
-          await add(BlinkingBehaviorComponent(
-            shape: shape,
-            visibleDuration: 1.5,
-            invisibleDuration: 1.5,
-          )..isPaused = true);
+          await add(
+            BlinkingBehaviorComponent(
+              shape: shape,
+              visibleDuration: 1.5,
+              invisibleDuration: 1.5,
+            )..isPaused = true,
+          );
         }
         active.add(item);
       }
@@ -2129,7 +2152,9 @@ class OneSecondGame extends FlameGame
 
     for (final item in restored) {
       if (!item.shape.isMounted || item.shape.isRemoving) {
-        throw StateError('Could not restore mission shape at row ${item.saved.actor.row}');
+        throw StateError(
+          'Could not restore mission shape at row ${item.saved.actor.row}',
+        );
       }
     }
     await addAll(frame.effects.map((create) => create()));
@@ -2198,11 +2223,13 @@ class OneSecondGame extends FlameGame
       _timerPaused = true;
       _missionResolved = true;
       _pauseAllGameplayComponents();
-      FlutterError.reportError(FlutterErrorDetails(
-        exception: error,
-        stack: stack,
-        context: ErrorDescription('while restoring a Figure Out mission'),
-      ));
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          context: ErrorDescription('while restoring a Figure Out mission'),
+        ),
+      );
     } finally {
       if (runId == _runToken) {
         _restoringRewind = false;
@@ -2265,7 +2292,8 @@ class OneSecondGame extends FlameGame
         .whereType<PositionComponent>()
         .where(
           (comp) =>
-              comp is! TriangleShape && _doesPathTouchComponent(comp, pathFor(comp)),
+              comp is! TriangleShape &&
+              _doesPathTouchComponent(comp, pathFor(comp)),
         )
         .toList();
     _applyTouchPenalty(touched);
@@ -2277,7 +2305,6 @@ class OneSecondGame extends FlameGame
     double totalPenalty = 0;
 
     for (final comp in comps) {
-
       if (comp is BlinkAlphaTarget && comp.blinkAlpha <= 0) {
         continue;
       }
@@ -2382,10 +2409,13 @@ class OneSecondGame extends FlameGame
       if (positions == null) return _userPath;
       // Translate each input sample from the shape's position at that instant
       // to its current position, where the geometry and slice effects live.
-      return relativePaths.putIfAbsent(shape, () => [
-        for (var i = 0; i < _userPath.length; i++)
-          _userPath[i] + (shape.position - positions[i]),
-      ]);
+      return relativePaths.putIfAbsent(
+        shape,
+        () => [
+          for (var i = 0; i < _userPath.length; i++)
+            _userPath[i] + (shape.position - positions[i]),
+        ],
+      );
     }
 
     List<Vector2> pathFor(PositionComponent shape) {
@@ -2409,21 +2439,24 @@ class OneSecondGame extends FlameGame
     // straightDist는 스무딩 전 실제 제스처 시작·끝 거리로 측정
     final straightDist = _userPath.first.distanceTo(_userPath.last);
 
-
     // ─────────────────────────────
     // 슬라이스 제스처 판정
     // ─────────────────────────────
 
     // final bool isLongEnough = _isLongEnoughForAnyRect(straightDist);
 
-    final isSliceGesture = straightDist > 20 && // 너무 짧은 터치를 슬라이스로 오인 방지
-    gesture_geometry.isStraightLine(judgePath);
+    final isSliceGesture =
+        straightDist > 20 && // 너무 짧은 터치를 슬라이스로 오인 방지
+        gesture_geometry.isStraightLine(judgePath);
 
     if (isSliceGesture) {
       // 경로에 닿는 사각형 목록을 먼저 수집 (blocker 면제 판단에도 사용)
       final slicedRects = children
           .whereType<RectangleShape>()
-          .where((r) => gesture_geometry.isRealSlice(r.getWorldCorners(), pathFor(r)))
+          .where(
+            (r) =>
+                gesture_geometry.isRealSlice(r.getWorldCorners(), pathFor(r)),
+          )
           .toList();
 
       // 다른 주요 게임 도형들이 슬라이스 경로에 있는지 확인
@@ -2454,7 +2487,9 @@ class OneSecondGame extends FlameGame
           final blockerRect = blocker.toRect();
 
           // blocker가 슬라이스 대상 사각형과 아예 안 겹치면 → 항상 차단 (무관한 도형)
-          final overlapsAnyRect = slicedRectBounds.any((r) => r.overlaps(blockerRect));
+          final overlapsAnyRect = slicedRectBounds.any(
+            (r) => r.overlaps(blockerRect),
+          );
           if (!overlapsAnyRect) return true;
 
           // 경로 포인트가 blocker bounding box 안에 들어오는지 확인
@@ -2463,14 +2498,20 @@ class OneSecondGame extends FlameGame
           );
 
           // 선분 교차도 확인 (포인트는 밖에 있어도 선분이 bbox를 통과하는 경우)
-          final lineEntersBlocker = !pathEntersBlocker && (() {
-            for (int i = 0; i < judgePath.length - 1; i++) {
-              if (gesture_geometry.lineIntersectsRect(judgePath[i], judgePath[i + 1], blockerRect)) {
-                return true;
-              }
-            }
-            return false;
-          })();
+          final lineEntersBlocker =
+              !pathEntersBlocker &&
+              (() {
+                for (int i = 0; i < judgePath.length - 1; i++) {
+                  if (gesture_geometry.lineIntersectsRect(
+                    judgePath[i],
+                    judgePath[i + 1],
+                    blockerRect,
+                  )) {
+                    return true;
+                  }
+                }
+                return false;
+              })();
 
           final touchesBbox = pathEntersBlocker || lineEntersBlocker;
 
@@ -2480,14 +2521,18 @@ class OneSecondGame extends FlameGame
         }).toList();
 
         if (realBlockers.isNotEmpty) {
-          debugPrint('[SLICE BLOCKED] Path enters blocker bbox: ${realBlockers.map((c) => c.runtimeType)}');
+          debugPrint(
+            '[SLICE BLOCKED] Path enters blocker bbox: ${realBlockers.map((c) => c.runtimeType)}',
+          );
           _applyTouchPenalty(realBlockers);
           _resetPathState();
           return;
         }
 
         // 모든 blocker bounding box를 회피 → 슬라이스 허용
-        debugPrint('[SLICE ALLOWED] Path avoids all blocker bboxes: ${overlappingShapes.map((c) => c.runtimeType)}');
+        debugPrint(
+          '[SLICE ALLOWED] Path avoids all blocker bboxes: ${overlappingShapes.map((c) => c.runtimeType)}',
+        );
       }
 
       if (slicedRects.isNotEmpty) {
@@ -2496,7 +2541,10 @@ class OneSecondGame extends FlameGame
           final hasMovingTarget = _parabolaPositionsByShape.isNotEmpty;
           final aPath = hasMovingTarget ? relativePathFor(a) : judgePath;
           final bPath = hasMovingTarget ? relativePathFor(b) : judgePath;
-          return _firstContactIndex(a, aPath).compareTo(_firstContactIndex(b, bPath));
+          return _firstContactIndex(
+            a,
+            aPath,
+          ).compareTo(_firstContactIndex(b, bPath));
         });
 
         bool isIllegalSlice = false;
@@ -2523,7 +2571,9 @@ class OneSecondGame extends FlameGame
               // 한 제스처 내에서 올바른 앞 번호 사각형을 쳤지만, 완전히 제거(카운트=0)되지 않아서
               // 뒤에 있는 번호로 차례가 넘어가지 않은 경우입니다.
               // 이 경우 뒤에 닿은 다른 번호의 사각형들은 슬라이스를 무시합니다. (페널티 없음)
-              debugPrint('[RECT ORDER] Ignored correctly-sequenced rect because expected rect is not yet destroyed. rect=${rect.order}, expected=${expected.order}');
+              debugPrint(
+                '[RECT ORDER] Ignored correctly-sequenced rect because expected rect is not yet destroyed. rect=${rect.order}, expected=${expected.order}',
+              );
               stopSlicing = true;
             } else {
               // 처음부터 틀린 사각형을 타격 (예: 역방향) → 전체 차단 및 페널티 부여
@@ -2602,11 +2652,13 @@ class OneSecondGame extends FlameGame
           comp is PentagonShape ||
           comp is HexagonShape ||
           (comp is TriangleShape && comp.isDark)) {
-
         // An enclosed center already blocks the gesture. Only check edge
         // contact when the center is outside the loop.
         final contactPath = pathFor(comp);
-        if (gesture_geometry.isPointInPolygon(comp.absoluteCenter, contactPath) ||
+        if (gesture_geometry.isPointInPolygon(
+              comp.absoluteCenter,
+              contactPath,
+            ) ||
             _doesPathTouchComponent(comp, contactPath)) {
           touchedOtherShapes.add(comp);
         }
@@ -2659,7 +2711,6 @@ class OneSecondGame extends FlameGame
     _resetPathState();
   }
 
-
   @override
   void onDragUpdate(DragUpdateEvent event) {
     super.onDragUpdate(event);
@@ -2675,30 +2726,43 @@ class OneSecondGame extends FlameGame
   // ==== temporary functions ======================================================================================
 
   // [CHANGED] 도형별 정밀 히트판정으로 교체 (bounding box → 실제 형태)
-  bool _doesPathTouchComponent(
-    PositionComponent comp,
-    List<Vector2> path,
-  ) {
+  bool _doesPathTouchComponent(PositionComponent comp, List<Vector2> path) {
     if (comp is BlinkAlphaTarget && comp.blinkAlpha <= 0) return false;
 
     if (comp is TriangleShape) {
       // 삼각형: 기존 getTriangleVertices() 재사용 (월드 좌표)
-      return gesture_geometry.doesPathTouchPolygon(comp.getTriangleVertices(), path);
+      return gesture_geometry.doesPathTouchPolygon(
+        comp.getTriangleVertices(),
+        path,
+      );
     }
     if (comp is CircleShape) {
       // 원: 중심 + 반지름으로 원 판정
-      return gesture_geometry.doesPathTouchCircle(comp.absoluteCenter, comp.size.x * 0.48, path);
+      return gesture_geometry.doesPathTouchCircle(
+        comp.absoluteCenter,
+        comp.size.x * 0.48,
+        path,
+      );
     }
     if (comp is PentagonShape) {
       // 오각형: 월드 좌표 꼭짓점 5개 계산 후 폴리곤 판정
-      return gesture_geometry.doesPathTouchPolygon(_getPentagonVertices(comp), path);
+      return gesture_geometry.doesPathTouchPolygon(
+        _getPentagonVertices(comp),
+        path,
+      );
     }
     if (comp is HexagonShape) {
       // 육각형: 월드 좌표 꼭짓점 6개 계산 후 폴리곤 판정
-      return gesture_geometry.doesPathTouchPolygon(_getHexagonVertices(comp), path);
+      return gesture_geometry.doesPathTouchPolygon(
+        _getHexagonVertices(comp),
+        path,
+      );
     }
     if (comp is RectangleShape) {
-      return gesture_geometry.doesPathTouchPolygon(comp.getWorldCorners(), path);
+      return gesture_geometry.doesPathTouchPolygon(
+        comp.getWorldCorners(),
+        path,
+      );
     }
     return gesture_geometry.doesPathTouchRect(comp.toRect(), path);
   }
@@ -2747,8 +2811,8 @@ class OneSecondGame extends FlameGame
 
     if (!_missionResolved && remainingTime <= 0) {
       _timerEndedNotified = true;
-      _isTimeOver = true;                 // "이미 끝난 상태"로 마킹
-      _pendingResult = StageResult.fail;  // resume 시 결과창 띄우기용
+      _isTimeOver = true; // "이미 끝난 상태"로 마킹
+      _pendingResult = StageResult.fail; // resume 시 결과창 띄우기용
       _timerPaused = true;
     }
 
@@ -2826,80 +2890,80 @@ class OneSecondGame extends FlameGame
   }
 
   void resumeGame() {
-  debugPrint("resumed");
+    debugPrint("resumed");
 
-  // pause 상태 먼저 해제
-  _isPausedGlobally = false;
-  _timerPaused = true; // 결과창 뜰 동안 타이머는 멈춤 유지
+    // pause 상태 먼저 해제
+    _isPausedGlobally = false;
+    _timerPaused = true; // 결과창 뜰 동안 타이머는 멈춤 유지
 
-  // pause UI 제거
-  if (overlays.isActive('pause')) overlays.remove('pause');
-  AudioManager.instance.resumeBgm(BgmSuspendReason.pause);
+    // pause UI 제거
+    if (overlays.isActive('pause')) overlays.remove('pause');
+    AudioManager.instance.resumeBgm(BgmSuspendReason.pause);
 
-  if (_pendingResult == null && !_missionResolved && remainingTime <= 0) {
-    _pendingResult = StageResult.fail;
-  }
-
-  for (final c in children.whereType<PositionComponent>()) {
-    for (final e in c.children.whereType<Effect>()) {
-      e.resume();
+    if (_pendingResult == null && !_missionResolved && remainingTime <= 0) {
+      _pendingResult = StageResult.fail;
     }
-  }
 
-  for (final c in children.whereType<PositionComponent>()) {
-    for (final o in c.children.whereType<OrbitingComponent>()) {
-      o.resume();
+    for (final c in children.whereType<PositionComponent>()) {
+      for (final e in c.children.whereType<Effect>()) {
+        e.resume();
+      }
     }
-  }
 
-  for (final c in children.whereType<PositionComponent>()) {
+    for (final c in children.whereType<PositionComponent>()) {
+      for (final o in c.children.whereType<OrbitingComponent>()) {
+        o.resume();
+      }
+    }
+
+    for (final c in children.whereType<PositionComponent>()) {
       for (final b in c.children.whereType<BounceMoveComponent>()) {
         b.isPaused = false;
       }
     }
 
-  // 3️⃣ pending 결과 있으면 → 결과창 띄우고 return
-  if (_pendingResult != null) {
-    final result = _pendingResult!;
-    _pendingResult = null;
+    // 3️⃣ pending 결과 있으면 → 결과창 띄우고 return
+    if (_pendingResult != null) {
+      final result = _pendingResult!;
+      _pendingResult = null;
 
-    _missionResolved = false;
+      _missionResolved = false;
 
-    final starRating = _calculateStarRating(result);
-    Future.microtask(() {
-    showAftermathScreen(
-      result,
-      starRating,
-      _selectedStageIndex,
-      _selectedMissionIndex,
-    );
-    });
-    return;
-  }
+      final starRating = _calculateStarRating(result);
+      Future.microtask(() {
+        showAftermathScreen(
+          result,
+          starRating,
+          _selectedStageIndex,
+          _selectedMissionIndex,
+        );
+      });
+      return;
+    }
 
-  // 4️⃣ 진짜 resume인 경우만 타이머/도형 재개
-  _timerPaused = false;
+    // 4️⃣ 진짜 resume인 경우만 타이머/도형 재개
+    _timerPaused = false;
 
-  for (final c in children.whereType<CircleShape>()) {
-    c.isPaused = false;
+    for (final c in children.whereType<CircleShape>()) {
+      c.isPaused = false;
+    }
+    for (final c in children.whereType<TriangleShape>()) {
+      c.isPaused = false;
+    }
+    for (final c in children.whereType<RectangleShape>()) {
+      c.isPaused = false;
+    }
+    for (final c in children.whereType<PentagonShape>()) {
+      c.isPaused = false;
+    }
+    for (final c in children.whereType<HexagonShape>()) {
+      c.isPaused = false;
+    }
+    _resumeRemovalEffects();
+    for (final b in blinkingMap.values) {
+      b.isPaused = false;
+    }
   }
-  for (final c in children.whereType<TriangleShape>()) {
-    c.isPaused = false;
-  }
-  for (final c in children.whereType<RectangleShape>()) {
-    c.isPaused = false;
-  }
-  for (final c in children.whereType<PentagonShape>()) {
-    c.isPaused = false;
-  }
-  for (final c in children.whereType<HexagonShape>()) {
-    c.isPaused = false;
-  }
-  _resumeRemovalEffects();
-  for (final b in blinkingMap.values) {
-    b.isPaused = false;
-  }
-}
 
   void _resumeRemovalEffects() {
     for (final c in children.whereType<AttackExplosionEffect>()) {
@@ -2915,7 +2979,7 @@ class OneSecondGame extends FlameGame
       c.isPaused = false;
     }
   }
-  
+
   void _removeAftermathOverlay() {
     if (overlays.isActive('aftermath')) overlays.remove('aftermath');
   }
@@ -2997,8 +3061,13 @@ class OneSecondGame extends FlameGame
 
   /// Stage 1 Mission 2: ordered-shapes intro, first time only (persisted).
   /// The game is frozen (timer included) until the intro is dismissed.
-  Future<void> _awaitOrderIntroIfNeeded(int stageIndex, int missionIndex) async {
-    if (stageIndex != 0 || missionIndex != 2 || !_hasOrder || _isContinuing) return;
+  Future<void> _awaitOrderIntroIfNeeded(
+    int stageIndex,
+    int missionIndex,
+  ) async {
+    if (stageIndex != 0 || missionIndex != 2 || !_hasOrder || _isContinuing) {
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool(_orderIntroSeenKey) ?? false) return;
 
@@ -3012,7 +3081,9 @@ class OneSecondGame extends FlameGame
   }
 
   void handleOrderIntroContinue() {
-    SharedPreferences.getInstance().then((p) => p.setBool(_orderIntroSeenKey, true));
+    SharedPreferences.getInstance().then(
+      (p) => p.setBool(_orderIntroSeenKey, true),
+    );
     _removeOrderIntroOverlay();
     resumeGame();
   }
@@ -3050,8 +3121,9 @@ class OneSecondGame extends FlameGame
     final missionKeys = _allStages[_selectedStageIndex].missions.keys.toList()
       ..sort();
 
-    final maxMissionNo =
-        missionKeys.isNotEmpty ? missionKeys.last : _selectedMissionIndex;
+    final maxMissionNo = missionKeys.isNotEmpty
+        ? missionKeys.last
+        : _selectedMissionIndex;
 
     final isLastMission = _selectedMissionIndex >= maxMissionNo;
 
@@ -3069,8 +3141,7 @@ class OneSecondGame extends FlameGame
     // 락 기능 -> 마지막 클리어스테이지 + 1
     // Special Stage는 일반 스테이지 진행도에 반영하지 않는다.
     final stageName = _allStages[_selectedStageIndex].name;
-    final isSpecialStage =
-    stageName.toLowerCase().contains('special');
+    final isSpecialStage = stageName.toLowerCase().contains('special');
 
     if (!isSpecialStage) {
       await StageLockService.completeStage(_selectedStageIndex + 1);
@@ -3083,11 +3154,16 @@ class OneSecondGame extends FlameGame
     final hasNextStage = nextStageIndex < _allStages.length;
 
     // 다음 스테이지가 있으면 다음 스테이지를, 마지막 스테이지였다면 현재(마지막) 스테이지를 띄워준다.
-    final targetStageIndex = hasNextStage ? nextStageIndex : _selectedStageIndex;
+    final targetStageIndex = hasNextStage
+        ? nextStageIndex
+        : _selectedStageIndex;
 
     rootNavigatorKey.currentContext!.go(
       '/stages',
-      extra: StageRouteArgs(stages: stages, initialStageIndex: targetStageIndex),
+      extra: StageRouteArgs(
+        stages: stages,
+        initialStageIndex: targetStageIndex,
+      ),
     );
   }
 
@@ -3111,10 +3187,8 @@ class OneSecondGame extends FlameGame
     _isMissionRunning = false;
     _runToken++;
 
-    runStageWithAftermath(
-      _selectedStageIndex,
-      _selectedMissionIndex,
-    );  }
+    runStageWithAftermath(_selectedStageIndex, _selectedMissionIndex);
+  }
 
   void handlePauseMenu() {
     _removeAftermathOverlay();
@@ -3138,13 +3212,16 @@ class OneSecondGame extends FlameGame
       double distance = 0.0;
       while (distance < metric.length) {
         final len = math.min(dashLength, metric.length - distance);
-        dashes.addPath(metric.extractPath(distance, distance + len), Offset.zero);
+        dashes.addPath(
+          metric.extractPath(distance, distance + len),
+          Offset.zero,
+        );
         distance += dashLength + gapLength;
       }
     }
     return dashes;
   }
-  
+
   // ===== path smoothing helper =====
   Path _buildSmoothedPath(List<Vector2> points) {
     if (points.length < 3) {
@@ -3165,17 +3242,9 @@ class OneSecondGame extends FlameGame
       final p0 = points[i];
       final p1 = points[i + 1];
 
-      final mid = Offset(
-        (p0.x + p1.x) / 2,
-        (p0.y + p1.y) / 2,
-      );
+      final mid = Offset((p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
 
-      path.quadraticBezierTo(
-        p0.x,
-        p0.y,
-        mid.dx,
-        mid.dy,
-      );
+      path.quadraticBezierTo(p0.x, p0.y, mid.dx, mid.dy);
     }
 
     path.lineTo(points.last.x, points.last.y);
@@ -3202,7 +3271,6 @@ class OneSecondGame extends FlameGame
     }
   }
 }
-
 
 // Parsed S(start, end, seconds) size-change command (scales from size indices).
 class _SizeChange {

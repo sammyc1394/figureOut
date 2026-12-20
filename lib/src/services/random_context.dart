@@ -24,19 +24,14 @@ class RandomContext {
 
     // RD와 RND는 동일 동작
     if (type == 'RD' || type == 'RND') {
-      final value =
-          random.nextDouble() * ((max + 1) - min) + min;
+      final value = random.nextDouble() * ((max + 1) - min) + min;
 
       return value.floor().toString();
     }
 
     // URD
     if (type == 'URD') {
-      final ret = _getUnique(
-        field,
-        min.toInt(),
-        max.toInt(),
-      );
+      final ret = _getUnique(field, min.toInt(), max.toInt());
 
       LoggerService.instance.appLog(
         'random_context',
@@ -50,18 +45,13 @@ class RandomContext {
     return str;
   }
 
-  int _getUnique(
-      URDField field,
-      int min,
-      int max,
-      ) {
+  int _getUnique(URDField field, int min, int max) {
     final rangeKey = '$min,$max';
 
     pools.putIfAbsent(field, () => {});
 
     pools[field]!.putIfAbsent(rangeKey, () {
-      final list =
-      List.generate(max - min + 1, (i) => min + i);
+      final list = List.generate(max - min + 1, (i) => min + i);
 
       list.shuffle(random);
 
@@ -71,9 +61,7 @@ class RandomContext {
     final pool = pools[field]![rangeKey]!;
 
     if (pool.isEmpty) {
-      throw Exception(
-        'URD exhausted: $field ($rangeKey)',
-      );
+      throw Exception('URD exhausted: $field ($rangeKey)');
     }
 
     return pool.removeLast();

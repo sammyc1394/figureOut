@@ -22,7 +22,8 @@ class EndlessGameScreen extends StatefulWidget {
   State<EndlessGameScreen> createState() => _EndlessGameScreenState();
 }
 
-class _EndlessGameScreenState extends State<EndlessGameScreen> with WidgetsBindingObserver {
+class _EndlessGameScreenState extends State<EndlessGameScreen>
+    with WidgetsBindingObserver {
   late EndlessOneSecondGame endlessGame;
   bool _initialized = false;
   double _finalScore = 0.0;
@@ -155,7 +156,9 @@ class _EndlessGameScreenState extends State<EndlessGameScreen> with WidgetsBindi
             Positioned(
               top: 51,
               right: 0,
-              child: ShapeCounterOverlay(notifier: endlessGame.shapeCountNotifier),
+              child: ShapeCounterOverlay(
+                notifier: endlessGame.shapeCountNotifier,
+              ),
             ),
           ],
         ),
@@ -176,11 +179,7 @@ class EndlessOneSecondGame extends OneSecondGame {
   EndlessOneSecondGame({
     required super.navigatorContext,
     required this.onGameOver,
-  }) : super(
-          stages: [],
-          stageIndex: 0,
-          missionIndex: 0,
-        );
+  }) : super(stages: [], stageIndex: 0, missionIndex: 0);
 
   @override
   Future<void> onLoad() async {
@@ -233,12 +232,7 @@ class EndlessOneSecondGame extends OneSecondGame {
           );
 
           if (prepared != null) {
-            await spawnPreparedEnemy(
-              prepared,
-              {},
-              {},
-              runId: 0,
-            );
+            await spawnPreparedEnemy(prepared, {}, {}, runId: 0);
           }
         }
       }
@@ -293,7 +287,17 @@ class EndlessOneSecondGame extends OneSecondGame {
     overlays.remove('endless_aftermath');
     overlays.remove('pause');
     AudioManager.instance.resumeBgm(BgmSuspendReason.pause);
-    removeAll(children.where((c) => c is PositionComponent && c != screenArea && c != playArea && c != timerBar && c != pauseButton && c != refreshButton));
+    removeAll(
+      children.where(
+        (c) =>
+            c is PositionComponent &&
+            c != screenArea &&
+            c != playArea &&
+            c != timerBar &&
+            c != pauseButton &&
+            c != refreshButton,
+      ),
+    );
     _isEndlessActive = false;
     resetGameState();
     startEndlessMode();
@@ -319,7 +323,8 @@ class _EndlessAftermathOverlay extends StatefulWidget {
   });
 
   @override
-  State<_EndlessAftermathOverlay> createState() => _EndlessAftermathOverlayState();
+  State<_EndlessAftermathOverlay> createState() =>
+      _EndlessAftermathOverlayState();
 }
 
 class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
@@ -337,8 +342,13 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const WordText('✏️ 닉네임 수정', style: TextStyle(fontWeight: FontWeight.w400, fontSize: 18)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const WordText(
+            '✏️ 닉네임 수정',
+            style: TextStyle(fontWeight: FontWeight.w400, fontSize: 18),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -354,7 +364,8 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () async {
-                  final newRandom = await LeaderboardService.generateRandomNickname();
+                  final newRandom =
+                      await LeaderboardService.generateRandomNickname();
                   controller.text = newRandom;
                 },
                 icon: const Icon(Icons.casino, size: 18),
@@ -393,7 +404,9 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
       builder: (context) {
         return Dialog(
           backgroundColor: const Color(0xFFFAF8F5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           child: Container(
             width: 320,
             height: 440,
@@ -436,12 +449,19 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                           final isTop3 = rankNum <= 3;
                           return Container(
                             margin: const EdgeInsets.symmetric(vertical: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
-                              color: isTop3 ? const Color(0xFFFFF4E5) : Colors.white,
+                              color: isTop3
+                                  ? const Color(0xFFFFF4E5)
+                                  : Colors.white,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: isTop3 ? Colors.orangeAccent : Colors.grey.shade300,
+                                color: isTop3
+                                    ? Colors.orangeAccent
+                                    : Colors.grey.shade300,
                               ),
                             ),
                             child: Row(
@@ -452,7 +472,9 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                     fontFamily: appFontFamily,
                                     fontWeight: FontWeight.w400,
                                     fontSize: 16,
-                                    color: isTop3 ? Colors.deepOrange : Colors.black87,
+                                    color: isTop3
+                                        ? Colors.deepOrange
+                                        : Colors.black87,
                                     decoration: TextDecoration.none,
                                   ),
                                 ),
@@ -462,7 +484,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                     item.nickname,
                                     style: TextStyle(
                                       fontFamily: appFontFamily,
-                                      fontSize: 14,
+                                      fontSize: minimumUiFontSize,
                                       color: Colors.black87,
                                       decoration: TextDecoration.none,
                                     ),
@@ -474,7 +496,7 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                   style: TextStyle(
                                     fontFamily: appFontFamily,
                                     fontWeight: FontWeight.w400,
-                                    fontSize: 14,
+                                    fontSize: minimumUiFontSize,
                                     color: const Color(0xFF7BA6C5),
                                     decoration: TextDecoration.none,
                                   ),
@@ -560,11 +582,17 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                         GestureDetector(
                           onTap: () => _showLeaderboardDialog(context),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFFF7E6),
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFFFA94D), width: 1.5),
+                              border: Border.all(
+                                color: const Color(0xFFFFA94D),
+                                width: 1.5,
+                              ),
                               boxShadow: [
                                 BoxShadow(
                                   color: Colors.black.withValues(alpha: 0.08),
@@ -582,7 +610,9 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                     fontFamily: appFontFamily,
                                     fontSize: panelHeight * 0.065,
                                     fontWeight: FontWeight.w400,
-                                    color: widget.rank <= 3 ? Colors.deepOrange : const Color(0xFF222222),
+                                    color: widget.rank <= 3
+                                        ? Colors.deepOrange
+                                        : const Color(0xFF222222),
                                     decoration: TextDecoration.none,
                                   ),
                                 ),
@@ -606,11 +636,16 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                           onTap: () => _showEditNicknameDialog(context),
                           onDoubleTap: () => _showEditNicknameDialog(context),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFF3F4F6),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFCBD5E1)),
+                              border: Border.all(
+                                color: const Color(0xFFCBD5E1),
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -625,7 +660,11 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                const Icon(Icons.edit, size: 16, color: Color(0xFF64748B)),
+                                const Icon(
+                                  Icons.edit,
+                                  size: 16,
+                                  color: Color(0xFF64748B),
+                                ),
                               ],
                             ),
                           ),
@@ -666,10 +705,14 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                           child: Container(
                             width: panelWidth * 0.48,
                             height: panelHeight * 0.16,
-                            padding: EdgeInsets.symmetric(horizontal: panelWidth * 0.04),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: panelWidth * 0.04,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFF7BA6C5),
-                              borderRadius: BorderRadius.circular((panelHeight * 0.16) / 2),
+                              borderRadius: BorderRadius.circular(
+                                (panelHeight * 0.16) / 2,
+                              ),
                             ),
                             child: Stack(
                               alignment: Alignment.center,
@@ -677,7 +720,10 @@ class _EndlessAftermathOverlayState extends State<_EndlessAftermathOverlay> {
                                 Positioned(
                                   left: panelWidth * 0.03,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFF232323),
                                       borderRadius: BorderRadius.circular(4),

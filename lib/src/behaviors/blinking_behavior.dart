@@ -15,8 +15,8 @@ class BlinkingBehaviorComponent extends Component with HasGameReference {
   final double? yMin;
   final double? yMax;
 
-
-  final void Function(PositionComponent shape, double alpha)? onFadeAlphaChanged;
+  final void Function(PositionComponent shape, double alpha)?
+  onFadeAlphaChanged;
 
   double _timer = 0;
   bool _visible = true;
@@ -64,13 +64,11 @@ class BlinkingBehaviorComponent extends Component with HasGameReference {
 
   @override
   void update(double dt) {
-
     if (isPaused) return;
 
     super.update(dt);
 
     if (shape is UserRemovable && (shape as UserRemovable).wasRemovedByUser) {
-
       // 애니메이션 끝난 뒤에만 정리
       if (shape.isMounted) {
         return;

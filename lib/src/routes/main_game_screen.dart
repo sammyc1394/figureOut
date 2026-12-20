@@ -36,7 +36,8 @@ class MainGameScreen extends StatefulWidget {
   State<MainGameScreen> createState() => _MainGameScreenState();
 }
 
-class _MainGameScreenState extends State<MainGameScreen> with WidgetsBindingObserver {
+class _MainGameScreenState extends State<MainGameScreen>
+    with WidgetsBindingObserver {
   bool _initialized = false;
   late OneSecondGame oneSec;
   final _playTimeTracker = PlayTimeTracker();
@@ -107,6 +108,7 @@ class _MainGameScreenState extends State<MainGameScreen> with WidgetsBindingObse
       continued = true;
       g.handleAftermathContinue();
     }
+
     AdManager.instance.showRewardedAd(
       onUserEarnedReward: () {
         rewardEarned = true;
@@ -122,7 +124,8 @@ class _MainGameScreenState extends State<MainGameScreen> with WidgetsBindingObse
 
   Future<void> _decreaseHeartOnStart() async {
     final prefs = await SharedPreferences.getInstance();
-    int currentHearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(0, maxHearts);
+    int currentHearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts)
+        .clamp(0, maxHearts);
 
     if (currentHearts > 0) {
       currentHearts -= 1;
@@ -134,7 +137,8 @@ class _MainGameScreenState extends State<MainGameScreen> with WidgetsBindingObse
         if (nextHeartTime == null) {
           await prefs.setInt(
             HeartService.nextHeartKey,
-            DateTime.now().millisecondsSinceEpoch + heartRefillIntervalSec * 1000,
+            DateTime.now().millisecondsSinceEpoch +
+                heartRefillIntervalSec * 1000,
           );
         }
       }
@@ -238,7 +242,13 @@ class ShapeCounterOverlay extends StatelessWidget {
   const ShapeCounterOverlay({super.key, required this.notifier});
 
   // 오른쪽에서부터 Circle이 오도록 (Figma: 삼각형 - 원 순서)
-  static const _shapeOrder = ['Triangle', 'Rectangle', 'Hexagon', 'Pentagon', 'Circle'];
+  static const _shapeOrder = [
+    'Triangle',
+    'Rectangle',
+    'Hexagon',
+    'Pentagon',
+    'Circle',
+  ];
   static const _shapeSvg = {
     'Circle': 'assets/Circle_basic.svg',
     'Pentagon': 'assets/Pentagon_basic.svg',
@@ -262,9 +272,7 @@ class ShapeCounterOverlay extends StatelessWidget {
       child: ValueListenableBuilder<Map<String, int>>(
         valueListenable: notifier,
         builder: (context, counts, _) {
-          final items = _shapeOrder
-              .where((s) => (counts[s] ?? 0) > 0)
-              .toList();
+          final items = _shapeOrder.where((s) => (counts[s] ?? 0) > 0).toList();
 
           if (items.isEmpty) return const SizedBox.shrink();
 

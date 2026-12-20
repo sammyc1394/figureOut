@@ -33,8 +33,8 @@ class _HowToPlayOverlayState extends State<HowToPlayOverlay> {
   @override
   Widget build(BuildContext context) {
     final isDark = ThemeModeScope.of(context);
-    final foreground = isDark ? Colors.white : const Color(0xFF232323);
-    final backdrop = isDark ? const Color(darkBgColor) : const Color(0xFFE1DED2);
+    final foreground = isDark ? Colors.white : appInkColor;
+    final backdrop = isDark ? const Color(darkBgColor) : const Color(bgColor);
 
     return ClipRect(
       child: BackdropFilter(
@@ -62,7 +62,7 @@ class _HowToPlayOverlayState extends State<HowToPlayOverlay> {
 
                   TextStyle labelStyle(double fontSize) => TextStyle(
                     fontFamily: appFontFamily,
-                    fontSize: fontSize * scale,
+                    fontSize: math.max(minimumUiFontSize, fontSize * scale),
                     fontWeight: FontWeight.w400,
                     color: foreground,
                     decoration: TextDecoration.none,

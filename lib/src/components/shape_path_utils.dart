@@ -21,10 +21,7 @@ class ShapePathUtils {
   // Figma Dynamic stroke: Frequency 136%, Wiggle 25%, Smoothen 83%
   // Multi-harmonic approach: low + mid + high frequency waves combined
   // for organic, irregular hand-drawn feel.
-  static Path wobble(
-    Path source, {
-    double amplitude = 4,
-  }) {
+  static Path wobble(Path source, {double amplitude = 4}) {
     final pts = <Offset>[];
 
     for (final metric in source.computeMetrics()) {
@@ -39,15 +36,14 @@ class ShapePathUtils {
         final nx = -tan.vector.dy;
         final ny = tan.vector.dx;
         // Coprime frequencies → irregular, non-repeating pattern
-        final wave = amplitude * (
-          0.50 * sin(progress * 2 * pi * 11) +
-          0.32 * sin(progress * 2 * pi * 19 + 1.1) +
-          0.18 * sin(progress * 2 * pi * 29 + 2.6)
+        final wave =
+            amplitude *
+            (0.50 * sin(progress * 2 * pi * 11) +
+                0.32 * sin(progress * 2 * pi * 19 + 1.1) +
+                0.18 * sin(progress * 2 * pi * 29 + 2.6));
+        pts.add(
+          Offset(tan.position.dx + nx * wave, tan.position.dy + ny * wave),
         );
-        pts.add(Offset(
-          tan.position.dx + nx * wave,
-          tan.position.dy + ny * wave,
-        ));
       }
     }
 
@@ -61,8 +57,14 @@ class ShapePathUtils {
       final p1 = pts[i];
       final p2 = pts[(i + 1) % n];
       final p3 = pts[(i + 2) % n];
-      final cp1 = Offset(p1.dx + (p2.dx - p0.dx) / 5, p1.dy + (p2.dy - p0.dy) / 5);
-      final cp2 = Offset(p2.dx - (p3.dx - p1.dx) / 5, p2.dy - (p3.dy - p1.dy) / 5);
+      final cp1 = Offset(
+        p1.dx + (p2.dx - p0.dx) / 5,
+        p1.dy + (p2.dy - p0.dy) / 5,
+      );
+      final cp2 = Offset(
+        p2.dx - (p3.dx - p1.dx) / 5,
+        p2.dy - (p3.dy - p1.dy) / 5,
+      );
       result.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, p2.dx, p2.dy);
     }
     return result..close();

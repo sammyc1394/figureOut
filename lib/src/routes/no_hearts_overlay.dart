@@ -54,16 +54,22 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    final hearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(0, maxHearts);
+    final hearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(
+      0,
+      maxHearts,
+    );
     final nextHeartTime = prefs.getInt(HeartService.nextHeartKey);
 
     int secondsUntilFull = 0;
     if (hearts < maxHearts && nextHeartTime != null) {
-      final secondsUntilNext =
-          ((nextHeartTime - now) / 1000).ceil().clamp(0, heartRefillIntervalSec);
+      final secondsUntilNext = ((nextHeartTime - now) / 1000).ceil().clamp(
+        0,
+        heartRefillIntervalSec,
+      );
       // 다음 하트 이후에도 채워야 할 하트 수만큼 추가 대기 시간을 더한다.
       final remainingHeartsAfterNext = maxHearts - hearts - 1;
-      secondsUntilFull = secondsUntilNext + remainingHeartsAfterNext * heartRefillIntervalSec;
+      secondsUntilFull =
+          secondsUntilNext + remainingHeartsAfterNext * heartRefillIntervalSec;
     }
 
     if (!mounted) return;
@@ -138,7 +144,8 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
                                     left: 118.18,
                                     top: 32.29,
                                     child: SvgPicture.asset(
-                                        '${_dir}NoHearts_heart.svg'),
+                                      '${_dir}NoHearts_heart.svg',
+                                    ),
                                   ),
                                   Positioned(
                                     left: 23.5,
@@ -172,7 +179,7 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontFamily: appFontFamily,
-                                          fontSize: 15,
+                                          fontSize: minimumUiFontSize,
                                           fontWeight: FontWeight.w700,
                                           color: _ink,
                                           decoration: TextDecoration.none,
@@ -187,7 +194,9 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
                                     height: 47.1,
                                     child: GestureDetector(
                                       behavior: HitTestBehavior.opaque,
-                                      onTap: AdManager.instance.isAdReady ? widget.onWatchAd : null,
+                                      onTap: AdManager.instance.isAdReady
+                                          ? widget.onWatchAd
+                                          : null,
                                       child: Stack(
                                         alignment: Alignment.center,
                                         clipBehavior: Clip.none,
@@ -202,7 +211,8 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
                                                     left: -0.89,
                                                     top: -1.18,
                                                     child: SvgPicture.asset(
-                                                        '${_dir}NoHearts_watch_pill.svg'),
+                                                      '${_dir}NoHearts_watch_pill.svg',
+                                                    ),
                                                   ),
                                                 ],
                                               ),

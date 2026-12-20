@@ -32,11 +32,11 @@ class AttackExplosionEffect extends PositionComponent {
     double ringSpacing = 0.30,
     int maxRings = 9,
     double strokeMaxWidth = 2.0,
-  })  : _maxScale = maxScale,
-        _ringSpacing = ringSpacing,
-        _maxRings = maxRings,
-        _strokeMaxWidth = strokeMaxWidth,
-        super(size: size) {
+  }) : _maxScale = maxScale,
+       _ringSpacing = ringSpacing,
+       _maxRings = maxRings,
+       _strokeMaxWidth = strokeMaxWidth,
+       super(size: size) {
     if (pivot != null) {
       _cx = pivot.dx;
       _cy = pivot.dy;
@@ -58,19 +58,21 @@ class AttackExplosionEffect extends PositionComponent {
     final elapsed = _elapsed;
     final at = position + Vector2(_cx, _cy);
     final effectSize = size.clone();
-    return () => AttackExplosionEffect(
-      basePath: basePath,
-      color: color,
-      position: at.clone(),
-      size: effectSize.clone(),
-      duration: duration,
-      pivot: Offset(_cx, _cy),
-      maxScale: _maxScale,
-      ringSpacing: _ringSpacing,
-      maxRings: _maxRings,
-      strokeMaxWidth: _strokeMaxWidth,
-    ).._elapsed = elapsed
-      .._playOnMount = false;
+    return () =>
+        AttackExplosionEffect(
+            basePath: basePath,
+            color: color,
+            position: at.clone(),
+            size: effectSize.clone(),
+            duration: duration,
+            pivot: Offset(_cx, _cy),
+            maxScale: _maxScale,
+            ringSpacing: _ringSpacing,
+            maxRings: _maxRings,
+            strokeMaxWidth: _strokeMaxWidth,
+          )
+          .._elapsed = elapsed
+          .._playOnMount = false;
   }
 
   @override
@@ -99,10 +101,12 @@ class AttackExplosionEffect extends PositionComponent {
 
     for (final ringScale in ringScales) {
       final progress = (ringScale - _minScale) / (_maxScale - _minScale);
-      final opacity =
-          ((1.0 - progress * 0.55) * globalAlpha).clamp(0.0, 1.0).toDouble();
-      final stroke =
-          (_strokeMaxWidth * (1.0 - progress * 0.4)).clamp(0.4, _strokeMaxWidth).toDouble();
+      final opacity = ((1.0 - progress * 0.55) * globalAlpha)
+          .clamp(0.0, 1.0)
+          .toDouble();
+      final stroke = (_strokeMaxWidth * (1.0 - progress * 0.4))
+          .clamp(0.4, _strokeMaxWidth)
+          .toDouble();
 
       if (opacity < 0.01) continue;
 
@@ -124,8 +128,9 @@ class AttackExplosionEffect extends PositionComponent {
     // Solid fill fades linearly over the first 40%, overlapping with rings.
     if (t < 0.40) {
       final fillT = t / 0.40;
-      final fillOpacity =
-          ((1.0 - fillT) * globalAlpha).clamp(0.0, 1.0).toDouble();
+      final fillOpacity = ((1.0 - fillT) * globalAlpha)
+          .clamp(0.0, 1.0)
+          .toDouble();
 
       if (fillOpacity > 0.01) {
         final fillScale = 1.0 + fillT * 0.05;

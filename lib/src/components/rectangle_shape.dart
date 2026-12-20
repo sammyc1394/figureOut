@@ -82,19 +82,20 @@ class RectangleShape extends PositionComponent
     this.blendMode = BlendMode.srcOver,
     double angle = 0.0,
   }) : super(
-          position: position,
-          size: customSize ?? Vector2(40, 80),
-          anchor: Anchor.center,
-          angle: angle,
-        );
+         position: position,
+         size: customSize ?? Vector2(40, 80),
+         anchor: Anchor.center,
+         angle: angle,
+       );
 
   @override
   void setBlinkAlpha(double alpha) {
     _blinkAlpha = alpha.clamp(0.0, 1.0);
 
     if (_orderBadgeBg != null) {
-      _orderBadgeBg!.paint.color =
-          const Color(0xFF4680FF).withValues(alpha: _blinkAlpha);
+      _orderBadgeBg!.paint.color = const Color(
+        0xFF4680FF,
+      ).withValues(alpha: _blinkAlpha);
     }
 
     if (_orderBadgeText != null) {
@@ -154,8 +155,10 @@ class RectangleShape extends PositionComponent
   // Values derived from size; cached instead of recomputed every frame.
   void _rebuildGeometry() {
     _outlinePath = _buildRectPath(size.toSize());
-    _outlineLength =
-        _outlinePath.computeMetrics().fold(0.0, (sum, m) => sum + m.length);
+    _outlineLength = _outlinePath.computeMetrics().fold(
+      0.0,
+      (sum, m) => sum + m.length,
+    );
     _hpTextComponent?.position = size / 2;
     if (order != null) _layoutOrderBadge();
   }
@@ -188,7 +191,9 @@ class RectangleShape extends PositionComponent
       }
     }
 
-    if (waitingForInitialMovement || (attackTime ?? 0) <= 0 || !isAttackable) return;
+    if (waitingForInitialMovement || (attackTime ?? 0) <= 0 || !isAttackable) {
+      return;
+    }
 
     attackElapsed += dt;
 
@@ -237,12 +242,15 @@ class RectangleShape extends PositionComponent
 
     // perimeter timer
     if ((attackTime ?? 0) > 0 && !_attackDone) {
-      final ratio =
-          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
+      final ratio = ((attackTime! - attackElapsed) / attackTime!).clamp(
+        0.0,
+        1.0,
+      );
       final drawLen = _outlineLength * ratio;
 
-      _attackPaint.color = (ratio <= 0.2 ? dangerColor : baseColor)
-          .withValues(alpha: _blinkAlpha);
+      _attackPaint.color = (ratio <= 0.2 ? dangerColor : baseColor).withValues(
+        alpha: _blinkAlpha,
+      );
 
       final partial = ShapePathUtils.extractPartial(_outlinePath, drawLen);
       canvas.drawPath(partial, _attackPaint);
@@ -254,8 +262,10 @@ class RectangleShape extends PositionComponent
   @override
   bool containsLocalPoint(Vector2 point) {
     const inset = 4.0;
-    return point.x >= inset && point.x <= size.x - inset &&
-           point.y >= inset && point.y <= size.y - inset;
+    return point.x >= inset &&
+        point.x <= size.x - inset &&
+        point.y >= inset &&
+        point.y <= size.y - inset;
   }
 
   static const double _borderHalo = 0.05;
@@ -284,10 +294,26 @@ class RectangleShape extends PositionComponent
           ? (Paint()
               ..blendMode = blendMode
               ..colorFilter = ColorFilter.matrix([
-                0.33, 0.33, 0.33, 0, 0,
-                0.33, 0.33, 0.33, 0, 0,
-                0.33, 0.33, 0.33, 0, 0,
-                0, 0, 0, _blinkAlpha, 0,
+                0.33,
+                0.33,
+                0.33,
+                0,
+                0,
+                0.33,
+                0.33,
+                0.33,
+                0,
+                0,
+                0.33,
+                0.33,
+                0.33,
+                0,
+                0,
+                0,
+                0,
+                0,
+                _blinkAlpha,
+                0,
               ]))
           : (Paint()
               ..blendMode = blendMode
@@ -324,8 +350,8 @@ class RectangleShape extends PositionComponent
 
     Rect band(double from, double to, double left, double right) =>
         stretchVertically
-            ? Rect.fromLTRB(left, from, right, to)
-            : Rect.fromLTRB(from, left, to, right);
+        ? Rect.fromLTRB(left, from, right, to)
+        : Rect.fromLTRB(from, left, to, right);
 
     final sourceCross = stretchVertically ? imageWidth : imageHeight;
     final cross = stretchVertically ? width : height;
@@ -473,7 +499,8 @@ class RectangleShape extends PositionComponent
 
       // 조각은 "원본 SVG를 clipPath로 잘라서" 떨어지게
       final piece1 = FallingClippedPiece(
-        position: worldCenter +
+        position:
+            worldCenter +
             Vector2(
               bounds1.center.dx - size.x / 2,
               bounds1.center.dy - size.y / 2,
@@ -488,7 +515,8 @@ class RectangleShape extends PositionComponent
       );
 
       final piece2 = FallingClippedPiece(
-        position: worldCenter +
+        position:
+            worldCenter +
             Vector2(
               bounds2.center.dx - size.x / 2,
               bounds2.center.dy - size.y / 2,
@@ -688,26 +716,21 @@ class RectangleShape extends PositionComponent
   }
 
   Vector2? getLineIntersection(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4) {
-    final denom =
-        (p1.x - p2.x) * (p3.y - p4.y) - (p1.y - p2.y) * (p3.x - p4.x);
+    final denom = (p1.x - p2.x) * (p3.y - p4.y) - (p1.y - p2.y) * (p3.x - p4.x);
 
     if (denom.abs() < 0.000001) return null;
 
-    final t = ((p1.x - p3.x) * (p3.y - p4.y) -
-            (p1.y - p3.y) * (p3.x - p4.x)) /
-        denom;
+    final t =
+        ((p1.x - p3.x) * (p3.y - p4.y) - (p1.y - p3.y) * (p3.x - p4.x)) / denom;
 
-    final u = -((p1.x - p2.x) * (p1.y - p3.y) -
-            (p1.y - p2.y) * (p1.x - p3.x)) /
+    final u =
+        -((p1.x - p2.x) * (p1.y - p3.y) - (p1.y - p2.y) * (p1.x - p3.x)) /
         denom;
 
     const eps = 0.05;
 
     if (t >= -eps && t <= 1 + eps && u >= -eps && u <= 1 + eps) {
-      return Vector2(
-        p1.x + t * (p2.x - p1.x),
-        p1.y + t * (p2.y - p1.y),
-      );
+      return Vector2(p1.x + t * (p2.x - p1.x), p1.y + t * (p2.y - p1.y));
     }
 
     return null;
@@ -802,5 +825,3 @@ class SlicePoints {
 
   SlicePoints({required this.start, required this.end});
 }
-
-

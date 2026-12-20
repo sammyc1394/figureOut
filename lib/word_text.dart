@@ -4,10 +4,8 @@ final _hangulBoundary = RegExp(
   r'[\uac00-\ud7a3](?=[\uac00-\ud7a3A-Za-z0-9])|[A-Za-z0-9](?=[\uac00-\ud7a3])',
 );
 
-String keepHangulWordsTogether(String text) => text.replaceAllMapped(
-  _hangulBoundary,
-  (match) => '${match[0]!}\u2060',
-);
+String keepHangulWordsTogether(String text) =>
+    text.replaceAllMapped(_hangulBoundary, (match) => '${match[0]!}\u2060');
 
 /// Apply break hints only to rendered text. Keep the original spoken label.
 class WordText extends StatelessWidget {

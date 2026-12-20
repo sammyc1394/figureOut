@@ -27,11 +27,15 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      final allSheetNames = await sheetService.fetchSheetNames().timeout(const Duration(seconds: 8));
+      final allSheetNames = await sheetService.fetchSheetNames().timeout(
+        const Duration(seconds: 8),
+      );
       final stageNames = allSheetNames
           .where((n) => n.toLowerCase().contains('stage'))
           .toList();
-      cachedStageSheetNames = stageNames.isNotEmpty ? stageNames : allSheetNames;
+      cachedStageSheetNames = stageNames.isNotEmpty
+          ? stageNames
+          : allSheetNames;
       cachedStages = await sheetService
           .fetchData(preloadedSheetNames: allSheetNames)
           .timeout(const Duration(seconds: 8));
@@ -109,9 +113,11 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       backgroundColor: Color(isDarkMode ? darkBgColor : titleBgColor),
       body: GestureDetector(
         behavior: HitTestBehavior.opaque, // 빈 영역 터치도 인식
-        onTap: _isLoading ? null : () {
-          context.push('/stages', extra: cachedStages);
-        },
+        onTap: _isLoading
+            ? null
+            : () {
+                context.push('/stages', extra: cachedStages);
+              },
         child: Stack(
           children: [
             Positioned.fill(
@@ -152,20 +158,35 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
                         // 진한 파랑 사각형 (왼쪽 아래)
                         _figShape(
-                          left: -24.92, top: 590.56, w: 126.588, h: 130.077,
-                          innerW: 55.2, innerH: 126.399, deg: -43.01,
+                          left: -24.92,
+                          top: 590.56,
+                          w: 126.588,
+                          h: 130.077,
+                          innerW: 55.2,
+                          innerH: 126.399,
+                          deg: -43.01,
                           child: _rect(const Color(0xFF345983)),
                         ),
                         // 노랑 삼각형
                         _figShape(
-                          left: 257, top: 128.64, w: 158.364, h: 158.364,
-                          innerW: 134.4, innerH: 134.4, deg: 11.43,
+                          left: 257,
+                          top: 128.64,
+                          w: 158.364,
+                          h: 158.364,
+                          innerW: 134.4,
+                          innerH: 134.4,
+                          deg: 11.43,
                           child: _svgAt('Start_triangle', 10.73, 3.06),
                         ),
                         // 초록 육각형
                         _figShape(
-                          left: 187.24, top: 458.7, w: 141.352, h: 146.869,
-                          innerW: 103.274, innerH: 114.386, deg: -24.45,
+                          left: 187.24,
+                          top: 458.7,
+                          w: 141.352,
+                          h: 146.869,
+                          innerW: 103.274,
+                          innerH: 114.386,
+                          deg: -24.45,
                           child: _svgAt('Start_hexagon', -2.43, -0.55),
                         ),
 
@@ -192,32 +213,57 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
                         // 연한 파랑 사각형 (왼쪽 위)
                         _figShape(
-                          left: -82.94, top: 210.85, w: 116.322, h: 116.321,
-                          innerW: 97.127, innerH: 97.127, deg: -12.87,
+                          left: -82.94,
+                          top: 210.85,
+                          w: 116.322,
+                          h: 116.321,
+                          innerW: 97.127,
+                          innerH: 97.127,
+                          deg: -12.87,
                           child: _rect(const Color(0xFF7BA6C5)),
                         ),
                         // 빨강 원
                         _figShape(
-                          left: 68.28, top: 25.56, w: 105.444, h: 105.444,
-                          innerW: 105.444, innerH: 105.444, deg: 0,
+                          left: 68.28,
+                          top: 25.56,
+                          w: 105.444,
+                          h: 105.444,
+                          innerW: 105.444,
+                          innerH: 105.444,
+                          deg: 0,
                           child: _svgAt('Start_circle', -2.32, -2.15),
                         ),
                         // 육각형 옆 선
                         _figShape(
-                          left: 57.2, top: 416.14, w: 185.889, h: 135.322,
-                          innerW: 173.234, innerH: 115.234, deg: -6.94,
+                          left: 57.2,
+                          top: 416.14,
+                          w: 185.889,
+                          h: 135.322,
+                          innerW: 173.234,
+                          innerH: 115.234,
+                          deg: -6.94,
                           child: _svgAt('Start_lines', -1.25, 0),
                         ),
                         // 삼각형 옆 소용돌이
                         _figShape(
-                          left: 239.14, top: 201.23, w: 85.94, h: 70.804,
-                          innerW: 85.94, innerH: 70.804, deg: 0,
+                          left: 239.14,
+                          top: 201.23,
+                          w: 85.94,
+                          h: 70.804,
+                          innerW: 85.94,
+                          innerH: 70.804,
+                          deg: 0,
                           child: _svgAt('Start_swirl', -1.35, -1.25),
                         ),
                         // 분홍 오각형 (오른쪽 아래)
                         _figShape(
-                          left: 304.84, top: 687.7, w: 135.467, h: 139.405,
-                          innerW: 113.899, innerH: 108.14, deg: -73.91,
+                          left: 304.84,
+                          top: 687.7,
+                          w: 135.467,
+                          h: 139.405,
+                          innerW: 113.899,
+                          innerH: 108.14,
+                          deg: -73.91,
                           child: _svgAt('Start_pentagon', -0.57, 0),
                         ),
 
@@ -232,7 +278,9 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                               : IconButton(
                                   icon: const Icon(Icons.refresh),
                                   iconSize: 40,
-                                  color: isDarkMode ? Colors.white70 : Colors.black87,
+                                  color: isDarkMode
+                                      ? Colors.white70
+                                      : Colors.black87,
                                   onPressed: _refreshData,
                                 ),
                         ),

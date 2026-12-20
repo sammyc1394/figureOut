@@ -37,7 +37,9 @@ class ParabolaCommand implements ShapeBehavior {
           !velocity.y.isFinite ||
           velocity.y == 0 ||
           deltaY.sign != velocity.y.sign) {
-        throw const FormatException('P requires a target Y in the launch direction');
+        throw const FormatException(
+          'P requires a target Y in the launch direction',
+        );
       }
       // v² = v₀² + 2aΔy, with v = 0 at the requested Y.
       acceleration = Vector2(0, -velocity.y * velocity.y / (2 * deltaY));
@@ -49,13 +51,15 @@ class ParabolaCommand implements ShapeBehavior {
       }
       acceleration = convert(Vector2(-thirdArgument, 0)) - zero;
     }
-    await shape.add(ParabolaMotion(
-      shape: shape,
-      velocity: velocity,
-      acceleration: acceleration,
-      horizontal: horizontal,
-      onMiss: onMiss,
-    ));
+    await shape.add(
+      ParabolaMotion(
+        shape: shape,
+        velocity: velocity,
+        acceleration: acceleration,
+        horizontal: horizontal,
+        onMiss: onMiss,
+      ),
+    );
   }
 }
 
@@ -104,7 +108,10 @@ class ParabolaMotion extends Component with HasGameReference {
 
   /// Samples the last frame's hit area with a narrow bound on extra reach.
   Vector2? recentLocalPoint(Vector2 point) {
-    if (!_canUsePreviousPosition || _finished || _held || isShapePaused(shape)) {
+    if (!_canUsePreviousPosition ||
+        _finished ||
+        _held ||
+        isShapePaused(shape)) {
       return null;
     }
     final offset = shape.position - _previousPosition;
@@ -127,11 +134,14 @@ class ParabolaMotion extends Component with HasGameReference {
     _previousPosition.setFrom(shape.position);
     _canUsePreviousPosition = dt > 0 && dt <= 0.04;
     _elapsed += dt;
-    shape.position = _origin + velocity * _elapsed +
+    shape.position =
+        _origin +
+        velocity * _elapsed +
         acceleration * (0.5 * _elapsed * _elapsed);
     if (!_hasEnteredScreen) {
       final bounds = shape.toRect();
-      _hasEnteredScreen = bounds.right > 0 &&
+      _hasEnteredScreen =
+          bounds.right > 0 &&
           bounds.left < game.size.x &&
           bounds.bottom > 0 &&
           bounds.top < game.size.y;

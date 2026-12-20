@@ -11,7 +11,8 @@ class CircleDisappearEffect extends PositionComponent {
 
   static const int _segmentCount = 8;
   static const double _totalDuration = 0.35;
-  static const double _growEnd = 0.5; // peak dash length reached here, then shrink
+  static const double _growEnd =
+      0.5; // peak dash length reached here, then shrink
 
   // Spread reaches its final radius within this absolute time (independent
   // of _totalDuration), then holds there while length/opacity keep animating.
@@ -29,10 +30,7 @@ class CircleDisappearEffect extends PositionComponent {
     required Vector2 position,
     required this.radius,
     required this.color,
-  }) : super(
-          position: position,
-          anchor: Anchor.center,
-        );
+  }) : super(position: position, anchor: Anchor.center);
 
   @override
   void onMount() {
@@ -45,9 +43,14 @@ class CircleDisappearEffect extends PositionComponent {
     final at = position.clone();
     final radius = this.radius;
     final color = this.color;
-    return () => CircleDisappearEffect(position: at.clone(), radius: radius, color: color)
-      .._elapsed = elapsed
-      .._playOnMount = false;
+    return () =>
+        CircleDisappearEffect(
+            position: at.clone(),
+            radius: radius,
+            color: color,
+          )
+          .._elapsed = elapsed
+          .._playOnMount = false;
   }
 
   @override
@@ -135,10 +138,6 @@ class CircleDisappearEffect extends PositionComponent {
     final amp = halfLen * _curveAmpRatio;
     return Path()
       ..moveTo(-halfLen, 0)
-      ..cubicTo(
-        -halfLen * 0.33, amp,
-        halfLen * 0.33, -amp,
-        halfLen, 0,
-      );
+      ..cubicTo(-halfLen * 0.33, amp, halfLen * 0.33, -amp, halfLen, 0);
   }
 }

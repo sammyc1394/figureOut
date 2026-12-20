@@ -12,8 +12,6 @@ import 'package:figureout/src/config/theme_mode_scope.dart';
 import 'package:figureout/src/services/stage_lock_service.dart';
 
 class Menuappbar extends StatefulWidget implements PreferredSizeWidget {
-  final Color? backgroundColor;
-
   /// Use the beige settings gear (for blue / dark backgrounds) instead of the
   /// blue one used on the beige background.
   final bool lightSettingsIcon;
@@ -23,7 +21,6 @@ class Menuappbar extends StatefulWidget implements PreferredSizeWidget {
 
   const Menuappbar({
     super.key,
-    this.backgroundColor,
     this.lightSettingsIcon = false,
     this.onStageLockChanged,
   });
@@ -72,7 +69,10 @@ class _MenuappbarState extends State<Menuappbar> {
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    int hearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(0, maxHearts);
+    int hearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(
+      0,
+      maxHearts,
+    );
     int secondsUntilNext = 0;
 
     if (hearts < maxHearts) {
@@ -176,7 +176,7 @@ class _MenuappbarState extends State<Menuappbar> {
                     isFull ? 'FULL' : _formatCountdown(_secondsUntilNext),
                     style: TextStyle(
                       fontFamily: appFontFamily,
-                      fontSize: 14,
+                      fontSize: minimumUiFontSize,
                       fontWeight: FontWeight.w400,
                       color: isFull ? const Color(0xFFED613D) : Colors.white,
                       decoration: TextDecoration.none,
@@ -211,9 +211,7 @@ class _MenuappbarState extends State<Menuappbar> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: _stageLockEnabled
-                    ? Colors.red
-                    : Colors.green,
+                color: _stageLockEnabled ? Colors.red : Colors.green,
                 shape: BoxShape.circle,
               ),
             ),
@@ -224,7 +222,8 @@ class _MenuappbarState extends State<Menuappbar> {
           child: ListenableBuilder(
             listenable: AudioManager.instance,
             builder: (context, _) => GestureDetector(
-              onTap: AudioManager.instance.canChangePreferences &&
+              onTap:
+                  AudioManager.instance.canChangePreferences &&
                       AudioManager.instance.isAllSoundEnabled
                   ? () {
                       AudioManager.instance.toggleBGM();

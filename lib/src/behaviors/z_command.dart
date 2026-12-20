@@ -45,7 +45,8 @@ class ZCommand implements ShapeBehavior, InitialWaitBehavior {
 
   @override
   bool get hasInitialWait {
-    final firstLine = movementRaw.split('\n')
+    final firstLine = movementRaw
+        .split('\n')
         .map((line) => line.trim())
         .firstWhere((line) => line.isNotEmpty, orElse: () => '');
     return parseWaitLine(firstLine) != null ||
@@ -130,7 +131,11 @@ class ZCommand implements ShapeBehavior, InitialWaitBehavior {
     }
     if (!steps.any((step) => step.zLine != null)) return;
 
-    Future<void> moveLinear(Vector2 target, double speed, {double accelerationSeconds = 0}) async {
+    Future<void> moveLinear(
+      Vector2 target,
+      double speed, {
+      double accelerationSeconds = 0,
+    }) async {
       if (!shape.isMounted) return;
 
       if (shape is AttackTimerGate) {
@@ -195,8 +200,8 @@ class ZCommand implements ShapeBehavior, InitialWaitBehavior {
         final waitSeconds = step.waitSeconds;
         if (waitSeconds != null) {
           final maximum = step.waitMaxSeconds ?? waitSeconds;
-          final duration = waitSeconds +
-              random.nextDouble() * (maximum - waitSeconds);
+          final duration =
+              waitSeconds + random.nextDouble() * (maximum - waitSeconds);
           await waitShapeSeconds(shape, duration);
           continue;
         }
@@ -207,8 +212,9 @@ class ZCommand implements ShapeBehavior, InitialWaitBehavior {
         final zx = double.parse(m.group(1)!);
         final zy = double.parse(m.group(2)!);
         final speed = double.parse(m.group(3)!);
-        final accelerationSeconds =
-            m.group(4) == null ? 0.0 : double.parse(m.group(4)!);
+        final accelerationSeconds = m.group(4) == null
+            ? 0.0
+            : double.parse(m.group(4)!);
 
         final target = toPlayArea(
           flipY(Vector2(zx, zy)),
@@ -220,7 +226,11 @@ class ZCommand implements ShapeBehavior, InitialWaitBehavior {
         speeds.add(speed);
         accelerationTimes.add(accelerationSeconds);
 
-        await moveLinear(target, speed, accelerationSeconds: accelerationSeconds);
+        await moveLinear(
+          target,
+          speed,
+          accelerationSeconds: accelerationSeconds,
+        );
       }
 
       if (!shape.isMounted) return;
@@ -232,19 +242,26 @@ class ZCommand implements ShapeBehavior, InitialWaitBehavior {
           final backTarget = (i == 0) ? spawnPosition : visited[i - 1];
           final backSpeed = speeds[i] > 0 ? speeds[i] : 1.0;
 
-          await moveLinear(backTarget, backSpeed,
-              accelerationSeconds: accelerationTimes[i]);
+          await moveLinear(
+            backTarget,
+            backSpeed,
+            accelerationSeconds: accelerationTimes[i],
+          );
         }
         return;
       }
 
       if (!hasRepeat) return;
 
-      final lastSpeed =
-      speeds.isNotEmpty && speeds.last > 0 ? speeds.last : 1.0;
+      final lastSpeed = speeds.isNotEmpty && speeds.last > 0
+          ? speeds.last
+          : 1.0;
 
-      await moveLinear(spawnPosition, lastSpeed,
-          accelerationSeconds: accelerationTimes.last);
+      await moveLinear(
+        spawnPosition,
+        lastSpeed,
+        accelerationSeconds: accelerationTimes.last,
+      );
     }
 
     final bool loopForever = hasRepeat || hasBack;
@@ -281,7 +298,10 @@ class _ZAccelerationCurve extends Curve {
   double transformInternal(double t) {
     final elapsed = t * duration;
     final acceleratingTime = min(elapsed, accelerationSeconds);
-    final traveled = speed * acceleratingTime * acceleratingTime /
+    final traveled =
+        speed *
+            acceleratingTime *
+            acceleratingTime /
             (2 * accelerationSeconds) +
         speed * max(0.0, elapsed - accelerationSeconds);
     return (traveled / distance).clamp(0.0, 1.0);

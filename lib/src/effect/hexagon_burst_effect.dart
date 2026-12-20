@@ -15,7 +15,8 @@ class HexagonBurstEffect extends PositionComponent {
   static const double _angleOffset = 0.0;
 
   static const double _totalDuration = 0.35;
-  static const double _growEnd = 0.55; // peak dash length reached here, then shrink
+  static const double _growEnd =
+      0.55; // peak dash length reached here, then shrink
 
   // How far the dash's slight hand-drawn bend swings off the straight axis,
   // as a fraction of the dash's own half-length — small on purpose, this is
@@ -29,10 +30,7 @@ class HexagonBurstEffect extends PositionComponent {
     required Vector2 position,
     required this.radius,
     required this.color,
-  }) : super(
-          position: position,
-          anchor: Anchor.center,
-        );
+  }) : super(position: position, anchor: Anchor.center);
 
   @override
   void onMount() {
@@ -128,10 +126,6 @@ class HexagonBurstEffect extends PositionComponent {
     final amp = halfLen * _curveAmpRatio;
     return Path()
       ..moveTo(-halfLen, 0)
-      ..cubicTo(
-        -halfLen * 0.33, amp,
-        halfLen * 0.33, -amp,
-        halfLen, 0,
-      );
+      ..cubicTo(-halfLen * 0.33, amp, halfLen * 0.33, -amp, halfLen, 0);
   }
 }

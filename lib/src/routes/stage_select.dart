@@ -200,7 +200,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
 
                             context
                                 .push(
-                                  '/missions',
+                                  '/missions?stage=$index',
                                   extra: MissionRouteArgs(
                                     stages: stages,
                                     stageIndex: index,
@@ -229,7 +229,8 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                                         ) -
                                         carouselTop,
                                     scale: scale,
-                                    minSelectedTop: stageTitleHeight + 12 * scale,
+                                    minSelectedTop:
+                                        stageTitleHeight + 12 * scale,
                                     child: Stack(
                                       alignment: Alignment.center,
                                       children: [
@@ -318,7 +319,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                                                     fontFamily: appFontFamily,
                                                     color: isDarkMode
                                                         ? Colors.white
-                                                        : Colors.black,
+                                                        : appInkColor,
                                                   ),
                                                 ),
                                               ),

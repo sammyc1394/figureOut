@@ -33,11 +33,7 @@ class FallingClippedPiece extends PositionComponent {
     required this.angularVelocity,
     required this.fillColor,
     this.gravity = 1800.0,
-  }) : super(
-          position: position,
-          size: sizePx,
-          anchor: Anchor.center,
-        );
+  }) : super(position: position, size: sizePx, anchor: Anchor.center);
 
   FallingClippedPiece Function() rewindSnapshot() {
     final at = position.clone();
@@ -45,18 +41,20 @@ class FallingClippedPiece extends PositionComponent {
     final speed = velocity.clone();
     final rotation = _rot;
     final acceleration = gravity;
-    return () => FallingClippedPiece(
-      position: at.clone(),
-      sizePx: pieceSize.clone(),
-      clipPath: clipPath,
-      clipOffset: clipOffset.clone(),
-      sourceSize: sourceSize.clone(),
-      velocity: speed.clone(),
-      angularVelocity: angularVelocity,
-      fillColor: fillColor,
-      gravity: acceleration,
-    ).._rot = rotation
-      ..angle = rotation;
+    return () =>
+        FallingClippedPiece(
+            position: at.clone(),
+            sizePx: pieceSize.clone(),
+            clipPath: clipPath,
+            clipOffset: clipOffset.clone(),
+            sourceSize: sourceSize.clone(),
+            velocity: speed.clone(),
+            angularVelocity: angularVelocity,
+            fillColor: fillColor,
+            gravity: acceleration,
+          )
+          .._rot = rotation
+          ..angle = rotation;
   }
 
   @override
@@ -99,11 +97,10 @@ class FallingClippedPiece extends PositionComponent {
 
     // 4) Canvas render
     final rect = Rect.fromLTWH(0, 0, sourceSize.x, sourceSize.y);
-    final shortestSide =
-        sourceSize.x < sourceSize.y ? sourceSize.x : sourceSize.y;
-    final radius = Radius.circular(
-      (shortestSide * 0.08).clamp(4.0, 8.0),
-    );
+    final shortestSide = sourceSize.x < sourceSize.y
+        ? sourceSize.x
+        : sourceSize.y;
+    final radius = Radius.circular((shortestSide * 0.08).clamp(4.0, 8.0));
     final rrect = RRect.fromRectAndRadius(rect, radius);
 
     canvas.drawRRect(

@@ -14,22 +14,29 @@ class AdNetwork extends ChangeNotifier with WidgetsBindingObserver {
     if (_started) return;
     _started = true;
     WidgetsBinding.instance.addObserver(this);
-    _connectivity.onConnectivityChanged.listen((value) {
-      _revision++;
-      _publish(value);
-    }, onError: (Object error) {
-      _revision++;
-      debugPrint('[Ads] Connectivity stream unavailable: $error');
-      _publish(null);
-    });
+    _connectivity.onConnectivityChanged.listen(
+      (value) {
+        _revision++;
+        _publish(value);
+      },
+      onError: (Object error) {
+        _revision++;
+        debugPrint('[Ads] Connectivity stream unavailable: $error');
+        _publish(null);
+      },
+    );
     unawaited(_refresh());
   }
+
   void _publish(List<ConnectivityResult>? value) {
     _checked = true;
-    _offline = value != null && value.isNotEmpty &&
+    _offline =
+        value != null &&
+        value.isNotEmpty &&
         value.every((item) => item == ConnectivityResult.none);
     notifyListeners();
   }
+
   Future<void> _refresh() async {
     final revision = ++_revision;
     try {
@@ -40,6 +47,7 @@ class AdNetwork extends ChangeNotifier with WidgetsBindingObserver {
       if (revision == _revision) _publish(null);
     }
   }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_refresh());

@@ -128,16 +128,19 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _initialize() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       // The default `playback` category ignores the silent switch; `ambient` obeys it.
-      await AudioPlayer.global.setAudioContext(AudioContext(
-        iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
-      ));
+      await AudioPlayer.global.setAudioContext(
+        AudioContext(
+          iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
+        ),
+      );
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       // Android keeps media audible in silent/vibrate mode, so follow the ringer mode ourselves.
       _setRingerMode(await RingerModeService.getRingerMode());
       RingerModeService.ringerModeStream.listen(
         _setRingerMode,
-        onError: (Object error) => debugPrint('[Audio] Ringer mode stream failed: $error'),
+        onError: (Object error) =>
+            debugPrint('[Audio] Ringer mode stream failed: $error'),
       );
     }
     final prefs = await SharedPreferences.getInstance();
@@ -370,7 +373,10 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
       await next.setVolume(0);
       await next.setSource(AssetSource('audio/$track'));
       final newDur = await next.getDuration();
-      if (pos != null && oldDur != null && newDur != null && oldDur > Duration.zero) {
+      if (pos != null &&
+          oldDur != null &&
+          newDur != null &&
+          oldDur > Duration.zero) {
         await next.seek(newDur * (pos.inMilliseconds / oldDur.inMilliseconds));
       }
       await next.resume();
@@ -481,7 +487,6 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
     await playPopSound('pop_circle.mp3');
   }
 
-
   /// Stop looping SFX (pause / overlay / hard reset).
   Future<void> stopLoopingSfx() async {
     _pentagonHoldOwners.clear();
@@ -546,7 +551,10 @@ class _PreparedEffect {
       await player.resume();
     }();
     // A failed playback must not block later uses of this voice.
-    final settled = work.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    final settled = work.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
     _pending[player] = settled;
     try {
       await work;
@@ -711,12 +719,15 @@ class _TailSustainPlayer {
       // Equal-ish linear crossfade over the handoff window.
       final stepMs = math.max(
         16,
-        AudioManager._handoffWindow.inMilliseconds ~/ AudioManager._crossfadeSteps,
+        AudioManager._handoffWindow.inMilliseconds ~/
+            AudioManager._crossfadeSteps,
       );
       var step = 0;
       final completer = Completer<void>();
       _fadeTimer?.cancel();
-      _fadeTimer = Timer.periodic(Duration(milliseconds: stepMs), (timer) async {
+      _fadeTimer = Timer.periodic(Duration(milliseconds: stepMs), (
+        timer,
+      ) async {
         if (token != _token || !_playing) {
           timer.cancel();
           if (!completer.isCompleted) completer.complete();

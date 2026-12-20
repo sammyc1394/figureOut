@@ -31,7 +31,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDarkMode = ThemeModeScope.of(context);
-    final textColor = isDarkMode ? Colors.white : Colors.black;
+    final textColor = isDarkMode ? Colors.white : appInkColor;
     return Scaffold(
       backgroundColor: Color(isDarkMode ? darkBgColor : bgColor),
       body: SafeArea(
@@ -139,7 +139,9 @@ class SettingsScreen extends StatelessWidget {
                       listenable: AdManager.instance,
                       builder: (context, _) {
                         final ads = AdManager.instance;
-                        if (!ads.privacyOptionsRequired) return const SizedBox.shrink();
+                        if (!ads.privacyOptionsRequired) {
+                          return const SizedBox.shrink();
+                        }
                         return Column(
                           children: [
                             _SettingsRow(
@@ -157,7 +159,9 @@ class SettingsScreen extends StatelessWidget {
                       future: PackageInfo.fromPlatform(),
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
-                          debugPrint('[Settings] PackageInfo failed: ${snapshot.error}');
+                          debugPrint(
+                            '[Settings] PackageInfo failed: ${snapshot.error}',
+                          );
                         }
                         final info = snapshot.data;
                         return _SettingsRow(
@@ -187,7 +191,7 @@ class SettingsScreen extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
-        final textColor = currentlyDark ? Colors.white : Colors.black;
+        final textColor = currentlyDark ? Colors.white : appInkColor;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -251,7 +255,7 @@ class SettingsScreen extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
-        final textColor = currentlyDark ? Colors.white : Colors.black;
+        final textColor = currentlyDark ? Colors.white : appInkColor;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -283,7 +287,10 @@ class SettingsScreen extends StatelessWidget {
   // 언어 변경과 달리 테마 변경은 앱을 재시작하지 않는다: isDarkModeNotifier 값만
   // 갱신하면 ThemeModeScope를 구독 중인 화면들이 제자리에서 다시 그려지고,
   // 현재 화면/네비게이션 스택은 그대로 유지된다.
-  Future<void> _changeTheme(BuildContext sheetContext, AppThemeMode mode) async {
+  Future<void> _changeTheme(
+    BuildContext sheetContext,
+    AppThemeMode mode,
+  ) async {
     Navigator.of(sheetContext).pop();
     if (mode == themeModeNotifier.value) return;
     final prefs = await SharedPreferences.getInstance();
@@ -297,11 +304,11 @@ class _SoundOptions extends StatelessWidget {
   const _SoundOptions();
 
   static TextStyle _labelStyle(bool dark) => TextStyle(
-        fontFamily: appFontFamily,
-        fontSize: 20,
-        fontWeight: FontWeight.w400,
-        color: dark ? Colors.white70 : Colors.black87,
-      );
+    fontFamily: appFontFamily,
+    fontSize: 20,
+    fontWeight: FontWeight.w400,
+    color: dark ? Colors.white70 : Colors.black87,
+  );
 
   void _showBgmPicker(BuildContext context) {
     final dark = ThemeModeScope.of(context);
@@ -313,7 +320,7 @@ class _SoundOptions extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
-        final textColor = dark ? Colors.white : Colors.black;
+        final textColor = dark ? Colors.white : appInkColor;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -358,11 +365,21 @@ class _SoundOptions extends StatelessWidget {
           audio.isBgmEnabled,
         ];
         final callbacks = <ValueChanged<bool>>[
-          (value) { audio.setAllSoundEnabled(value); },
-          (value) { audio.setSoundEnabled(value); },
-          (value) { audio.setBgmEnabled(value); },
+          (value) {
+            audio.setAllSoundEnabled(value);
+          },
+          (value) {
+            audio.setSoundEnabled(value);
+          },
+          (value) {
+            audio.setBgmEnabled(value);
+          },
         ];
-        const keys = ['settings_sound_all', 'settings_sound_effects', 'settings_bgm'];
+        const keys = [
+          'settings_sound_all',
+          'settings_sound_effects',
+          'settings_bgm',
+        ];
         return Column(
           children: [
             for (var index = 0; index < keys.length; index++) ...[
@@ -378,7 +395,9 @@ class _SoundOptions extends StatelessWidget {
                             ? InkWell(
                                 onTap: () => _showBgmPicker(context),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
                                   child: Row(
                                     children: [
                                       WordText(
@@ -387,17 +406,23 @@ class _SoundOptions extends StatelessWidget {
                                       ),
                                       Icon(
                                         Icons.chevron_right_rounded,
-                                        color: dark ? Colors.white38 : Colors.black45,
+                                        color: dark
+                                            ? Colors.white38
+                                            : Colors.black45,
                                       ),
                                     ],
                                   ),
                                 ),
                               )
-                            : WordText(i18n.t(keys[index]), style: _labelStyle(dark)),
+                            : WordText(
+                                i18n.t(keys[index]),
+                                style: _labelStyle(dark),
+                              ),
                       ),
                       Switch.adaptive(
                         value: values[index],
-                        onChanged: audio.canChangePreferences &&
+                        onChanged:
+                            audio.canChangePreferences &&
                                 (index == 0 || audio.isAllSoundEnabled)
                             ? callbacks[index]
                             : null,
@@ -419,11 +444,7 @@ class _SettingsRow extends StatelessWidget {
   final String? trailingText;
   final VoidCallback? onTap;
 
-  const _SettingsRow({
-    required this.label,
-    this.onTap,
-    this.trailingText,
-  });
+  const _SettingsRow({required this.label, this.onTap, this.trailingText});
 
   @override
   Widget build(BuildContext context) {
@@ -517,7 +538,10 @@ class _SettingsFooter extends StatelessWidget {
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Text('|', style: TextStyle(color: Colors.white38, fontSize: 17)),
+                  child: Text(
+                    '|',
+                    style: TextStyle(color: Colors.white38, fontSize: 17),
+                  ),
                 ),
                 GestureDetector(
                   onTap: () => _launchUrl(_privacyUrl),

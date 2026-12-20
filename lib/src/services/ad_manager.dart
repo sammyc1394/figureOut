@@ -49,14 +49,18 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get _foreground =>
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-  bool get _canLoad => AdNetwork.instance.allowed && _foreground && _adsAllowed && !_consentBusy;
+  bool get _canLoad =>
+      AdNetwork.instance.allowed && _foreground && _adsAllowed && !_consentBusy;
   bool get privacyOptionsRequired => _privacyRequired;
   bool get privacyOptionsAvailable =>
       _privacyRequired && !_consentBusy && !_showing && _foreground;
   bool get isAdReady => codexRewardPreview
       ? _foreground && !_showing
-      : _canLoad && !_showing && _rewardedAd != null &&
-          _adAge != null && _adAge!.elapsed < _maxAge;
+      : _canLoad &&
+            !_showing &&
+            _rewardedAd != null &&
+            _adAge != null &&
+            _adAge!.elapsed < _maxAge;
 
   void _expireCachedAd() {
     if (_adAge == null || _adAge!.elapsed < _maxAge) return;
@@ -113,7 +117,9 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
       final dismissed = Completer<FormError?>();
       await ConsentForm.loadAndShowConsentFormIfRequired(dismissed.complete);
       final formError = await dismissed.future;
-      if (formError != null) debugPrint('[AdManager] UMP form failed: $formError');
+      if (formError != null) {
+        debugPrint('[AdManager] UMP form failed: $formError');
+      }
     });
   }
 
@@ -123,7 +129,9 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
       final dismissed = Completer<FormError?>();
       await ConsentForm.showPrivacyOptionsForm(dismissed.complete);
       final error = await dismissed.future;
-      if (error != null) debugPrint('[AdManager] UMP privacy options failed: $error');
+      if (error != null) {
+        debugPrint('[AdManager] UMP privacy options failed: $error');
+      }
     });
   }
 
@@ -145,7 +153,8 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
         debugPrint('[AdManager] UMP operation failed: $error');
       }
       final consent = ConsentInformation.instance;
-      _privacyRequired = await consent.getPrivacyOptionsRequirementStatus() ==
+      _privacyRequired =
+          await consent.getPrivacyOptionsRequirementStatus() ==
           PrivacyOptionsRequirementStatus.required;
       if (await consent.canRequestAds()) {
         await (_sdkInitialization ??= MobileAds.instance.initialize());
@@ -164,7 +173,9 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
   void prepareExpiredOnPopupOpen() {
     _expireCachedAd();
     if (_expired) _popupExpiryPending = true;
-    if (!_expired || !_canLoad || _showing || _isLoading || _retryAt != null) return;
+    if (!_expired || !_canLoad || _showing || _isLoading || _retryAt != null) {
+      return;
+    }
     _expired = false;
     _popupExpiryPending = false;
     _attempts = 0;
@@ -172,8 +183,10 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _networkChanged() {
-    if (!AdNetwork.instance.allowed) { _retryTimer?.cancel(); _retryTimer = null; }
-    else {
+    if (!AdNetwork.instance.allowed) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+    } else {
       if (_popupExpiryPending) prepareExpiredOnPopupOpen();
       _resumePreparation();
     }
@@ -308,6 +321,7 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
       onAdUnavailable?.call();
       notifyListeners();
     }
+
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (callbackAd) {
         if (!identical(callbackAd, ad) || closed || failed || opened) return;
@@ -328,20 +342,25 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
         if (identical(callbackAd, ad)) fail(error);
       },
     );
-    unawaited(ad.show(
-      onUserEarnedReward: (callbackAd, reward) {
-        if (!identical(callbackAd, ad) || earned || failed) return;
-        earned = true;
-        onUserEarnedReward();
-      },
-    ).catchError((Object error) {
-      if (error is PlatformException && error.code == 'AdShowError') {
-        fail(error);
-      } else {
-        // An ambiguous rejection is not proof that the native window ended.
-        debugPrint('[AdManager] Awaiting terminal ad callback after: $error');
-      }
-    }));
+    unawaited(
+      ad
+          .show(
+            onUserEarnedReward: (callbackAd, reward) {
+              if (!identical(callbackAd, ad) || earned || failed) return;
+              earned = true;
+              onUserEarnedReward();
+            },
+          )
+          .catchError((Object error) {
+            if (error is PlatformException && error.code == 'AdShowError') {
+              fail(error);
+            } else {
+              // An ambiguous rejection is not proof that the native window ended.
+              debugPrint(
+                '[AdManager] Awaiting terminal ad callback after: $error',
+              );
+            }
+          }),
+    );
   }
 }
-

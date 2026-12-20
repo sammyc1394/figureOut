@@ -20,27 +20,23 @@ class AnalyticsService {
       return;
     }
 
-    _amplitude = Amplitude(
-      Configuration(apiKey: apiKey),
-    );
+    _amplitude = Amplitude(Configuration(apiKey: apiKey));
 
     _initialized = true;
     debugPrint('[Analytics] Amplitude initialized');
   }
 
   Future<void> logEvent(
-      String eventName, {
-        Map<String, Object>? properties,
-      }) async {
+    String eventName, {
+    Map<String, Object>? properties,
+  }) async {
     if (!_initialized) {
       debugPrint('[Analytics] init() not called');
       return;
     }
 
     if (kDebugMode) {
-      debugPrint(
-        '[Analytics] event=$eventName properties=${properties ?? {}}',
-      );
+      debugPrint('[Analytics] event=$eventName properties=${properties ?? {}}');
     }
 
     final amplitude = _amplitude;
@@ -51,12 +47,7 @@ class AnalyticsService {
     }
 
     try {
-      await amplitude.track(
-        BaseEvent(
-          eventName,
-          eventProperties: properties,
-        ),
-      );
+      await amplitude.track(BaseEvent(eventName, eventProperties: properties));
     } catch (e, stackTrace) {
       debugPrint('[Analytics] track failed: $e');
       debugPrintStack(stackTrace: stackTrace);

@@ -17,9 +17,14 @@ import '../services/audio_manager.dart';
 
 // 원에서 시작한 드래그도 원이 받아, 탭 이후 게임의 슬라이스로 중복 처리되지 않게 한다.
 class CircleShape extends PositionComponent
-    with TapCallbacks, DragCallbacks, UserRemovable, HasGameReference, BlinkAlphaTarget, AttackTimerGate
+    with
+        TapCallbacks,
+        DragCallbacks,
+        UserRemovable,
+        HasGameReference,
+        BlinkAlphaTarget,
+        AttackTimerGate
     implements OrderableShape, ResizableShape {
-
   static final _images = Images(prefix: 'assets/');
 
   int count;
@@ -92,10 +97,10 @@ class CircleShape extends PositionComponent
     this.blendMode = BlendMode.srcOver,
     Vector2? customSize,
   }) : super(
-          position: position,
-          size: customSize ?? Vector2.all(80),
-          anchor: Anchor.center,
-        );
+         position: position,
+         size: customSize ?? Vector2.all(80),
+         anchor: Anchor.center,
+       );
 
   @override
   Future<void> onLoad() async {
@@ -132,7 +137,10 @@ class CircleShape extends PositionComponent
 
   // Values derived from size; cached instead of recomputed every frame.
   void _rebuildGeometry() {
-    _wobblePath = ShapePathUtils.wobble(_buildCirclePath(), amplitude: size.x * 0.009);
+    _wobblePath = ShapePathUtils.wobble(
+      _buildCirclePath(),
+      amplitude: size.x * 0.009,
+    );
     _hpTextComponent?.position = size / 2;
     if (order != null) _layoutOrderBadge();
   }
@@ -228,10 +236,26 @@ class CircleShape extends PositionComponent
       );
       _spritePaint.colorFilter = isDark
           ? ColorFilter.matrix([
-              0.33, 0.33, 0.33, 0, 0,
-              0.33, 0.33, 0.33, 0, 0,
-              0.33, 0.33, 0.33, 0, 0,
-              0, 0, 0, _blinkAlpha, 0,
+              0.33,
+              0.33,
+              0.33,
+              0,
+              0,
+              0.33,
+              0.33,
+              0.33,
+              0,
+              0,
+              0.33,
+              0.33,
+              0.33,
+              0,
+              0,
+              0,
+              0,
+              0,
+              _blinkAlpha,
+              0,
             ])
           : ColorFilter.mode(
               Color.fromARGB(alphaByte, 255, 255, 255),
@@ -240,7 +264,10 @@ class CircleShape extends PositionComponent
       _dangerPaint.color = dangerColor.withValues(alpha: _blinkAlpha * 0.5);
     }
 
-    _haloPosition.setValues(-size.x * _borderHalo / 2, -size.y * _borderHalo / 2);
+    _haloPosition.setValues(
+      -size.x * _borderHalo / 2,
+      -size.y * _borderHalo / 2,
+    );
     _haloSize.setFrom(size);
     _haloSize.scale(1 + _borderHalo);
     _sprite.render(
@@ -259,13 +286,14 @@ class CircleShape extends PositionComponent
     super.render(canvas);
 
     if ((attackTime ?? 0) > 0 && !_attackDone) {
-      final ratio =
-          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
+      final ratio = ((attackTime! - attackElapsed) / attackTime!).clamp(
+        0.0,
+        1.0,
+      );
       final sweep = 2 * pi * ratio;
 
-      _attackPaint.color =
-        (_attackTimeCritical ? dangerColor : baseColor)
-            .withValues(alpha: _blinkAlpha);
+      _attackPaint.color = (_attackTimeCritical ? dangerColor : baseColor)
+          .withValues(alpha: _blinkAlpha);
 
       final center = Offset(size.x / 2, size.y / 2);
       final radius = size.x * 0.48;
@@ -278,26 +306,19 @@ class CircleShape extends PositionComponent
         _attackPaint,
       );
     }
-
   }
 
   Path _buildCirclePath() {
     final radius = size.x * 0.48;
 
-    return Path()
-      ..addOval(
-        Rect.fromCircle(
-          center: Offset(size.x / 2, size.y / 2),
-          radius: radius,
-        ),
-      );
+    return Path()..addOval(
+      Rect.fromCircle(center: Offset(size.x / 2, size.y / 2), radius: radius),
+    );
   }
-
 
   bool get _attackTimeCritical {
     if ((attackTime ?? 0) <= 0) return false;
-    final ratio =
-        ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
+    final ratio = ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
     return ratio <= 0.2;
   }
 

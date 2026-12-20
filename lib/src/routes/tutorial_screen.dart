@@ -15,7 +15,7 @@ class TutorialScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDarkMode = ThemeModeScope.of(context);
-    final textColor = isDarkMode ? Colors.white : Colors.black;
+    final textColor = isDarkMode ? Colors.white : appInkColor;
 
     return DefaultTabController(
       length: 5,
@@ -151,7 +151,7 @@ class _DemoPagerState extends State<_DemoPager> {
   @override
   Widget build(BuildContext context) {
     final isDarkMode = ThemeModeScope.of(context);
-    final dotColor = isDarkMode ? Colors.white : Colors.black;
+    final dotColor = isDarkMode ? Colors.white : appInkColor;
     return Column(
       children: [
         Expanded(
@@ -212,7 +212,9 @@ class _DemoPagerState extends State<_DemoPager> {
                   margin: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: i == _page ? _accent : dotColor.withValues(alpha: 0.2),
+                    color: i == _page
+                        ? _accent
+                        : dotColor.withValues(alpha: 0.2),
                   ),
                 ),
             ],

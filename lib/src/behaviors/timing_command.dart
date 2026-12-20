@@ -8,7 +8,6 @@ import 'composite_behavior.dart';
 
 import 'package:flame/components.dart';
 
-
 /// Timing data stripped from a movement cell by [TimingCommand.parse].
 class MovementTiming {
   const MovementTiming({
@@ -62,7 +61,8 @@ class TimingCommand implements ShapeBehavior, InitialWaitBehavior {
   final ShapeBehavior? inner;
 
   @override
-  bool get hasInitialWait => waitSeconds > 0 ||
+  bool get hasInitialWait =>
+      waitSeconds > 0 ||
       (inner is InitialWaitBehavior &&
           (inner as InitialWaitBehavior).hasInitialWait);
 

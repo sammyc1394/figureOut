@@ -18,7 +18,8 @@ class LeaderboardEntry {
     required this.date,
   });
 
-  factory LeaderboardEntry.fromJson(Map<String, dynamic> json) => LeaderboardEntry(
+  factory LeaderboardEntry.fromJson(Map<String, dynamic> json) =>
+      LeaderboardEntry(
         uuid: json['uuid'] ?? '',
         nickname: json['nickname'] ?? '익명',
         score: (json['score'] as num?)?.toDouble() ?? 0.0,
@@ -98,7 +99,8 @@ class LeaderboardService {
 
     if (uuid == null || uuid.isEmpty) {
       final rand = math.Random();
-      uuid = 'usr_${DateTime.now().millisecondsSinceEpoch}_${rand.nextInt(99999)}';
+      uuid =
+          'usr_${DateTime.now().millisecondsSinceEpoch}_${rand.nextInt(99999)}';
       await prefs.setString(_keyUuid, uuid);
     }
     return uuid;
@@ -161,13 +163,14 @@ class LeaderboardService {
             .collection('endless_leaderboard')
             .doc(entryId)
             .set({
-          'uuid': uuid,
-          'nickname': nickname,
-          'score': score,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true)).catchError((e) {
-          debugPrint('[Firestore Sync Error] $e');
-        });
+              'uuid': uuid,
+              'nickname': nickname,
+              'score': score,
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true))
+            .catchError((e) {
+              debugPrint('[Firestore Sync Error] $e');
+            });
       }
     } catch (e) {
       debugPrint('[Firestore Save Error] $e');
@@ -203,7 +206,9 @@ class LeaderboardService {
       try {
         final List<dynamic> historyList = jsonDecode(historyJsonStr);
         for (final item in historyList) {
-          localEntries.add(LeaderboardEntry.fromJson(Map<String, dynamic>.from(item)));
+          localEntries.add(
+            LeaderboardEntry.fromJson(Map<String, dynamic>.from(item)),
+          );
         }
       } catch (e) {
         debugPrint('[Local History Read Error] $e');
@@ -212,10 +217,30 @@ class LeaderboardService {
 
     // 글로벌 플레이어 기본 가상 경쟁 상대 (초기 랭킹용)
     final globalSampleEntries = [
-      LeaderboardEntry(uuid: 'sample_1', nickname: '초밥먹는 사자1042', score: 110.5, date: DateTime.now()),
-      LeaderboardEntry(uuid: 'sample_2', nickname: '라면먹는 토끼8821', score: 95.2, date: DateTime.now()),
-      LeaderboardEntry(uuid: 'sample_3', nickname: '피자먹는 곰4491', score: 82.0, date: DateTime.now()),
-      LeaderboardEntry(uuid: 'sample_4', nickname: '치킨먹는 여우5512', score: 68.4, date: DateTime.now()),
+      LeaderboardEntry(
+        uuid: 'sample_1',
+        nickname: '초밥먹는 사자1042',
+        score: 110.5,
+        date: DateTime.now(),
+      ),
+      LeaderboardEntry(
+        uuid: 'sample_2',
+        nickname: '라면먹는 토끼8821',
+        score: 95.2,
+        date: DateTime.now(),
+      ),
+      LeaderboardEntry(
+        uuid: 'sample_3',
+        nickname: '피자먹는 곰4491',
+        score: 82.0,
+        date: DateTime.now(),
+      ),
+      LeaderboardEntry(
+        uuid: 'sample_4',
+        nickname: '치킨먹는 여우5512',
+        score: 68.4,
+        date: DateTime.now(),
+      ),
     ];
 
     try {
@@ -254,7 +279,10 @@ class LeaderboardService {
       debugPrint('[Leaderboard Fetch Error] $e');
     }
 
-    final combinedLocal = <LeaderboardEntry>[...localEntries, ...globalSampleEntries];
+    final combinedLocal = <LeaderboardEntry>[
+      ...localEntries,
+      ...globalSampleEntries,
+    ];
     combinedLocal.sort((a, b) => b.score.compareTo(a.score));
     return combinedLocal.take(limit).toList();
   }

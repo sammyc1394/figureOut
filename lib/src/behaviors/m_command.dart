@@ -71,10 +71,7 @@ class MCommand implements ShapeBehavior {
                 comp.add(
                   MoveEffect.to(
                     target,
-                    EffectController(
-                      duration: duration,
-                      curve: Curves.linear,
-                    ),
+                    EffectController(duration: duration, curve: Curves.linear),
                   ),
                 );
               },

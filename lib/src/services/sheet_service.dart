@@ -26,8 +26,8 @@ class SheetService {
   );
 
   SheetService()
-      : sheetId = dotenv.env['GOOGLESHEETID'] ?? '',
-        apiKey = dotenv.env['GOOGLESHEETAPIKEY'] ?? '';
+    : sheetId = dotenv.env['GOOGLESHEETID'] ?? '',
+      apiKey = dotenv.env['GOOGLESHEETAPIKEY'] ?? '';
   String get range => 'B1:I';
 
   Future<List<StageData>> fetchData({List<String>? preloadedSheetNames}) async {
@@ -41,10 +41,13 @@ class SheetService {
         .where((name) => name.toLowerCase().contains('stage'))
         .toList();
 
-    final targetSheetNames =
-        stageSheetNames.isNotEmpty ? stageSheetNames : sheetNames;
+    final targetSheetNames = stageSheetNames.isNotEmpty
+        ? stageSheetNames
+        : sheetNames;
 
-    final futures = targetSheetNames.map((name) => _fetchSingleSheet(name)).toList();
+    final futures = targetSheetNames
+        .map((name) => _fetchSingleSheet(name))
+        .toList();
 
     final results = await Future.wait(futures);
 
@@ -68,7 +71,9 @@ class SheetService {
       throw Exception('Sheet fetch failed: ${res.statusCode}');
     }
 
-    debugPrint('[SHEET RAW] $name: ${res.body.substring(0, res.body.length.clamp(0, 300))}');
+    debugPrint(
+      '[SHEET RAW] $name: ${res.body.substring(0, res.body.length.clamp(0, 300))}',
+    );
 
     final data = jsonDecode(res.body);
     final values = (data['values'] as List).cast<List<dynamic>>();
@@ -93,7 +98,10 @@ class SheetService {
 
       // ===== Stage 시작 =====
       if (cell != null && (cell.startsWith('s') || cell.startsWith('S'))) {
-        final stgTitle = (name.toLowerCase().contains('special') || cell.length > 4) ? name : cell;
+        final stgTitle =
+            (name.toLowerCase().contains('special') || cell.length > 4)
+            ? name
+            : cell;
         final rewardFromS = '';
         final timeFromS = '';
 
@@ -117,7 +125,8 @@ class SheetService {
 
       // ===== Mission 시작 =====
       final missionCell = _safeGet(cells, 1);
-      final missionMarker = (cell != null &&
+      final missionMarker =
+          (cell != null &&
               (cell.startsWith('m') ||
                   cell.startsWith('M') ||
                   cell.startsWith('b') ||
@@ -129,7 +138,6 @@ class SheetService {
           missionMarker.startsWith('M') ||
           missionMarker.startsWith('b') ||
           missionMarker.startsWith('B')) {
-
         final lower = missionMarker.toLowerCase();
 
         if (lower.startsWith('m')) {
@@ -147,13 +155,11 @@ class SheetService {
         }
 
         if (currentMission != null && currentStage != null) {
-          missionContexts.putIfAbsent(
-            currentMission,
-            () => RandomContext(),
-          );
+          missionContexts.putIfAbsent(currentMission, () => RandomContext());
 
-          final msnTitle =
-              missionMarker.contains(':') ? missionMarker : _safeGet(cells, 1);
+          final msnTitle = missionMarker.contains(':')
+              ? missionMarker
+              : _safeGet(cells, 1);
           if (msnTitle.isNotEmpty) {
             currentStage.missionTitle[currentMission] = msnTitle;
           }
@@ -167,8 +173,7 @@ class SheetService {
             currentStage.missionTimeLimits[currentMission] = parsed;
           }
 
-          currentStage.missionIsBoss[currentMission] =
-              lower.startsWith('b');
+          currentStage.missionIsBoss[currentMission] = lower.startsWith('b');
         }
 
         continue;
@@ -209,9 +214,9 @@ class SheetService {
       double? attackSeconds;
       double? attackDamage;
 
-      final attackMatch =
-      RegExp(r'\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)')
-          .firstMatch(resolvedAttackRaw);
+      final attackMatch = RegExp(
+        r'\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)',
+      ).firstMatch(resolvedAttackRaw);
 
       if (attackMatch != null) {
         attackSeconds = double.tryParse(attackMatch.group(1)!);
@@ -229,9 +234,8 @@ class SheetService {
         mission: currentMission,
         attackSeconds: attackSeconds,
         attackDamage: attackDamage,
-        offscreenExitPenalty: exitDamage != null &&
-                exitDamage.isFinite &&
-                exitDamage < 0
+        offscreenExitPenalty:
+            exitDamage != null && exitDamage.isFinite && exitDamage < 0
             ? -exitDamage
             : null,
         order: order,
@@ -240,12 +244,13 @@ class SheetService {
         zOrder: zOrder,
       );
 
-      currentMissionMap!
-          .putIfAbsent(currentMission, () => [])
-          .add(enemy);
+      currentMissionMap!.putIfAbsent(currentMission, () => []).add(enemy);
     }
 
-    if (stages.isEmpty && (name.toLowerCase().contains('special') || name.toLowerCase().contains('endless') || name.contains('무한'))) {
+    if (stages.isEmpty &&
+        (name.toLowerCase().contains('special') ||
+            name.toLowerCase().contains('endless') ||
+            name.contains('무한'))) {
       final defaultStage = StageData(
         name: name,
         reward: '',
@@ -258,7 +263,10 @@ class SheetService {
       stages.add(defaultStage);
     } else {
       for (final stg in stages) {
-        if (stg.missions.isEmpty && (stg.name.toLowerCase().contains('special') || stg.name.toLowerCase().contains('endless') || stg.name.contains('무한'))) {
+        if (stg.missions.isEmpty &&
+            (stg.name.toLowerCase().contains('special') ||
+                stg.name.toLowerCase().contains('endless') ||
+                stg.name.contains('무한'))) {
           stg.missions[1] = [];
           stg.missionTitle[1] = '무한모드';
         }
@@ -282,9 +290,7 @@ class SheetService {
     final data = jsonDecode(res.body);
     final sheets = data['sheets'] as List;
 
-    return sheets
-        .map((s) => s['properties']['title'] as String)
-        .toList();
+    return sheets.map((s) => s['properties']['title'] as String).toList();
   }
 
   String _safeGet(List<String> cells, int index) {
@@ -386,11 +392,7 @@ class SheetService {
       }
     }
 
-    final resolved = resolveRandom(
-      orderRaw,
-      URDField.order,
-      ctx,
-    );
+    final resolved = resolveRandom(orderRaw, URDField.order, ctx);
 
     return int.tryParse(resolved);
   }
@@ -419,25 +421,23 @@ class SheetService {
   }
 
   String resolveAttack(String str, RandomContext ctx) {
+    return str.replaceAllMapped(_twoValueRegex, (match) {
+      final secRaw = match.group(1)!.trim();
+      final damageRaw = match.group(2)!.trim();
 
-    return str.replaceAllMapped(
-      _twoValueRegex,
-          (match) {
-        final secRaw = match.group(1)!.trim();
-        final damageRaw = match.group(2)!.trim();
+      final sec = resolveRandom(secRaw, URDField.attackSecond, ctx);
+      final damage = resolveRandom(damageRaw, URDField.attackDamage, ctx);
 
-        final sec = resolveRandom(secRaw, URDField.attackSecond, ctx);
-        final damage = resolveRandom(damageRaw, URDField.attackDamage, ctx);
-
-        return '($sec,$damage)';
-      },
-    );
+      return '($sec,$damage)';
+    });
   }
 
   String resolveShape(String rawShape, RandomContext ctx) {
     rawShape = rawShape.replaceAll(RegExp(r'\s+'), '');
     if (rawShape.startsWith('Rectangle')) {
-      rawShape = rawShape.replaceFirstMapped(_rectangleRandomAngleRegex, (match) {
+      rawShape = rawShape.replaceFirstMapped(_rectangleRandomAngleRegex, (
+        match,
+      ) {
         final angle = resolveRandom(match.group(1)!, URDField.size, ctx);
         return '/$angle';
       });
@@ -464,7 +464,7 @@ class SheetService {
   }
 
   String resolveMovement(String movement, RandomContext ctx) {
-    if(movement == '') {
+    if (movement == '') {
       return '';
     }
 
@@ -484,45 +484,60 @@ class SheetService {
     return resolved.join(', ');
   }
 
-  String resolveMovementByType(String cmd, MovementValueType type, RandomContext ctx) {
+  String resolveMovementByType(
+    String cmd,
+    MovementValueType type,
+    RandomContext ctx,
+  ) {
     switch (type) {
       case MovementValueType.positionSpeed:
         final resolvedZ = cmd.replaceAllMapped(_acceleratingZRegex, (match) {
-          final x = resolveRandom(match.group(1)!.trim(), URDField.positionX, ctx);
-          final y = resolveRandom(match.group(2)!.trim(), URDField.positionY, ctx);
-          final speed = resolveRandom(match.group(3)!.trim(), URDField.movementSpeed, ctx);
-          final seconds = resolveRandom(match.group(4)!.trim(), URDField.movementAsec, ctx);
+          final x = resolveRandom(
+            match.group(1)!.trim(),
+            URDField.positionX,
+            ctx,
+          );
+          final y = resolveRandom(
+            match.group(2)!.trim(),
+            URDField.positionY,
+            ctx,
+          );
+          final speed = resolveRandom(
+            match.group(3)!.trim(),
+            URDField.movementSpeed,
+            ctx,
+          );
+          final seconds = resolveRandom(
+            match.group(4)!.trim(),
+            URDField.movementAsec,
+            ctx,
+          );
           return 'Z($x,$y,$speed,$seconds)';
         });
-        return resolvedZ.replaceAllMapped(
-          _threeValueRegex,
-              (match) {
-            final x = resolveRandom(match.group(1)!, URDField.positionX, ctx);
-            final y = resolveRandom(match.group(2)!, URDField.positionY, ctx);
-            final s = resolveRandom(match.group(3)!, URDField.movementSpeed, ctx);
-            return '($x,$y,$s)';
-          },
-        );
+        return resolvedZ.replaceAllMapped(_threeValueRegex, (match) {
+          final x = resolveRandom(match.group(1)!, URDField.positionX, ctx);
+          final y = resolveRandom(match.group(2)!, URDField.positionY, ctx);
+          final s = resolveRandom(match.group(3)!, URDField.movementSpeed, ctx);
+          return '($x,$y,$s)';
+        });
 
       case MovementValueType.speedRadius:
-        return cmd.replaceAllMapped(
-          _twoValueRegex,
-              (match) {
-            final r = resolveRandom(match.group(1)!, URDField.movementRadius, ctx);
-            final s = resolveRandom(match.group(2)!, URDField.movementSpeed, ctx);
-            return '($r,$s)';
-          },
-        );
+        return cmd.replaceAllMapped(_twoValueRegex, (match) {
+          final r = resolveRandom(
+            match.group(1)!,
+            URDField.movementRadius,
+            ctx,
+          );
+          final s = resolveRandom(match.group(2)!, URDField.movementSpeed, ctx);
+          return '($r,$s)';
+        });
 
       case MovementValueType.secPair:
-        return cmd.replaceAllMapped(
-          _twoValueRegex,
-              (match) {
-            final a = resolveRandom(match.group(1)!, URDField.movementAsec, ctx);
-            final b = resolveRandom(match.group(2)!, URDField.movementBsec, ctx);
-            return '($a,$b)';
-          },
-        );
+        return cmd.replaceAllMapped(_twoValueRegex, (match) {
+          final a = resolveRandom(match.group(1)!, URDField.movementAsec, ctx);
+          final b = resolveRandom(match.group(2)!, URDField.movementBsec, ctx);
+          return '($a,$b)';
+        });
     }
   }
 
@@ -601,11 +616,7 @@ class SheetService {
 
     final energyRaw = s.substring(start + 1, end).trim();
 
-    final resolved = resolveRandom(
-      energyRaw,
-      URDField.energy,
-      ctx,
-    );
+    final resolved = resolveRandom(energyRaw, URDField.energy, ctx);
 
     return int.tryParse(resolved) ?? def;
   }
@@ -673,4 +684,3 @@ class EnemyData {
     return '[$command, $shape, $energy, $darkYN, $movement, $position, attack=($attackSeconds, $attackDamage), order=($order)]';
   }
 }
-

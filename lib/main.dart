@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flame/flame.dart';
@@ -17,7 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 
 // our library
 import 'package:firebase_core/firebase_core.dart';
@@ -42,7 +40,8 @@ import 'package:figureout/src/services/logger_service.dart';
 import 'package:figureout/src/services/leaderboard_service.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
-final RouteObserver<ModalRoute<void>> routeObserver = RouteObserver<ModalRoute<void>>();
+final RouteObserver<ModalRoute<void>> routeObserver =
+    RouteObserver<ModalRoute<void>>();
 
 List<StageData> cachedStages = [];
 List<String> cachedStageSheetNames = [];
@@ -52,16 +51,12 @@ void main() async {
 
   await dotenv.load(fileName: "assets/.env", isOptional: true);
 
-  await AnalyticsService.instance.init(
-    apiKey: dotenv.env['AMPLITUDE_API'],
-  );
+  await AnalyticsService.instance.init(apiKey: dotenv.env['AMPLITUDE_API']);
 
   final userId = await LeaderboardService.getOrCreateUuid();
   await AnalyticsService.instance.setUserId(userId);
 
-  AnalyticsService.instance.logEvent(
-    'app_open',
-  );
+  AnalyticsService.instance.logEvent('app_open');
 
   final deviceLocale = PlatformDispatcher.instance.locale;
   final deviceLang = deviceLocale.languageCode;
@@ -73,14 +68,19 @@ void main() async {
       final script = deviceLocale.scriptCode;
       if (script == 'Hant') return 'zh-Hant';
       if (script == 'Hans') return 'zh-Hans';
-      return hantRegions.contains(deviceLocale.countryCode) ? 'zh-Hant' : 'zh-Hans';
+      return hantRegions.contains(deviceLocale.countryCode)
+          ? 'zh-Hant'
+          : 'zh-Hans';
     }
-    return supportedLanguages.contains(deviceLang) ? deviceLang : 'en'; // fallback
+    return supportedLanguages.contains(deviceLang)
+        ? deviceLang
+        : 'en'; // fallback
   }
 
   final prefs = await SharedPreferences.getInstance();
   final savedLocale = prefs.getString(localeOverridePrefsKey);
-  final locale = (savedLocale != null && supportedLanguages.contains(savedLocale))
+  final locale =
+      (savedLocale != null && supportedLanguages.contains(savedLocale))
       ? savedLocale
       : resolveLocale();
 
@@ -88,7 +88,9 @@ void main() async {
   final initialThemeMode = storedThemeMode != null
       ? AppThemeMode.fromStorage(storedThemeMode)
       // 3단(System) 옵션 도입 이전 bool 저장값 마이그레이션. 새 설치는 기본 Light.
-      : (prefs.getBool(themeModePrefsKey) == true ? AppThemeMode.dark : AppThemeMode.light);
+      : (prefs.getBool(themeModePrefsKey) == true
+            ? AppThemeMode.dark
+            : AppThemeMode.light);
   themeModeNotifier.value = initialThemeMode;
   isDarkModeNotifier.value = resolveIsDarkMode(initialThemeMode);
 
@@ -104,9 +106,9 @@ void main() async {
     (prefs.getInt(userDataUseCountPrefsKey) ?? 0) + 1,
   );
 
-    // 로컬 데이터를 기본값으로 두고, 시트에 등록된 키만 덮어쓴다.
-    // (시트에 아직 키가 없는 항목도 로컬 폴백으로 항상 표시되도록)
-    final Map<String, Map<String, String>> translations = Map.of(translationData);
+  // 로컬 데이터를 기본값으로 두고, 시트에 등록된 키만 덮어쓴다.
+  // (시트에 아직 키가 없는 항목도 로컬 폴백으로 항상 표시되도록)
+  final Map<String, Map<String, String>> translations = Map.of(translationData);
 
   try {
     // Google Sheet에서 번역 로드
@@ -118,10 +120,7 @@ void main() async {
     }
     // 언어별로 병합: 시트 값이 있으면 덮어쓰고, 없으면 로컬 폴백 값을 유지한다.
     for (final entry in sheetTranslations.entries) {
-      translations[entry.key] = {
-        ...?translations[entry.key],
-        ...entry.value,
-      };
+      translations[entry.key] = {...?translations[entry.key], ...entry.value};
     }
     debugPrint('[i18n] Loaded translations from Google Sheet');
   } catch (e) {
@@ -131,14 +130,13 @@ void main() async {
   }
 
   cachedTranslations = translations;
-  i18n = LocalizationService(
-    locale,
-    translations,
-  );
+  i18n = LocalizationService(locale, translations);
 
   try {
     final service = SheetService();
-    final allSheetNames = await service.fetchSheetNames().timeout(const Duration(seconds: 8));
+    final allSheetNames = await service.fetchSheetNames().timeout(
+      const Duration(seconds: 8),
+    );
     final stageNames = allSheetNames
         .where((n) => n.startsWith('Stage') || n.startsWith('Stages'))
         .toList();
@@ -160,10 +158,7 @@ void main() async {
   final sheetId = dotenv.env['GOOGLESHEETID'];
 
   if (apiKey != null && sheetId != null) {
-    await LoggerService.instance.init(
-      apiKey: apiKey,
-      sheetId: sheetId,
-    );
+    await LoggerService.instance.init(apiKey: apiKey, sheetId: sheetId);
   } else {
     debugPrint('[Logger] Missing Google Sheet credentials. Logger disabled.');
   }
@@ -185,7 +180,9 @@ void main() async {
   }
 
   runApp(FigureoutMain());
-  WidgetsBinding.instance.addPostFrameCallback((_) => AdManager.instance.init());
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => AdManager.instance.init(),
+  );
 }
 
 class FigureoutMain extends StatelessWidget {
@@ -204,7 +201,8 @@ class _FigureoutApp extends StatefulWidget {
   State<_FigureoutApp> createState() => _FigureoutAppState();
 }
 
-class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserver {
+class _FigureoutAppState extends State<_FigureoutApp>
+    with WidgetsBindingObserver {
   static const _webPreviewSize = Size(375, 812);
   late final GoRouter _router;
 
@@ -237,15 +235,22 @@ class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserve
       _ => cachedStages,
     };
 
+    MissionRouteArgs? missionForRoute(GoRouterState state) {
+      final extra = state.extra;
+      if (extra is MissionRouteArgs) return extra;
+      final index = int.tryParse(state.uri.queryParameters['stage'] ?? '');
+      if (index == null || index < 0 || index >= cachedStages.length) {
+        return null;
+      }
+      return MissionRouteArgs(stages: cachedStages, stageIndex: index);
+    }
+
     return GoRouter(
       navigatorKey: rootNavigatorKey,
       initialLocation: '/',
       observers: [routeObserver],
       routes: [
-        GoRoute(
-          path: '/',
-          builder: (context, state) => const MainMenuScreen(),
-        ),
+        GoRoute(path: '/', builder: (context, state) => const MainMenuScreen()),
         GoRoute(
           path: '/settings',
           builder: (context, state) => const SettingsScreen(),
@@ -289,9 +294,14 @@ class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserve
         GoRoute(
           path: '/missions',
           redirect: (context, state) =>
-              state.extra is MissionRouteArgs ? null : '/stages',
+              missionForRoute(state) == null ? '/stages' : null,
           builder: (context, state) {
-            final data = state.extra as MissionRouteArgs;
+            final data = missionForRoute(state);
+            if (data == null) {
+              return cachedStages.isEmpty
+                  ? const MainMenuScreen()
+                  : StageSelectScreen(stages: cachedStages);
+            }
             return MissionSelectScreen(
               stages: data.stages,
               stageIndex: data.stageIndex,
@@ -367,4 +377,3 @@ class _FigureoutAppState extends State<_FigureoutApp> with WidgetsBindingObserve
     );
   }
 }
-

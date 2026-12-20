@@ -69,11 +69,7 @@ double? parseDisappearLine(String line) {
 /// [onTick] each frame with progress (0.0–1.0), then [onComplete] once and
 /// removes itself.
 class ShapeTimerComponent extends Component {
-  ShapeTimerComponent({
-    required this.duration,
-    this.onTick,
-    this.onComplete,
-  });
+  ShapeTimerComponent({required this.duration, this.onTick, this.onComplete});
 
   final double duration;
   final void Function(double progress)? onTick;
@@ -91,8 +87,9 @@ class ShapeTimerComponent extends Component {
     if (shape is PositionComponent && isShapePaused(shape)) return;
 
     _elapsed += dt;
-    final progress =
-        duration <= 0 ? 1.0 : (_elapsed / duration).clamp(0.0, 1.0);
+    final progress = duration <= 0
+        ? 1.0
+        : (_elapsed / duration).clamp(0.0, 1.0);
     onTick?.call(progress);
 
     if (progress >= 1.0) {

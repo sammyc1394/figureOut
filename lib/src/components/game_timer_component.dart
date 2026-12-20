@@ -24,9 +24,9 @@ class GameTimerComponent extends PositionComponent {
     textRenderer: TextPaint(
       style: TextStyle(
         fontFamily: appFontFamily,
-        fontSize: 12,
+        fontSize: minimumUiFontSize,
         height: 1,
-        color: isDarkMode ? Colors.white : const Color(0xFF232323),
+        color: isDarkMode ? Colors.white : appInkColor,
         shadows: [
           Shadow(
             color: Color(isDarkMode ? darkBgColor : bgColor),
@@ -42,12 +42,12 @@ class GameTimerComponent extends PositionComponent {
     required Vector2 position,
     Vector2? sizePx,
     this.isDarkMode = false,
-  })  : currentTime = totalTime,
-        super(
-          position: position,
-          size: sizePx ?? Vector2(320, 28),
-          anchor: Anchor.topLeft,
-        );
+  }) : currentTime = totalTime,
+       super(
+         position: position,
+         size: sizePx ?? Vector2(320, 28),
+         anchor: Anchor.topLeft,
+       );
 
   bool isCountUpMode = false;
   double recordTime = 0.0;
@@ -73,7 +73,7 @@ class GameTimerComponent extends PositionComponent {
           fontFamily: appFontFamily,
           fontSize: 18,
           height: 21 / 16,
-          color: isDarkMode ? Colors.white : Colors.black,
+          color: isDarkMode ? Colors.white : appInkColor,
           fontWeight: FontWeight.w400,
         ),
       ),
@@ -108,8 +108,9 @@ class GameTimerComponent extends PositionComponent {
   void update(double dt) {
     super.update(dt);
     if (_flashPenaltyRemaining > 0) {
-      _flashPenaltyRemaining =
-          (_flashPenaltyRemaining - dt).clamp(0.0, double.infinity).toDouble();
+      _flashPenaltyRemaining = (_flashPenaltyRemaining - dt)
+          .clamp(0.0, double.infinity)
+          .toDouble();
     }
   }
 
@@ -166,8 +167,9 @@ class GameTimerComponent extends PositionComponent {
       _outlineSize = Size(barWidth, barHeight);
     }
 
-    final ratio =
-        totalTime > 0 ? (currentTime / totalTime).clamp(0.0, 1.0) : 0.0;
+    final ratio = totalTime > 0
+        ? (currentTime / totalTime).clamp(0.0, 1.0)
+        : 0.0;
     final fillColor = _flashPenaltyRemaining > 0
         ? const Color(0xFFED613D)
         : const Color(0xFF78B263);
@@ -220,7 +222,7 @@ class GameTimerComponent extends PositionComponent {
               fontFamily: 'Moulpali',
               fontSize: 16,
               height: 21 / 16,
-              color: isDarkMode ? Colors.white : Colors.black,
+              color: isDarkMode ? Colors.white : appInkColor,
               fontWeight: FontWeight.w400,
             ),
           );
@@ -245,11 +247,7 @@ class GameTimerComponent extends PositionComponent {
           color: Colors.red,
           fontWeight: FontWeight.w400,
           shadows: [
-            Shadow(
-              color: Colors.black54,
-              offset: Offset(1, 1),
-              blurRadius: 2,
-            ),
+            Shadow(color: Colors.black54, offset: Offset(1, 1), blurRadius: 2),
           ],
         ),
       ),

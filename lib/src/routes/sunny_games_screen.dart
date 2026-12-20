@@ -34,7 +34,8 @@ const List<_SunnyApp> _sunnyApps = [
   ),
   _SunnyApp(
     name: 'World Movie Trailer',
-    desc: 'All the World\'s Movie Trailers and Box Office Information in One Hand!',
+    desc:
+        'All the World\'s Movie Trailers and Box Office Information in One Hand!',
     iosLink: 'https://apps.apple.com/ca/app/world-movie-trailer/id6670228768',
     androidLink:
         'https://play.google.com/store/apps/details?id=com.sunnyinnolab.worldMovieTrailer',
@@ -45,7 +46,8 @@ const List<_SunnyApp> _sunnyApps = [
         'Command the skies in Sky Peacemaker! Strategic, creative, and fast-paced fighter battles with innovative one-finger controls.',
     iosLink:
         'https://apps.apple.com/ca/app/sky-peacemaker-finger-force/id6744907473',
-    androidLink: 'https://play.google.com/store/apps/details?id=com.mwm.ffigher.gg',
+    androidLink:
+        'https://play.google.com/store/apps/details?id=com.mwm.ffigher.gg',
   ),
   _SunnyApp(
     name: 'Find Four',
@@ -94,7 +96,7 @@ class SunnyGamesScreen extends StatelessWidget {
                       fontFamily: appFontFamily,
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: isDarkMode ? Colors.white : Colors.black,
+                      color: isDarkMode ? Colors.white : appInkColor,
                     ),
                   ),
                 ],
@@ -102,7 +104,10 @@ class SunnyGamesScreen extends StatelessWidget {
             ),
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 itemCount: _sunnyApps.length,
                 separatorBuilder: (_, __) => Divider(
                   color: isDarkMode ? Colors.white24 : Colors.black12,
@@ -145,7 +150,9 @@ class SunnyGamesScreen extends StatelessWidget {
                                     fontFamily: appFontFamily,
                                     fontSize: 18,
                                     fontWeight: FontWeight.w400,
-                                    color: isDarkMode ? Colors.white70 : Colors.black87,
+                                    color: isDarkMode
+                                        ? Colors.white70
+                                        : Colors.black87,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -154,8 +161,10 @@ class SunnyGamesScreen extends StatelessWidget {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 13,
-                                    color: isDarkMode ? Colors.white54 : Colors.black54,
+                                    fontSize: minimumUiFontSize,
+                                    color: isDarkMode
+                                        ? Colors.white54
+                                        : Colors.black54,
                                   ),
                                 ),
                               ],

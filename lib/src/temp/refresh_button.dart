@@ -4,7 +4,8 @@ import 'package:flame/events.dart';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
-class RefreshButton extends PositionComponent with TapCallbacks, GestureHitboxes {
+class RefreshButton extends PositionComponent
+    with TapCallbacks, GestureHitboxes {
   final VoidCallback onPressed;
   final double radius;
 
@@ -13,18 +14,17 @@ class RefreshButton extends PositionComponent with TapCallbacks, GestureHitboxes
     required this.onPressed,
     this.radius = 25.0,
   }) : super(
-    position: position,
-    size: Vector2.all(radius * 2),
-    anchor: Anchor.center,
-  );
+         position: position,
+         size: Vector2.all(radius * 2),
+         anchor: Anchor.center,
+       );
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
 
     // 반드시 충돌 판정 허용(Hitbox)
-    add(RectangleHitbox()
-      ..collisionType = CollisionType.passive);
+    add(RectangleHitbox()..collisionType = CollisionType.passive);
   }
 
   @override
@@ -43,11 +43,7 @@ class RefreshButton extends PositionComponent with TapCallbacks, GestureHitboxes
       ..color = Colors.white
       ..style = PaintingStyle.fill;
 
-    canvas.drawCircle(
-      Offset(size.x / 2, size.y / 2),
-      radius,
-      backgroundPaint,
-    );
+    canvas.drawCircle(Offset(size.x / 2, size.y / 2), radius, backgroundPaint);
 
     // Draw border
     final borderPaint = Paint()
@@ -55,11 +51,7 @@ class RefreshButton extends PositionComponent with TapCallbacks, GestureHitboxes
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
-    canvas.drawCircle(
-      Offset(size.x / 2, size.y / 2),
-      radius,
-      borderPaint,
-    );
+    canvas.drawCircle(Offset(size.x / 2, size.y / 2), radius, borderPaint);
 
     // Draw green refresh arrow
     final arrowPaint = Paint()
@@ -91,11 +83,19 @@ class RefreshButton extends PositionComponent with TapCallbacks, GestureHitboxes
     final arrowEndY = center.dy + arrowRadius * math.sin(endAngle);
 
     // Calculate arrowhead points
-    final arrowhead1X = arrowEndX + arrowheadSize * math.cos(endAngle + arrowheadAngle + math.pi);
-    final arrowhead1Y = arrowEndY + arrowheadSize * math.sin(endAngle + arrowheadAngle + math.pi);
+    final arrowhead1X =
+        arrowEndX +
+        arrowheadSize * math.cos(endAngle + arrowheadAngle + math.pi);
+    final arrowhead1Y =
+        arrowEndY +
+        arrowheadSize * math.sin(endAngle + arrowheadAngle + math.pi);
 
-    final arrowhead2X = arrowEndX + arrowheadSize * math.cos(endAngle - arrowheadAngle + math.pi);
-    final arrowhead2Y = arrowEndY + arrowheadSize * math.sin(endAngle - arrowheadAngle + math.pi);
+    final arrowhead2X =
+        arrowEndX +
+        arrowheadSize * math.cos(endAngle - arrowheadAngle + math.pi);
+    final arrowhead2Y =
+        arrowEndY +
+        arrowheadSize * math.sin(endAngle - arrowheadAngle + math.pi);
 
     // Draw arrowhead lines
     canvas.drawLine(

@@ -7,8 +7,8 @@ class TranslationSheetService {
   final String apiKey;
 
   TranslationSheetService()
-      : sheetId = dotenv.env['GOOGLESHEETID'] ?? '',
-        apiKey = dotenv.env['GOOGLESHEETAPIKEY'] ?? '' {
+    : sheetId = dotenv.env['GOOGLESHEETID'] ?? '',
+      apiKey = dotenv.env['GOOGLESHEETAPIKEY'] ?? '' {
     if (sheetId.isEmpty || apiKey.isEmpty) {
       throw Exception('Missing Google Sheet credentials');
     }
@@ -19,7 +19,15 @@ class TranslationSheetService {
   // key | ko | en | ja | zh-Hans | zh-Hant | fr | es
   String get range => 'A2:H';
 
-  static const _columnLocales = ['ko', 'en', 'ja', 'zh-Hans', 'zh-Hant', 'fr', 'es'];
+  static const _columnLocales = [
+    'ko',
+    'en',
+    'ja',
+    'zh-Hans',
+    'zh-Hant',
+    'fr',
+    'es',
+  ];
 
   Future<Map<String, Map<String, String>>> fetchTranslations() async {
     final uri = Uri.parse(
@@ -46,7 +54,9 @@ class TranslationSheetService {
       final entry = <String, String>{};
       for (var i = 0; i < _columnLocales.length; i++) {
         final cellIndex = i + 1; // column B is index 1, right after the key
-        final value = row.length > cellIndex ? row[cellIndex]?.toString().trim() ?? '' : '';
+        final value = row.length > cellIndex
+            ? row[cellIndex]?.toString().trim() ?? ''
+            : '';
         if (value.isNotEmpty) {
           entry[_columnLocales[i]] = value;
         }

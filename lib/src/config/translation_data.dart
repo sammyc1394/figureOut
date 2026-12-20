@@ -55,10 +55,7 @@ final Map<String, Map<String, String>> translationData = {
     'en': 'Tap it. Tap as many times as the number.',
     'ko': '탭해서 없애요. 숫자만큼 탭하세요.',
   },
-  'tutorial_triangle': {
-    'en': 'Draw a loop around it.',
-    'ko': '손가락으로 크게 감싸요.',
-  },
+  'tutorial_triangle': {'en': 'Draw a loop around it.', 'ko': '손가락으로 크게 감싸요.'},
   'tutorial_rectangle': {
     'en': 'Slice it with a straight line.',
     'ko': '직선으로 그어서 잘라요.',
@@ -123,10 +120,7 @@ final Map<String, Map<String, String>> translationData = {
     'en': 'Fades away on its own. No penalty.',
     'ko': '시간이 지나면 저절로 사라져요. 벌점은 없어요.',
   },
-  'tutorial_move_size': {
-    'en': 'Slowly changes size.',
-    'ko': '크기가 서서히 변해요.',
-  },
+  'tutorial_move_size': {'en': 'Slowly changes size.', 'ko': '크기가 서서히 변해요.'},
   'tutorial_timer_bar': {
     'en': 'The bar on top is your time. At zero, you fail.',
     'ko': '위쪽 막대가 남은 시간이에요. 0이 되면 실패해요.',
@@ -158,14 +152,8 @@ final Map<String, Map<String, String>> translationData = {
   'howto_stretch': {'en': 'Stretch', 'ko': '늘리기'},
   'howto_tap_to_play': {'en': 'Tap to play!', 'ko': '탭하여 시작!'},
   'howto_dont_show_again': {'en': "Don't show again", 'ko': '다시 보지 않기'},
-  'tutorial_go_game': {
-    'en': 'Shall we go to the game?',
-    'ko': '게임으로 가볼까요?',
-  },
-  'tutorial_tap_next': {
-    'en': 'Tap to Next',
-    'ko': '탭하여 다음으로',
-  },
+  'tutorial_go_game': {'en': 'Shall we go to the game?', 'ko': '게임으로 가볼까요?'},
+  'tutorial_tap_next': {'en': 'Tap to Next', 'ko': '탭하여 다음으로'},
   'settings_user_data': {
     'en': 'User Data',
     'ko': '사용자 데이터',
@@ -319,11 +307,7 @@ final Map<String, Map<String, String>> translationData = {
     'fr': 'Voir la publicité',
     'es': 'Ver anuncio',
   },
-  'all': {
-    'en': 'All',
-    'ko': '모두 보기',
-    'ja': 'すべて表示',
-  },
+  'all': {'en': 'All', 'ko': '모두 보기', 'ja': 'すべて表示'},
   'stage': {
     'en': 'Stage',
     'ko': '스테이지',

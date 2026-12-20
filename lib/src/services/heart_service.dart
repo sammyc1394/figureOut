@@ -6,8 +6,11 @@ import 'codex_reward_preview.dart';
 
 /// 하트 개수/재충전 타이머를 다루는 공용 헬퍼.
 class HeartService {
-  static String get heartsKey => codexRewardPreview ? 'codex_preview_hearts' : 'hearts';
-  static String get nextHeartKey => codexRewardPreview ? 'codex_preview_next_heart_time' : 'next_heart_time';
+  static String get heartsKey =>
+      codexRewardPreview ? 'codex_preview_hearts' : 'hearts';
+  static String get nextHeartKey =>
+      codexRewardPreview ? 'codex_preview_next_heart_time' : 'next_heart_time';
+
   /// 광고 시청 보상 등으로 하트를 즉시 지급한다. (기본 1개)
   static Future<void> addHeart({int amount = 1}) async {
     final prefs = await SharedPreferences.getInstance();

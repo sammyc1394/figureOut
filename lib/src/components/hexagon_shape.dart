@@ -14,16 +14,16 @@ import 'package:figureout/src/components/resizable_shape.dart';
 import '../services/audio_manager.dart';
 import 'shape_path_utils.dart';
 
-enum HexagonState {
-  normal,
-  shrinkingBack,
-  disappearing,
-}
+enum HexagonState { normal, shrinkingBack, disappearing }
 
 class HexagonShape extends PositionComponent
-    with DragCallbacks, TapCallbacks, UserRemovable, BlinkAlphaTarget, AttackTimerGate
+    with
+        DragCallbacks,
+        TapCallbacks,
+        UserRemovable,
+        BlinkAlphaTarget,
+        AttackTimerGate
     implements ResizableShape {
-
   static final _images = Images(prefix: 'assets/');
 
   double dragScale = 1.0;
@@ -51,7 +51,7 @@ class HexagonShape extends PositionComponent
     ..color = const Color(0xFF398A63);
 
   final Color dangerColor = const Color(0xFFEE0505);
-  final Color baseColor   = const Color(0xFF235A40);
+  final Color baseColor = const Color(0xFF235A40);
 
   HexagonState _state = HexagonState.normal;
 
@@ -107,10 +107,10 @@ class HexagonShape extends PositionComponent
     this.order,
     this.blendMode = BlendMode.srcOver,
   }) : super(
-          position: position,
-          size: customSize ?? Vector2.all(100),
-          anchor: Anchor.center,
-        );
+         position: position,
+         size: customSize ?? Vector2.all(100),
+         anchor: Anchor.center,
+       );
 
   @override
   Future<void> onLoad() async {
@@ -152,14 +152,15 @@ class HexagonShape extends PositionComponent
   // Values derived from size; cached instead of recomputed every frame.
   void _rebuildGeometry() {
     _outlinePath = _buildHexagonPath(size.toSize());
-    _outlineLength =
-        _outlinePath.computeMetrics().fold(0.0, (s, m) => s + m.length);
+    _outlineLength = _outlinePath.computeMetrics().fold(
+      0.0,
+      (s, m) => s + m.length,
+    );
     _attackPaint.strokeWidth = size.x * 0.06;
     _hpTextComponent?.position = size / 2;
   }
 
   Path _buildHexagonPath(Size s) {
-
     final center = Offset(s.width / 2, s.height / 2);
 
     final inset = -(s.width * 0.02);
@@ -169,7 +170,6 @@ class HexagonShape extends PositionComponent
     final path = Path();
 
     for (int i = 0; i < 6; i++) {
-
       final angle = (math.pi / 3) * i + _hexAngleOffset;
 
       final p = Offset(
@@ -233,7 +233,9 @@ class HexagonShape extends PositionComponent
       AudioManager.instance.startHexagonStretch();
     }
 
-    dragScale = energy > 0 ? math.min(nextScale, 1.0 + energy * 0.2) : nextScale;
+    dragScale = energy > 0
+        ? math.min(nextScale, 1.0 + energy * 0.2)
+        : nextScale;
     scale = Vector2.all(dragScale);
 
     if (energy >= 1) {
@@ -274,7 +276,6 @@ class HexagonShape extends PositionComponent
 
   @override
   void update(double dt) {
-
     super.update(dt);
 
     if (isPaused) {
@@ -287,18 +288,18 @@ class HexagonShape extends PositionComponent
     // ============================
 
     if (!waitingForInitialMovement && (attackTime ?? 0) > 0 && !_attackDone) {
-
       attackElapsed += dt;
 
-      final ratio =
-          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
+      final ratio = ((attackTime! - attackElapsed) / attackTime!).clamp(
+        0.0,
+        1.0,
+      );
 
       final isDanger = ratio <= 0.2;
 
       _attackPaint.color = isDanger ? dangerColor : baseColor;
 
       if (attackElapsed >= attackTime!) {
-
         _attackDone = true;
 
         if (!_penaltyFired) {
@@ -328,7 +329,6 @@ class HexagonShape extends PositionComponent
     // ============================
 
     if (_state == HexagonState.shrinkingBack) {
-
       _shrinkBackT += dt / 0.6;
 
       final t = Curves.easeOut.transform(_shrinkBackT.clamp(0.0, 1.0));
@@ -361,7 +361,6 @@ class HexagonShape extends PositionComponent
     // ============================
 
     if (_state == HexagonState.disappearing) {
-
       _disappearT += dt / 0.35;
 
       final t = _disappearT.clamp(0.0, 1.0);
@@ -376,7 +375,6 @@ class HexagonShape extends PositionComponent
       _opacity = 1.0 - Curves.easeIn.transform(t);
 
       if (_disappearT >= 1.0) {
-
         // 일반 제거: 육각형 꼭짓점 방향으로 6갈래 파티클 버스트
         parent?.add(
           HexagonBurstEffect(
@@ -449,10 +447,26 @@ class HexagonShape extends PositionComponent
           ? (Paint()
               ..blendMode = blendMode
               ..colorFilter = ColorFilter.matrix([
-                0.33, 0.33, 0.33, 0, 0,
-                0.33, 0.33, 0.33, 0, 0,
-                0.33, 0.33, 0.33, 0, 0,
-                0, 0, 0, alpha, 0,
+                0.33,
+                0.33,
+                0.33,
+                0,
+                0,
+                0.33,
+                0.33,
+                0.33,
+                0,
+                0,
+                0.33,
+                0.33,
+                0.33,
+                0,
+                0,
+                0,
+                0,
+                0,
+                alpha,
+                0,
               ]))
           : (Paint()
               ..blendMode = blendMode
@@ -465,9 +479,10 @@ class HexagonShape extends PositionComponent
     super.render(canvas);
 
     if ((attackTime ?? 0) > 0 && !_attackDone) {
-
-      final ratio =
-          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
+      final ratio = ((attackTime! - attackElapsed) / attackTime!).clamp(
+        0.0,
+        1.0,
+      );
 
       final drawLen = _outlineLength * ratio;
 
@@ -479,7 +494,6 @@ class HexagonShape extends PositionComponent
 
   @override
   Rect toRect() {
-
     return Rect.fromCenter(
       center: Offset(position.x, position.y),
       width: size.x * scale.x,
@@ -488,7 +502,6 @@ class HexagonShape extends PositionComponent
   }
 
   Path _buildExplosionHexagonPath() {
-
     final w = size.x;
     final h = size.y;
 
@@ -502,4 +515,3 @@ class HexagonShape extends PositionComponent
       ..close();
   }
 }
-

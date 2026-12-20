@@ -70,7 +70,8 @@ class _AftermathOverlayState extends State<AftermathOverlayWidget> {
                         listenable: AdManager.instance,
                         builder: (context, _) => _ResultPanel(
                           success: isSuccess,
-                          stageLabel: '${widget.stgIndex + 1}-${widget.msnIndex}',
+                          stageLabel:
+                              '${widget.stgIndex + 1}-${widget.msnIndex}',
                           starCount: widget.starCount,
                           onMenu: widget.onMenu,
                           onPrimary: isSuccess
@@ -127,7 +128,7 @@ class _ResultPanel extends StatelessWidget {
   );
   static TextStyle get _descriptionStyle => TextStyle(
     fontFamily: appFontFamily,
-    fontSize: 15,
+    fontSize: minimumUiFontSize,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.15,
     color: Color(0xFF232323),
@@ -149,10 +150,9 @@ class _ResultPanel extends StatelessWidget {
   }
 
   Widget _svg(String name, {Color? tint}) => SvgPicture.asset(
-        '$_dir$name.svg',
-        colorFilter:
-            tint == null ? null : ColorFilter.mode(tint, BlendMode.srcIn),
-      );
+    '$_dir$name.svg',
+    colorFilter: tint == null ? null : ColorFilter.mode(tint, BlendMode.srcIn),
+  );
 
   /// Box of [innerW]x[innerH] centered at ([cx], [cy]); [child] sits at ([ox], [oy]).
   Widget _placed({
@@ -171,7 +171,9 @@ class _ResultPanel extends StatelessWidget {
       children: [Positioned(left: ox, top: oy, child: child)],
     );
     if (flipX) content = Transform.flip(flipX: true, child: content);
-    if (deg != 0) content = Transform.rotate(angle: deg * math.pi / 180, child: content);
+    if (deg != 0) {
+      content = Transform.rotate(angle: deg * math.pi / 180, child: content);
+    }
     return Positioned(
       left: cx - innerW / 2,
       top: cy - innerH / 2,
@@ -181,8 +183,16 @@ class _ResultPanel extends StatelessWidget {
     );
   }
 
-  Widget _tapIcon(String name, double l, double t, double w, double h,
-      double ox, double oy, VoidCallback onTap) {
+  Widget _tapIcon(
+    String name,
+    double l,
+    double t,
+    double w,
+    double h,
+    double ox,
+    double oy,
+    VoidCallback onTap,
+  ) {
     const pad = 8.0;
     return Positioned(
       left: l - pad,
@@ -332,7 +342,7 @@ class _ResultPanel extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: appFontFamily,
-                              fontSize: 13,
+                              fontSize: minimumUiFontSize,
                               fontWeight: FontWeight.w400,
                               color: _ribbon,
                               decoration: TextDecoration.none,
@@ -369,47 +379,83 @@ class _ResultPanel extends StatelessWidget {
 
           // 나가기 / 다시하기
           _tapIcon(
-            'Result_exit', 44.16, 266.5 + extraHeight,
-            31.947, 33.794, -1.95, -3.48, onMenu,
+            'Result_exit',
+            44.16,
+            266.5 + extraHeight,
+            31.947,
+            33.794,
+            -1.95,
+            -3.48,
+            onMenu,
           ),
           _tapIcon(
-            'Result_replay', 272.56, 266.5 + extraHeight,
-            31.895, 33.794, -2.87, -3.0, onRetry,
+            'Result_replay',
+            272.56,
+            266.5 + extraHeight,
+            31.895,
+            33.794,
+            -2.87,
+            -3.0,
+            onRetry,
           ),
 
           // 별 (왼쪽 → 가운데 → 오른쪽)
           if (success) ...[
-          _placed(
-            cx: 102.51, cy: 147.25, innerW: 54.188, innerH: 54.928,
-            ox: -2.27, oy: -1.593, deg: -8.8,
-            child: _star(0, (t) => _svg('Result_star_left', tint: t)),
-          ),
-          Positioned(
-            left: 131.19,
-            top: 92.06,
-            child: _star(1, (t) => _svg('Result_star_center', tint: t)),
-          ),
-          _placed(
-            cx: 250.35, cy: 144.77, innerW: 53.564, innerH: 59.89,
-            ox: -2.314, oy: -1.144, deg: 29.93,
-            child: _star(2, (t) => _svg('Result_star_right', tint: t)),
-          ),
+            _placed(
+              cx: 102.51,
+              cy: 147.25,
+              innerW: 54.188,
+              innerH: 54.928,
+              ox: -2.27,
+              oy: -1.593,
+              deg: -8.8,
+              child: _star(0, (t) => _svg('Result_star_left', tint: t)),
+            ),
+            Positioned(
+              left: 131.19,
+              top: 92.06,
+              child: _star(1, (t) => _svg('Result_star_center', tint: t)),
+            ),
+            _placed(
+              cx: 250.35,
+              cy: 144.77,
+              innerW: 53.564,
+              innerH: 59.89,
+              ox: -2.314,
+              oy: -1.144,
+              deg: 29.93,
+              child: _star(2, (t) => _svg('Result_star_right', tint: t)),
+            ),
           ],
 
           // 리본: 꼬리(살짝 기울어짐) → 접힘 → 중앙
           _placed(
-            cx: 306.0, cy: 47.97, innerW: 85.388, innerH: 54.994,
-            oy: -1.65, deg: 5.18, flipX: true,
+            cx: 306.0,
+            cy: 47.97,
+            innerW: 85.388,
+            innerH: 54.994,
+            oy: -1.65,
+            deg: 5.18,
+            flipX: true,
             child: _svg('Result_ribbon_tail_left'),
           ),
           _placed(
-            cx: 45.0, cy: 47.97, innerW: 85.388, innerH: 54.994,
-            oy: -1.65, deg: -5.18,
+            cx: 45.0,
+            cy: 47.97,
+            innerW: 85.388,
+            innerH: 54.994,
+            oy: -1.65,
+            deg: -5.18,
             child: _svg('Result_ribbon_tail_left'),
           ),
           _placed(
-            cx: 273.18, cy: 55.0, innerW: 27.145, innerH: 16.497,
-            ox: -1.012, oy: -1.5, flipX: true,
+            cx: 273.18,
+            cy: 55.0,
+            innerW: 27.145,
+            innerH: 16.497,
+            ox: -1.012,
+            oy: -1.5,
+            flipX: true,
             child: _svg('Result_ribbon_fold_right'),
           ),
           Positioned(

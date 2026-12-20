@@ -7,8 +7,10 @@ const double minX = -170.0;
 const double minY = -365.0;
 const double maxY = 365.0;
 
-const double rangeX = 340.0; // Total width of your coordinate system (170 - (-170))
-const double rangeY = 730.0; // Total height of your coordinate system (365 - (-365))
+const double rangeX =
+    340.0; // Total width of your coordinate system (170 - (-170))
+const double rangeY =
+    730.0; // Total height of your coordinate system (365 - (-365))
 
 final double maxShapeRadius = 50.0;
 final double shapePadding = maxShapeRadius * 2;
@@ -21,15 +23,18 @@ final aspectRatio = targetPlayWidth / targetPlayHeight;
 const uiTopPadding = 120.0;
 const uiSidePadding = 10.0;
 
+const appInkColor = Color(0xFF232323);
+const minimumUiFontSize = 16.0;
+
 // Game Font
 String appFontFamily = 'Gaegu';
 const shapeNumberStyle = TextStyle(
   fontSize: 20,
   fontWeight: FontWeight.w700,
-  color: Colors.black,
+  color: appInkColor,
 );
 
-const bgColor = 0xFFF2EFE6;
+const bgColor = 0xFFE4E0D3;
 const darkBgColor = 0xFF1E1C18;
 const titleBgColor = 0xFFE4E0D3;
 const stageSelectBgColor = 0xFFE4E0D3;
@@ -45,21 +50,37 @@ enum StageResult { success, fail, cancelled }
 enum ShapeZOrder { top, normal, bottom }
 
 enum URDField {
-  size, order, energy,
-  positionX, positionY,
-  movementSpeed, movementRadius, movementAsec, movementBsec,
-  attackSecond, attackDamage,
+  size,
+  order,
+  energy,
+  positionX,
+  positionY,
+  movementSpeed,
+  movementRadius,
+  movementAsec,
+  movementBsec,
+  attackSecond,
+  attackDamage,
 }
+
 enum MovementValueType {
   positionSpeed, // (x, y, speed)
-  speedRadius,   // (speed, radius)
-  secPair,       // (aSec, bSec)
+  speedRadius, // (speed, radius)
+  secPair, // (aSec, bSec)
 }
 
 late LocalizationService i18n;
 
 // 언어 선택 화면에서 사용하는 지원 언어 목록과 표시 이름
-const List<String> supportedLanguages = ['en', 'ko', 'ja', 'fr', 'es', 'zh-Hans', 'zh-Hant'];
+const List<String> supportedLanguages = [
+  'en',
+  'ko',
+  'ja',
+  'fr',
+  'es',
+  'zh-Hans',
+  'zh-Hant',
+];
 const Map<String, String> languageDisplayNames = {
   'en': 'English',
   'ko': '한국어',

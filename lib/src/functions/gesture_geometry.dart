@@ -84,10 +84,7 @@ List<Vector2> filterDensePoints(
   return result;
 }
 
-List<Vector2> smoothPoints(
-  List<Vector2> pts, {
-  int window = 3,
-}) {
+List<Vector2> smoothPoints(List<Vector2> pts, {int window = 3}) {
   final smoothed = <Vector2>[];
 
   for (int i = 0; i < pts.length; i++) {
@@ -139,7 +136,8 @@ bool doesPathTouchRect(Rect rect, List<Vector2> path) {
   for (int i = 0; i < path.length - 1; i++) {
     final p1 = path[i];
     final p2 = path[i + 1];
-    if (rect.contains(Offset(p1.x, p1.y)) || rect.contains(Offset(p2.x, p2.y))) {
+    if (rect.contains(Offset(p1.x, p1.y)) ||
+        rect.contains(Offset(p2.x, p2.y))) {
       return true;
     }
     if (lineIntersectsRect(p1, p2, rect)) return true;
@@ -166,6 +164,7 @@ bool doesPathTouchPolygon(List<Vector2> vertices, List<Vector2> path) {
   }
   return false;
 }
+
 // 경로-원 충돌 판정
 bool doesPathTouchCircle(Vector2 center, double radius, List<Vector2> path) {
   for (int i = 0; i < path.length - 1; i++) {

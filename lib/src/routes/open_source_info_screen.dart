@@ -61,7 +61,7 @@ class OpenSourceInfoScreen extends StatelessWidget {
                       fontFamily: appFontFamily,
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: isDarkMode ? Colors.white : Colors.black,
+                      color: isDarkMode ? Colors.white : appInkColor,
                     ),
                   ),
                 ],
@@ -69,7 +69,10 @@ class OpenSourceInfoScreen extends StatelessWidget {
             ),
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
                 itemCount: _ossPackages.length,
                 separatorBuilder: (_, __) => Divider(
                   color: isDarkMode ? Colors.white24 : Colors.black12,
@@ -88,7 +91,9 @@ class OpenSourceInfoScreen extends StatelessWidget {
                               fontFamily: appFontFamily,
                               fontSize: 18,
                               fontWeight: FontWeight.w400,
-                              color: isDarkMode ? Colors.white70 : Colors.black87,
+                              color: isDarkMode
+                                  ? Colors.white70
+                                  : Colors.black87,
                             ),
                           ),
                         ),

@@ -2,10 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class StageLockService {
-  static const String _keyHighestClearedStage =
-      'highest_cleared_stage';
-  static const String _keyStageLockEnabled =
-      'stage_lock_enabled';
+  static const String _keyHighestClearedStage = 'highest_cleared_stage';
+  static const String _keyStageLockEnabled = 'stage_lock_enabled';
 
   static const int _defaultHighestClearedStage = 0;
   static const bool _defaultStageLockEnabled = false;
@@ -15,8 +13,7 @@ class StageLockService {
   static Future<int> getHighestClearedStage() async {
     final prefs = await SharedPreferences.getInstance();
 
-    return prefs.getInt(_keyHighestClearedStage) ??
-        _defaultHighestClearedStage;
+    return prefs.getInt(_keyHighestClearedStage) ?? _defaultHighestClearedStage;
   }
 
   /// 스테이지 클리어 기록
@@ -26,8 +23,7 @@ class StageLockService {
     final prefs = await SharedPreferences.getInstance();
 
     final currentHighest =
-        prefs.getInt(_keyHighestClearedStage) ??
-            _defaultHighestClearedStage;
+        prefs.getInt(_keyHighestClearedStage) ?? _defaultHighestClearedStage;
 
     // Opening Stage 7 early must not unlock the stages skipped on the way.
     if (stage == _alwaysUnlockedStage && stage > currentHighest + 1) return;
@@ -40,9 +36,7 @@ class StageLockService {
       await prefs.setInt(_keyHighestClearedStage, stage);
     }
 
-    debugPrint(
-      '[StageLock] highestClearedStage updated: $stage',
-    );
+    debugPrint('[StageLock] highestClearedStage updated: $stage');
   }
 
   /// 해당 스테이지에 접근 가능한지 확인
@@ -72,8 +66,8 @@ class StageLockService {
   static Future<bool> isLockEnabled() async {
     final prefs = await SharedPreferences.getInstance();
 
-    final enabled = prefs.getBool(_keyStageLockEnabled) ??
-        _defaultStageLockEnabled;
+    final enabled =
+        prefs.getBool(_keyStageLockEnabled) ?? _defaultStageLockEnabled;
 
     debugPrint('[StageLock] isLockEnabled: $enabled');
 

@@ -20,9 +20,14 @@ import '../services/audio_manager.dart';
 import 'shape_path_utils.dart';
 
 class PentagonShape extends PositionComponent
-    with HasPaint, TapCallbacks, UserRemovable, HasGameReference<FlameGame>, BlinkAlphaTarget, AttackTimerGate
+    with
+        HasPaint,
+        TapCallbacks,
+        UserRemovable,
+        HasGameReference<FlameGame>,
+        BlinkAlphaTarget,
+        AttackTimerGate
     implements ResizableShape {
-
   static final _images = Images(prefix: 'assets/');
 
   int energy;
@@ -37,7 +42,6 @@ class PentagonShape extends PositionComponent
   final VoidCallback? onExplode;
   final int? order;
   final BlendMode blendMode;
-
 
   bool _attackDone = false;
   bool _penaltyFired = false;
@@ -130,19 +134,16 @@ class PentagonShape extends PositionComponent
     this.order,
     this.blendMode = BlendMode.srcOver,
   }) : super(
-          position: position,
-          size: customSize ?? Vector2.all(100),
-          anchor: Anchor.center,
-        );
+         position: position,
+         size: customSize ?? Vector2.all(100),
+         anchor: Anchor.center,
+       );
 
-  Offset get _visualPentagonCenter => Offset(
-        size.x / 2 - size.x * 0.04,
-        size.y / 2 + size.y * 0.04,
-      );
+  Offset get _visualPentagonCenter =>
+      Offset(size.x / 2 - size.x * 0.04, size.y / 2 + size.y * 0.04);
 
   // 숫자는 그려지는 스프라이트의 가로 중앙, 세로는 무게중심에 둔다.
-  Vector2 get _numberPosition =>
-      Vector2(size.x / 2, _visualPentagonCenter.dy);
+  Vector2 get _numberPosition => Vector2(size.x / 2, _visualPentagonCenter.dy);
 
   @override
   Future<void> onLoad() async {
@@ -183,11 +184,12 @@ class PentagonShape extends PositionComponent
   void _rebuildGeometry() {
     _baseRadius = size.x * 0.42;
 
-
     final attackCenter = Offset(size.x / 2, size.y / 2 + size.y * 0.04);
     _attackBorderPath = _buildPentagonPath(attackCenter, size.x * 0.50);
-    _attackBorderPerimeter =
-        _attackBorderPath.computeMetrics().fold(0.0, (s, m) => s + m.length);
+    _attackBorderPerimeter = _attackBorderPath.computeMetrics().fold(
+      0.0,
+      (s, m) => s + m.length,
+    );
 
     _hpTextComponent?.position = _numberPosition;
   }
@@ -198,7 +200,6 @@ class PentagonShape extends PositionComponent
 
   @override
   void update(double dt) {
-
     super.update(dt);
 
     final frozenPosition = _frozenPosition;
@@ -208,7 +209,6 @@ class PentagonShape extends PositionComponent
       // The motion can attach after an initial Wait while the finger is down.
       motion?.held = true;
     }
-
 
     if (isPaused) {
       // Pause/aftermath freezes update but the looping hold SFX would keep
@@ -231,7 +231,8 @@ class PentagonShape extends PositionComponent
 
       _shakeElapsed += dt;
 
-      angle = sin(_shakeElapsed * _shakeFrequency) *
+      angle =
+          sin(_shakeElapsed * _shakeFrequency) *
           _shakeAngleAmplitude *
           _pulseThicknessT;
 
@@ -257,7 +258,6 @@ class PentagonShape extends PositionComponent
         }
       }
     } else {
-
       if (_pulseThicknessT > 0.0) {
         _pulseThicknessT -= dt / _pulseDisappearTime;
       }
@@ -268,11 +268,9 @@ class PentagonShape extends PositionComponent
     }
 
     if (!waitingForInitialMovement && (attackTime ?? 0) > 0) {
-
       attackElapsed += dt;
 
       if (!_attackDone && attackElapsed >= attackTime!) {
-
         _attackDone = true;
 
         if (!_penaltyFired) {
@@ -349,10 +347,26 @@ class PentagonShape extends PositionComponent
           ? (Paint()
               ..blendMode = blendMode
               ..colorFilter = ColorFilter.matrix([
-                0.20, 0.20, 0.20, 0, 0,
-                0.20, 0.20, 0.20, 0, 0,
-                0.20, 0.20, 0.20, 0, 0,
-                0, 0, 0, _blinkAlpha, 0,
+                0.20,
+                0.20,
+                0.20,
+                0,
+                0,
+                0.20,
+                0.20,
+                0.20,
+                0,
+                0,
+                0.20,
+                0.20,
+                0.20,
+                0,
+                0,
+                0,
+                0,
+                0,
+                _blinkAlpha,
+                0,
               ]))
           : (Paint()
               ..blendMode = blendMode
@@ -365,9 +379,7 @@ class PentagonShape extends PositionComponent
     super.render(canvas);
 
     if (_isLongPressing && !isDark && energy > 0) {
-
-      final c = _visualPentagonCenter
-          .translate(-size.x * 0.035, -size.y * 0.7);
+      final c = _visualPentagonCenter.translate(-size.x * 0.035, -size.y * 0.7);
 
       canvas.drawPath(
         _buildHandDrawnCircle(c, _circleRadius, _circleSeed),
@@ -378,20 +390,23 @@ class PentagonShape extends PositionComponent
     }
 
     if ((attackTime ?? 0) > 0 && !_attackDone) {
+      final ratio = ((attackTime! - attackElapsed) / attackTime!).clamp(
+        0.0,
+        1.0,
+      );
 
-      final ratio =
-          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
-
-      _attackPaint.color =
-          (ratio <= 0.2 ? dangerColor : baseColor)
-              .withValues(alpha: _blinkAlpha);
+      _attackPaint.color = (ratio <= 0.2 ? dangerColor : baseColor).withValues(
+        alpha: _blinkAlpha,
+      );
 
       canvas.drawPath(
-        ShapePathUtils.extractPartial(_attackBorderPath, _attackBorderPerimeter * ratio),
+        ShapePathUtils.extractPartial(
+          _attackBorderPath,
+          _attackBorderPerimeter * ratio,
+        ),
         _attackPaint,
       );
     }
-
   }
 
   // ===============================
@@ -399,17 +414,12 @@ class PentagonShape extends PositionComponent
   // ===============================
 
   Path _buildPentagonPath(Offset c, double r) {
-
     final path = Path();
 
     for (int i = 0; i < 5; i++) {
-
       final a = (-90 + i * 72) * pi / 180;
 
-      final p = Offset(
-        c.dx + cos(a) * r,
-        c.dy + sin(a) * r,
-      );
+      final p = Offset(c.dx + cos(a) * r, c.dy + sin(a) * r);
 
       if (i == 0) {
         path.moveTo(p.dx, p.dy);
@@ -423,28 +433,19 @@ class PentagonShape extends PositionComponent
     return path;
   }
 
-  Path _buildHandDrawnCircle(
-      Offset c,
-      double r,
-      int seed,
-      ) {
-
+  Path _buildHandDrawnCircle(Offset c, double r, int seed) {
     final rand = Random(seed);
 
     final path = Path();
 
     for (int i = 0; i <= _circleSegments; i++) {
-
       final a = (i / _circleSegments) * pi * 2;
 
       final wobble = (rand.nextDouble() - 0.5) * 1.6;
 
       final rr = r + wobble;
 
-      final p = Offset(
-        c.dx + cos(a) * rr,
-        c.dy + sin(a) * rr,
-      );
+      final p = Offset(c.dx + cos(a) * rr, c.dy + sin(a) * rr);
 
       if (i == 0) {
         path.moveTo(p.dx, p.dy);
@@ -462,20 +463,12 @@ class PentagonShape extends PositionComponent
     final tp = TextPainter(
       text: TextSpan(
         text: t,
-        style: shapeNumberStyle.copyWith(
-          fontSize: s,
-          height: 1,
-        ),
+        style: shapeNumberStyle.copyWith(fontSize: s, height: 1),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
 
-    tp.paint(
-        c,
-        Offset(
-          o.dx - tp.width / 2,
-          o.dy - tp.height * 0.52,
-        ));
+    tp.paint(c, Offset(o.dx - tp.width / 2, o.dy - tp.height * 0.52));
   }
 
   // ===============================
@@ -501,7 +494,6 @@ class PentagonShape extends PositionComponent
     if (event.pointerId != _pressPointerId || _blinkAlpha <= 0) return;
 
     if (isDark) {
-
       onForbiddenTouch?.call();
 
       return;
@@ -565,10 +557,7 @@ class PentagonShape extends PositionComponent
   }
 
   BlinkingBehaviorComponent? _myBlinking() {
-
-    for (final b
-        in game.children.whereType<BlinkingBehaviorComponent>()) {
-
+    for (final b in game.children.whereType<BlinkingBehaviorComponent>()) {
       if (identical(b.shape, this)) return b;
     }
 
@@ -586,7 +575,6 @@ class PentagonShape extends PositionComponent
   }
 
   Path _buildExplosionPentagonPath() {
-
     final w = size.x;
     final h = size.y;
 
@@ -599,4 +587,3 @@ class PentagonShape extends PositionComponent
       ..close();
   }
 }
-

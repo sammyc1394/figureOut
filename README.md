@@ -16,7 +16,7 @@ for maintained implementation notes.
 - GoRouter
 - Google Sheets for stages, missions, translations, and remote logs
 - PNG sprite gameplay shapes with Canvas paths for gestures and attack indicators
-- SVG and image assets for menu and UI, including a lossless WebP background
+- SVG menu artwork, lossless WebP stage and tutorial images, and solid screen backgrounds
 
 ## Run
 
@@ -41,10 +41,11 @@ Local web preview (375 × 812 Figma reference frame):
 flutter run --no-pub -d web-server --web-hostname 127.0.0.1 --web-port 5317
 ```
 
-Lint and automated tests after dependency resolution:
+Lint, formatting check, and automated tests after dependency resolution:
 
 ```powershell
 flutter analyze --no-pub
+dart format --output=none --set-exit-if-changed lib test
 flutter test --no-pub --reporter expanded
 ```
 
@@ -52,10 +53,11 @@ The lint configuration includes `package:flutter_lints/flutter.yaml`.
 The tracked tests cover gameplay gestures, coordinate alignment, movement
 (including circular motion, blinking, and horizontal and vertical parabolic
 launches), rectangle angle parsing, slice sound selection, and the rewarded ad
-lifecycle. The ad test uses
-mocked native channels for consent, connectivity, presentation locking,
-duplicate callbacks, and preparing the next ad. The `test/` ignore rule applies
-to new, untracked tests.
+lifecycle. The ad test uses mocked native channels for consent, connectivity,
+presentation locking, duplicate callbacks, and preparing the next ad. The
+Endless mode tests cover
+spawn rate, triangle frequency, attack timers, and gimmick unlocks. The
+`test/` ignore rule applies to new, untracked tests.
 
 The Stage 4 Mission 3 regression tests use local mission data to verify that
 clearing the normal triangles advances each `Wait 0` wave, including while an
@@ -81,8 +83,10 @@ Stage 1 has one-time introductions to forbidden shapes, ordered shapes, and
 the mission timer.
 
 Opening the stage route without navigation arguments uses the loaded stage
-list. If it is empty, the app returns to the main menu. Mission and game
-routes opened without their required arguments return through stage selection.
+list. If it is empty, the app returns to the main menu. The mission route
+can restore the selected stage from the web URL and loaded stage data.
+Opening a mission or game route without valid stage data returns to stage
+selection or the main menu.
 
 ## Gameplay Rules
 
@@ -100,9 +104,9 @@ Each shape has its own attack gesture.
   every additional 20% of its original scale. In the desktop preview, hold
   the primary mouse button and drag to stretch it.
 
-Stage missions award zero bonus seconds for removing a shape. Endless mode
-awards one bonus second for popping a normal circle or removing an ordered
-rectangle.
+Stage missions award zero bonus seconds for removing a shape. In Endless mode,
+popping a normal circle or removing a normal ordered rectangle adds half its
+starting health in seconds, with a minimum of one second.
 
 After the rewarded ad grants the reward and closes, Continue restores the
 mission's gameplay state from five seconds before failure and refills the
@@ -199,7 +203,7 @@ Attack data uses:
 ```
 
 - Health `-1` enemies do not attack automatically.
-- If the player attacks a dark enemy, the mission timer is reduced by the damage value.
+- Touching a visible forbidden shape ends the run immediately.
 - Normal enemies explode after `attackTime` if not defeated, then reduce the mission timer by `damage`.
 - An initial movement `Wait` delays the start of the attack timer. A successful
   attack before expiry must not apply the expiry penalty.
@@ -295,15 +299,17 @@ Disappear(3)
 - Preserve smooth frame pacing and avoid unnecessary memory churn.
 - The start title uses Gaegu Light from a bundled title-only subset. The title,
   decorative shapes, and line artwork render at 105% of their reference size.
-  Body text uses Regular. Health and order digits, 15-unit popup text, and
+  Body text uses Regular. Health and order digits, 16-unit popup text, and
   existing Settings-family headers use Bold. The Gaegu license is included in
   `assets/fonts/Gaegu-OFL.txt`.
 - Stage selection scales the header, artwork, stage name, and page indicators
   from the Figma layout. The stage name sits above the artwork, and each
   indicator selects its corresponding stage.
-- Mission tiles have a 10-unit corner radius and 11-unit grid spacing. Their
-  artwork is centered horizontally, with the star row 12% of the tile height
-  above the bottom. Pause, result, and no-hearts panels have a 20-unit corner radius.
+- Mission selection uses a three-column grid with Figma's hand-drawn dividers.
+  Red cells mark boss missions and stars show completion. The grid lists the
+  missions available in the configured sheet. The bottom-right Mini game button
+  opens Endless mode. Pause, result, and no-hearts panels have a 20-unit corner
+  radius.
 - Mission result popups use a parchment panel, shared blue ribbon, and blue
   action pill buttons. Failure explanations wrap and the AD badge grows to
   fit its label. The panel expands for longer translations and scrolls when
@@ -362,9 +368,9 @@ long and the decoded audio after 183 ms and the separate sustain loop are
 unchanged. The FLAC is 82,799 bytes. The original 81,127-byte MP3 is preserved
 in `assets/source/pop_pentagon_hold.mp3`.
 
-Screen backgrounds use solid colors. The title and stage selection use
-`#E4E0D3` in light mode. The old grain PNG and its 9,236,194-byte WebP are
-archived in `assets/source/`, outside the Flutter bundle.
+The shared light screen background is solid `#E4E0D3`. The old grain PNG
+and its 9,236,194-byte WebP are archived in `assets/source/`, outside the
+Flutter bundle.
 
 Stage 1–7 artwork and the five mission-start tutorial images ship as lossless
 WebP, with source PNGs archived under `assets/source/`. See the
@@ -645,3 +651,27 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
   --no-pub` reported no issues and `flutter test --no-pub --reporter expanded`
   passed all 20 tests. The run covered game over when a forbidden shape crossed
   a held finger.
+
+## Figma mission selection and maintenance for 2026-12-20
+
+- Applied the shared light background `#E4E0D3`, ink color `#232323` for
+  the updated text, and the 16-unit minimum to the small UI labels that
+  were revised. The mission screen uses the original Figma divider SVGs
+  and Mini game label and Stage 1 icon. The button opens Endless mode.
+  [Figma common styles](https://www.figma.com/design/BYelxDaqLdWnChnzpC23BU/Figureout?node-id=886-11645) ·
+  [Figma mission screen](https://www.figma.com/design/BYelxDaqLdWnChnzpC23BU/Figureout?node-id=886-11436)
+- Mission tiles follow sheet data and saved completion. The Stage 1 web
+  preview showed eight available missions. Mission 1 entry, browser Back
+  to the grid, and Mini game entry into Endless mode were verified.
+- The mission header and back arrow still differ from the Figma frame.
+  Gameplay still scales one sprite per shape type. The size-specific
+  gameplay artwork proposal remains open. The other stage variants,
+  result dialogs, and hit animations were outside this web comparison.
+  [Figma shape-size proposal](https://www.figma.com/design/BYelxDaqLdWnChnzpC23BU/Figureout?node-id=889-11992)
+- Removed the unused `StageScreen_box.png` and the unused menu bar
+  `backgroundColor` parameter. Formatted 62 Dart files and added braces
+  to eight existing `if` statements without changing their conditions
+  or bodies.
+- Before delivery, the format check passed for all 82 Dart files,
+  Flutter analysis reported no issues, and all 24 automated tests passed.
+  Delivery did not rerun compilation, lint, or tests.

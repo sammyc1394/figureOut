@@ -60,7 +60,9 @@ class _TutorialDemoState extends State<TutorialDemo>
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: (widget.ms * widget.end).round() + _pauseMs),
+    duration: Duration(
+      milliseconds: (widget.ms * widget.end).round() + _pauseMs,
+    ),
   )..repeat();
 
   @override
@@ -77,52 +79,53 @@ class _TutorialDemoState extends State<TutorialDemo>
     return Material(
       type: MaterialType.transparency,
       child: AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final elapsed = _controller.value * _controller.duration!.inMilliseconds;
-        final t = math.min(elapsed / widget.ms, 1.0);
-        if (elapsed >= widget.ms * widget.end && !widget.ended.value) {
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => widget.ended.value = true,
-          );
-        }
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Swallow taps on the stage so only blank space advances the pager.
-            GestureDetector(
-              onTap: () {},
-              child: AspectRatio(
-                aspectRatio: _stageW / _stageH,
-                child: FittedBox(
-                  child: Container(
-                    width: _stageW,
-                    height: _stageH,
-                    clipBehavior: Clip.hardEdge,
-                    decoration: BoxDecoration(
-                      color: const Color(bgColor),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.black26),
+        animation: _controller,
+        builder: (context, _) {
+          final elapsed =
+              _controller.value * _controller.duration!.inMilliseconds;
+          final t = math.min(elapsed / widget.ms, 1.0);
+          if (elapsed >= widget.ms * widget.end && !widget.ended.value) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => widget.ended.value = true,
+            );
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Swallow taps on the stage so only blank space advances the pager.
+              GestureDetector(
+                onTap: () {},
+                child: AspectRatio(
+                  aspectRatio: _stageW / _stageH,
+                  child: FittedBox(
+                    child: Container(
+                      width: _stageW,
+                      height: _stageH,
+                      clipBehavior: Clip.hardEdge,
+                      decoration: BoxDecoration(
+                        color: const Color(bgColor),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.black26),
+                      ),
+                      child: Stack(children: widget.stage(t)),
                     ),
-                    child: Stack(children: widget.stage(t)),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            WordText(
-              i18n.t(widget.captionKey(t)),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: appFontFamily,
-                fontSize: 22,
-                fontWeight: FontWeight.w400,
-                color: isDarkMode ? Colors.white70 : Colors.black87,
+              const SizedBox(height: 20),
+              WordText(
+                i18n.t(widget.captionKey(t)),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: appFontFamily,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w400,
+                  color: isDarkMode ? Colors.white70 : Colors.black87,
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
       ),
     );
   }
@@ -257,7 +260,7 @@ Widget _shape(
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w400,
-                    color: Colors.black,
+                    color: appInkColor,
                   ),
                 ),
               if (badge != null)
@@ -444,14 +447,8 @@ class _HourglassPainter extends CustomPainter {
     canvas.clipPath(glass);
     final sand = Paint()..color = Colors.grey;
     final half = h / 2 - 2;
-    canvas.drawRect(
-      Rect.fromLTRB(0, 2 + half * progress, w, h / 2),
-      sand,
-    );
-    canvas.drawRect(
-      Rect.fromLTRB(0, h - 2 - half * progress, w, h),
-      sand,
-    );
+    canvas.drawRect(Rect.fromLTRB(0, 2 + half * progress, w, h / 2), sand);
+    canvas.drawRect(Rect.fromLTRB(0, h - 2 - half * progress, w, h), sand);
     canvas.restore();
     if (progress > 0 && progress < 1) {
       canvas.drawLine(
@@ -488,7 +485,8 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5
       ..strokeCap = StrokeCap.round
-      ..color = color ??
+      ..color =
+          color ??
           (ratio <= 0.2 ? const Color(0xFFEE0505) : const Color(0xFFA93A1E));
     canvas.drawArc(
       (Offset.zero & size).deflate(2.5),
@@ -575,226 +573,218 @@ class _HalfClipper extends CustomClipper<Path> {
 // ---------------------------------------------------------------------------
 
 TutorialDemo circleDemo() => TutorialDemo(
-      ms: 4000,
-      end: 0.75,
-      captionKey: (_) => 'tutorial_circle',
-      stage: (t) {
-        const taps = [0.2, 0.4, 0.6];
-        final hp = 3 - taps.where((a) => t >= a).length;
-        final pop = _seg(t, 0.6, 0.72);
-        return [
-          if (t < 0.72)
-            _shape(
-              _Kind.circle,
-              _mid,
-              size: 70,
-              hp: hp,
-              scale: 1 + 0.4 * pop,
-              opacity: 1 - pop,
-            ),
-          _hand(
-            _mid,
-            press: _pulse(t, taps),
-            opacity: t < 0.72 ? 1 : 0,
-          ),
-        ];
-      },
-    );
+  ms: 4000,
+  end: 0.75,
+  captionKey: (_) => 'tutorial_circle',
+  stage: (t) {
+    const taps = [0.2, 0.4, 0.6];
+    final hp = 3 - taps.where((a) => t >= a).length;
+    final pop = _seg(t, 0.6, 0.72);
+    return [
+      if (t < 0.72)
+        _shape(
+          _Kind.circle,
+          _mid,
+          size: 70,
+          hp: hp,
+          scale: 1 + 0.4 * pop,
+          opacity: 1 - pop,
+        ),
+      _hand(_mid, press: _pulse(t, taps), opacity: t < 0.72 ? 1 : 0),
+    ];
+  },
+);
 
 TutorialDemo triangleDemo() => TutorialDemo(
-      ms: 5000,
-      end: 0.72,
-      captionKey: (_) => 'tutorial_triangle',
-      stage: (t) {
-        const size = 80.0;
-        const w = size;
-        const h = size * 0.9;
-        const c = _mid; // centre of the sprite's bounding box
-        // Sprite geometry (svg 96x86): top (48, 3.5), base corners at y 78.5.
-        final top = Offset(c.dx, c.dy - h / 2 + h * 3.5 / 86);
-        final left = Offset(c.dx - w / 2 + w * 2.1 / 96, c.dy - h / 2 + h * 78.5 / 86);
-        final right = Offset(c.dx - w / 2 + w * 93.9 / 96, left.dy);
-        // Centroid of the triangle; the loop circles around it.
-        final g = Offset(
-          (top.dx + left.dx + right.dx) / 3,
-          (top.dy + left.dy + right.dy) / 3,
-        );
-        final r = [top, left, right].map((v) => (v - g).distance).reduce(math.max) + 14;
-        final loop = _ellipse(g, r, r, turns: 1.05);
-        final p = _seg(t, 0.1, 0.55);
-        final gone = _seg(t, 0.55, 0.7);
-        return [
-          if (t < 0.7)
-            _shape(
-              _Kind.triangle,
-              c,
-              size: size,
-              scale: 1 + 0.3 * gone,
-              opacity: 1 - gone,
-            ),
-          _trace(
-            loop,
-            color: const Color(0xFFF2AC32),
-            progress: p,
-            opacity: 1 - gone,
-          ),
-          _hand(_along(loop, p), opacity: t > 0.08 && t < 0.6 ? 1 : 0),
-        ];
-      },
+  ms: 5000,
+  end: 0.72,
+  captionKey: (_) => 'tutorial_triangle',
+  stage: (t) {
+    const size = 80.0;
+    const w = size;
+    const h = size * 0.9;
+    const c = _mid; // centre of the sprite's bounding box
+    // Sprite geometry (svg 96x86): top (48, 3.5), base corners at y 78.5.
+    final top = Offset(c.dx, c.dy - h / 2 + h * 3.5 / 86);
+    final left = Offset(
+      c.dx - w / 2 + w * 2.1 / 96,
+      c.dy - h / 2 + h * 78.5 / 86,
     );
+    final right = Offset(c.dx - w / 2 + w * 93.9 / 96, left.dy);
+    // Centroid of the triangle; the loop circles around it.
+    final g = Offset(
+      (top.dx + left.dx + right.dx) / 3,
+      (top.dy + left.dy + right.dy) / 3,
+    );
+    final r =
+        [top, left, right].map((v) => (v - g).distance).reduce(math.max) + 14;
+    final loop = _ellipse(g, r, r, turns: 1.05);
+    final p = _seg(t, 0.1, 0.55);
+    final gone = _seg(t, 0.55, 0.7);
+    return [
+      if (t < 0.7)
+        _shape(
+          _Kind.triangle,
+          c,
+          size: size,
+          scale: 1 + 0.3 * gone,
+          opacity: 1 - gone,
+        ),
+      _trace(
+        loop,
+        color: const Color(0xFFF2AC32),
+        progress: p,
+        opacity: 1 - gone,
+      ),
+      _hand(_along(loop, p), opacity: t > 0.08 && t < 0.6 ? 1 : 0),
+    ];
+  },
+);
 
 TutorialDemo rectangleDemo() => TutorialDemo(
-      ms: 5000,
-      end: 0.77,
-      captionKey: (_) => 'tutorial_rectangle',
-      stage: (t) {
-        const a = Offset(76, 48);
-        const b = Offset(164, 106);
-        final p = _seg(t, 0.1, 0.4);
-        final q = _seg(t, 0.4, 0.75);
-        Widget rect() => _shape(_Kind.rectangle, _mid, size: 100);
-        Widget half(bool positive) {
-          final d = (b - a) / (b - a).distance;
-          final n = Offset(-d.dy, d.dx) * (positive ? 1 : -1);
-          return Positioned.fill(
-            child: Transform.translate(
-              offset: n * (16 * q) + Offset(0, 36 * q * q),
-              child: Opacity(
-                opacity: 1 - q,
-                child: ClipPath(
-                  clipper: _HalfClipper(a, b, positive),
-                  child: Stack(children: [rect()]),
-                ),
-              ),
+  ms: 5000,
+  end: 0.77,
+  captionKey: (_) => 'tutorial_rectangle',
+  stage: (t) {
+    const a = Offset(76, 48);
+    const b = Offset(164, 106);
+    final p = _seg(t, 0.1, 0.4);
+    final q = _seg(t, 0.4, 0.75);
+    Widget rect() => _shape(_Kind.rectangle, _mid, size: 100);
+    Widget half(bool positive) {
+      final d = (b - a) / (b - a).distance;
+      final n = Offset(-d.dy, d.dx) * (positive ? 1 : -1);
+      return Positioned.fill(
+        child: Transform.translate(
+          offset: n * (16 * q) + Offset(0, 36 * q * q),
+          child: Opacity(
+            opacity: 1 - q,
+            child: ClipPath(
+              clipper: _HalfClipper(a, b, positive),
+              child: Stack(children: [rect()]),
             ),
-          );
-        }
+          ),
+        ),
+      );
+    }
 
-        return [
-          if (t < 0.4) rect(),
-          if (t >= 0.4 && t < 0.75) ...[half(true), half(false)],
-          if (t < 0.75)
-            _trace([a, b], color: Colors.black87, progress: p, opacity: 1 - q),
-          _hand(Offset.lerp(a, b, p)!, opacity: t > 0.08 && t < 0.45 ? 1 : 0),
-        ];
-      },
-    );
+    return [
+      if (t < 0.4) rect(),
+      if (t >= 0.4 && t < 0.75) ...[half(true), half(false)],
+      if (t < 0.75)
+        _trace([a, b], color: Colors.black87, progress: p, opacity: 1 - q),
+      _hand(Offset.lerp(a, b, p)!, opacity: t > 0.08 && t < 0.45 ? 1 : 0),
+    ];
+  },
+);
 
 TutorialDemo pentagonDemo() => TutorialDemo(
-      ms: 6000,
-      end: 0.65,
-      captionKey: (_) => 'tutorial_pentagon',
-      stage: (t) {
-        // First tick is the long-press start, then one per second.
-        const ticks = [0.18, 0.347, 0.513];
-        final hp = 3 - ticks.where((a) => t >= a).length;
-        final holding = t >= 0.18 && t < 0.513;
-        final pop = _seg(t, 0.513, 0.63);
-        final touching = t >= 0.08 && t < 0.55;
-        return [
-          if (t < 0.63)
-            _shape(
-              _Kind.pentagon,
-              _mid,
-              size: 80,
-              hp: hp,
-              angle: holding ? math.sin(t * 6 * 45) * 0.07 : 0,
-              scale: 1 + 0.4 * pop,
-              opacity: 1 - pop,
-            ),
-          _hand(
-            _mid + const Offset(0, 6),
-            press: touching ? 1 : 0,
-            opacity: touching ? 1 : 0,
-          ),
-        ];
-      },
-    );
+  ms: 6000,
+  end: 0.65,
+  captionKey: (_) => 'tutorial_pentagon',
+  stage: (t) {
+    // First tick is the long-press start, then one per second.
+    const ticks = [0.18, 0.347, 0.513];
+    final hp = 3 - ticks.where((a) => t >= a).length;
+    final holding = t >= 0.18 && t < 0.513;
+    final pop = _seg(t, 0.513, 0.63);
+    final touching = t >= 0.08 && t < 0.55;
+    return [
+      if (t < 0.63)
+        _shape(
+          _Kind.pentagon,
+          _mid,
+          size: 80,
+          hp: hp,
+          angle: holding ? math.sin(t * 6 * 45) * 0.07 : 0,
+          scale: 1 + 0.4 * pop,
+          opacity: 1 - pop,
+        ),
+      _hand(
+        _mid + const Offset(0, 6),
+        press: touching ? 1 : 0,
+        opacity: touching ? 1 : 0,
+      ),
+    ];
+  },
+);
 
 TutorialDemo hexagonDemo() => TutorialDemo(
-      ms: 7000,
-      end: 0.8,
-      captionKey: (_) => 'tutorial_hexagon',
-      stage: (t) {
-        // Pull to one side a little, let go (shrinks back, HP restores), then
-        // pull all the way in one drag. d is how far the finger has pulled (0..1).
-        // The hexagon sits left of centre so the pull has room on the right.
-        const hc = Offset(90, 75);
-        final double d;
-        final double s;
-        if (t < 0.05) {
-          d = 0;
-          s = 1;
-        } else if (t < 0.2) {
-          d = 0.77 * _seg(t, 0.05, 0.2);
-          s = 1 + 0.65 * d;
-        } else if (t < 0.32) {
-          d = 0;
-          s = 1.5 - 0.5 * _seg(t, 0.2, 0.32);
-        } else if (t < 0.4) {
-          d = 0;
-          s = 1;
-        } else {
-          d = _seg(t, 0.4, 0.65);
-          s = 1 + 0.65 * d;
-        }
-        final hp = 3 - ((s - 1) / 0.2).floor().clamp(0, 3).toInt();
-        final dragging = (t >= 0.05 && t < 0.2) || (t >= 0.4 && t < 0.65);
-        final pop = _seg(t, 0.65, 0.78);
-        final grab = Offset(hc.dx + 25, hc.dy);
-        final tip = Offset(grab.dx + 80 * d, grab.dy);
-        const pull = Color(0xFF398A63);
-        return [
-          if (t < 0.78)
-            _shape(
-              _Kind.hexagon,
-              hc,
-              size: 70,
-              hp: hp,
-              scale: s * (1 + 0.15 * pop),
-              opacity: 1 - pop,
-            ),
-          // "-----" line from the grab point to the finger, with an arrow head.
-          if (dragging && d > 0.02) ...[
-            _trace([grab, tip], color: pull, width: 4),
-            _trace(
-              [tip + const Offset(-9, -7), tip, tip + const Offset(-9, 7)],
-              color: pull,
-              width: 4,
-            ),
-          ],
-          _hand(tip, press: 1, opacity: dragging ? 1 : 0),
-        ];
-      },
-    );
+  ms: 7000,
+  end: 0.8,
+  captionKey: (_) => 'tutorial_hexagon',
+  stage: (t) {
+    // Pull to one side a little, let go (shrinks back, HP restores), then
+    // pull all the way in one drag. d is how far the finger has pulled (0..1).
+    // The hexagon sits left of centre so the pull has room on the right.
+    const hc = Offset(90, 75);
+    final double d;
+    final double s;
+    if (t < 0.05) {
+      d = 0;
+      s = 1;
+    } else if (t < 0.2) {
+      d = 0.77 * _seg(t, 0.05, 0.2);
+      s = 1 + 0.65 * d;
+    } else if (t < 0.32) {
+      d = 0;
+      s = 1.5 - 0.5 * _seg(t, 0.2, 0.32);
+    } else if (t < 0.4) {
+      d = 0;
+      s = 1;
+    } else {
+      d = _seg(t, 0.4, 0.65);
+      s = 1 + 0.65 * d;
+    }
+    final hp = 3 - ((s - 1) / 0.2).floor().clamp(0, 3).toInt();
+    final dragging = (t >= 0.05 && t < 0.2) || (t >= 0.4 && t < 0.65);
+    final pop = _seg(t, 0.65, 0.78);
+    final grab = Offset(hc.dx + 25, hc.dy);
+    final tip = Offset(grab.dx + 80 * d, grab.dy);
+    const pull = Color(0xFF398A63);
+    return [
+      if (t < 0.78)
+        _shape(
+          _Kind.hexagon,
+          hc,
+          size: 70,
+          hp: hp,
+          scale: s * (1 + 0.15 * pop),
+          opacity: 1 - pop,
+        ),
+      // "-----" line from the grab point to the finger, with an arrow head.
+      if (dragging && d > 0.02) ...[
+        _trace([grab, tip], color: pull, width: 4),
+        _trace(
+          [tip + const Offset(-9, -7), tip, tip + const Offset(-9, 7)],
+          color: pull,
+          width: 4,
+        ),
+      ],
+      _hand(tip, press: 1, opacity: dragging ? 1 : 0),
+    ];
+  },
+);
 
 TutorialDemo darkDemo() => TutorialDemo(
-      ms: 4000,
-      end: 0.8,
-      captionKey: (_) => 'tutorial_dark',
-      stage: (t) {
-        final hit = t >= 0.3 && t < 0.6;
-        return [
-          ..._shaken(t, 0.3, 4000, [
-            ..._bar(
-              t < 0.3 ? 0.8 : 0.0,
-              flash: hit,
-            ),
-            _shape(
-              _Kind.circle,
-              _mid + const Offset(0, 14),
-              size: 64,
-              dark: true,
-            ),
-          ]),
-          _hand(
-            _mid + const Offset(0, 14),
-            press: _pulse(t, const [0.3]),
-            opacity: t > 0.12 && t < 0.5 ? 1 : 0,
-          ),
-        ];
-      },
-    );
+  ms: 4000,
+  end: 0.8,
+  captionKey: (_) => 'tutorial_dark',
+  stage: (t) {
+    final hit = t >= 0.3 && t < 0.6;
+    return [
+      ..._shaken(t, 0.3, 4000, [
+        ..._bar(t < 0.3 ? 0.8 : 0.0, flash: hit),
+        _shape(_Kind.circle, _mid + const Offset(0, 14), size: 64, dark: true),
+      ]),
+      _hand(
+        _mid + const Offset(0, 14),
+        press: _pulse(t, const [0.3]),
+        opacity: t > 0.12 && t < 0.5 ? 1 : 0,
+      ),
+    ];
+  },
+);
 
 // ---------------------------------------------------------------------------
 // movement
@@ -821,65 +811,89 @@ List<TutorialDemo> movementDemos() {
   Widget dot(Offset p, {double scale = 1, double opacity = 1}) =>
       _shape(_Kind.circle, p, size: 40, scale: scale, opacity: opacity);
 
-  TutorialDemo demo(String key, int ms, List<Widget> Function(double t) stage,
-          {double end = 1.0}) =>
-      TutorialDemo(ms: ms, end: end, captionKey: (_) => key, stage: stage);
+  TutorialDemo demo(
+    String key,
+    int ms,
+    List<Widget> Function(double t) stage, {
+    double end = 1.0,
+  }) => TutorialDemo(ms: ms, end: end, captionKey: (_) => key, stage: stage);
 
   return [
     // Z: a straight leg to the point, stops there.
-    demo('tutorial_move_line', 5000, (t) => [
-          _guide(const [a, c]),
-          dot(_along(const [a, c], _seg(t, 0.1, 0.9))),
-        ], end: 0.9),
+    demo(
+      'tutorial_move_line',
+      5000,
+      (t) => [
+        _guide(const [a, c]),
+        dot(_along(const [a, c], _seg(t, 0.1, 0.9))),
+      ],
+      end: 0.9,
+    ),
     // Z + Repeat: after the last leg it returns to the spawn point and loops.
-    demo('tutorial_move_repeat', 9000, (t) => [
-          _guide(loop),
-          dot(_along(loop, (t * 2) % 1)),
-        ]),
+    demo(
+      'tutorial_move_repeat',
+      9000,
+      (t) => [_guide(loop), dot(_along(loop, (t * 2) % 1))],
+    ),
     // Z + Back: retraces the path leg by leg.
-    demo('tutorial_move_back', 9000, (t) => [
-          _guide(route),
-          dot(_along(route, _tri(t * 2))),
-        ]),
+    demo(
+      'tutorial_move_back',
+      9000,
+      (t) => [_guide(route), dot(_along(route, _tri(t * 2)))],
+    ),
     // L: endless back and forth between two points.
-    demo('tutorial_move_shuttle', 6000, (t) => [
-          _guide(const [left, right]),
-          dot(_along(const [left, right], _tri(t * 2))),
-        ]),
+    demo(
+      'tutorial_move_shuttle',
+      6000,
+      (t) => [
+        _guide(const [left, right]),
+        dot(_along(const [left, right], _tri(t * 2))),
+      ],
+    ),
     // B: bounces off the play-area walls.
-    demo('tutorial_move_bounce', 6000, (t) => [
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.black26, width: 2),
-                ),
+    demo(
+      'tutorial_move_bounce',
+      6000,
+      (t) => [
+        Positioned.fill(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.black26, width: 2),
               ),
             ),
           ),
-          dot(Offset(40 + 160 * _tri(t * 2 + 0.1), 40 + 70 * _tri(t * 3 + 0.3))),
-        ]),
+        ),
+        dot(Offset(40 + 160 * _tri(t * 2 + 0.1), 40 + 70 * _tri(t * 3 + 0.3))),
+      ],
+    ),
     // C: orbits around the spawn point, starting at its right side.
-    demo('tutorial_move_orbit', 8000, (t) => [
-          _guide(_ellipse(const Offset(120, 75), 45, 45, n: 60, start: 0)),
-          Positioned(
-            left: 117,
-            top: 72,
-            child: Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                color: Colors.black38,
-                shape: BoxShape.circle,
-              ),
+    demo(
+      'tutorial_move_orbit',
+      8000,
+      (t) => [
+        _guide(_ellipse(const Offset(120, 75), 45, 45, n: 60, start: 0)),
+        Positioned(
+          left: 117,
+          top: 72,
+          child: Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: Colors.black38,
+              shape: BoxShape.circle,
             ),
           ),
-          dot(Offset(
+        ),
+        dot(
+          Offset(
             120 + 45 * math.cos(4 * math.pi * t),
             75 + 45 * math.sin(4 * math.pi * t),
-          )),
-        ]),
+          ),
+        ),
+      ],
+    ),
     // M: pops in at the spawn point, then moves in a straight line.
     demo('tutorial_move_drop', 4000, (t) {
       const top = Offset(120, 28);
@@ -908,9 +922,11 @@ List<TutorialDemo> movementDemos() {
       ];
     }, end: 0.95),
     // D: blinks in place (2s visible, 1s hidden), two cycles.
-    demo('tutorial_move_blink', 6000, (t) => [
-          dot(_mid, opacity: _blink((t * 2) % 1, 2 / 3)),
-        ]),
+    demo(
+      'tutorial_move_blink',
+      6000,
+      (t) => [dot(_mid, opacity: _blink((t * 2) % 1, 2 / 3))],
+    ),
     // DR: like D, but each new cycle starts at a random spot.
     demo('tutorial_move_blink_random', 9000, (t) {
       const spots = [Offset(60, 50), Offset(180, 60), Offset(110, 110)];
@@ -918,26 +934,37 @@ List<TutorialDemo> movementDemos() {
       return [dot(spots[k], opacity: _blink((t * 3) % 1, 2 / 3))];
     }),
     // Wait n: visible at the spawn point, starts moving after n seconds.
-    demo('tutorial_move_wait', 6000, (t) => [
-          _guide(const [left, right]),
-          dot(Offset.lerp(left, right, _seg(t, 0.45, 0.9))!),
-          if (t < 0.45)
-            Positioned(
-              left: 31,
-              top: 20,
-              width: 18,
-              height: 26,
-              child: CustomPaint(painter: _HourglassPainter(_seg(t, 0.05, 0.45))),
-            ),
-        ], end: 0.9),
+    demo(
+      'tutorial_move_wait',
+      6000,
+      (t) => [
+        _guide(const [left, right]),
+        dot(Offset.lerp(left, right, _seg(t, 0.45, 0.9))!),
+        if (t < 0.45)
+          Positioned(
+            left: 31,
+            top: 20,
+            width: 18,
+            height: 26,
+            child: CustomPaint(painter: _HourglassPainter(_seg(t, 0.05, 0.45))),
+          ),
+      ],
+      end: 0.9,
+    ),
     // Disappear(n): fades out after n seconds and leaves, no penalty.
-    demo('tutorial_move_vanish', 5000, (t) => [
-          dot(_mid, opacity: 1 - _seg(t, 0.55, 0.8)),
-        ], end: 0.8),
+    demo(
+      'tutorial_move_vanish',
+      5000,
+      (t) => [dot(_mid, opacity: 1 - _seg(t, 0.55, 0.8))],
+      end: 0.8,
+    ),
     // S(start,end,sec): linear size change.
-    demo('tutorial_move_size', 4000, (t) => [
-          dot(_mid, scale: 0.6 + _seg(t, 0.1, 0.9)),
-        ], end: 0.9),
+    demo(
+      'tutorial_move_size',
+      4000,
+      (t) => [dot(_mid, scale: 0.6 + _seg(t, 0.1, 0.9))],
+      end: 0.9,
+    ),
   ];
 }
 
@@ -949,62 +976,62 @@ const _timerShape = Offset(_stageW / 2, 96);
 
 /// Bar intro, then the ring runs out: the shape explodes and the bar loses time.
 TutorialDemo timerFailDemo() => TutorialDemo(
-      ms: 9000,
-      end: 0.95,
-      captionKey: (t) => t < 0.15
-          ? 'tutorial_timer_bar'
-          : t < 0.7
-              ? 'tutorial_timer_ring'
-              : 'tutorial_timer_fail',
-      stage: (t) {
-        final ratio = 1 - _seg(t, 0.15, 0.7);
-        final boom = _seg(t, 0.7, 0.82);
-        return [
-          ..._bar(
-            0.8 - 0.15 * _seg(t, 0.7, 0.78),
-            note: t >= 0.7 && t < 0.95 ? '-3' : null,
-            flash: t >= 0.7 && t < 0.88,
-          ),
-          if (t < 0.7) ...[
-            _shape(_Kind.circle, _timerShape, size: 60, hp: 1),
-            _ring(_timerShape, 60, ratio),
-          ],
-          if (t >= 0.7 && t < 0.82)
-            _ring(_timerShape, 60 + 90 * boom, 1, opacity: 1 - boom, color: _red),
-        ];
-      },
-    );
+  ms: 9000,
+  end: 0.95,
+  captionKey: (t) => t < 0.15
+      ? 'tutorial_timer_bar'
+      : t < 0.7
+      ? 'tutorial_timer_ring'
+      : 'tutorial_timer_fail',
+  stage: (t) {
+    final ratio = 1 - _seg(t, 0.15, 0.7);
+    final boom = _seg(t, 0.7, 0.82);
+    return [
+      ..._bar(
+        0.8 - 0.15 * _seg(t, 0.7, 0.78),
+        note: t >= 0.7 && t < 0.95 ? '-3' : null,
+        flash: t >= 0.7 && t < 0.88,
+      ),
+      if (t < 0.7) ...[
+        _shape(_Kind.circle, _timerShape, size: 60, hp: 1),
+        _ring(_timerShape, 60, ratio),
+      ],
+      if (t >= 0.7 && t < 0.82)
+        _ring(_timerShape, 60 + 90 * boom, 1, opacity: 1 - boom, color: _red),
+    ];
+  },
+);
 
 /// The shape is tapped away before its ring runs out.
 TutorialDemo timerClearDemo() => TutorialDemo(
-      ms: 6000,
-      end: 0.9,
-      captionKey: (_) => 'tutorial_timer_clear',
-      stage: (t) {
-        final pop = _seg(t, 0.5, 0.62);
-        return [
-          ..._bar(
-            0.8 + 0.05 * _seg(t, 0.5, 0.6),
-            note: t >= 0.5 && t < 0.9 ? '+1' : null,
-          ),
-          if (t < 0.62)
-            _shape(
-              _Kind.circle,
-              _timerShape,
-              size: 60,
-              hp: t < 0.5 ? 1 : 0,
-              scale: 1 + 0.4 * pop,
-              opacity: 1 - pop,
-            ),
-          if (t < 0.5) _ring(_timerShape, 60, 1 - 0.65 * _seg(t, 0, 0.45)),
-          _hand(
-            _timerShape,
-            press: _pulse(t, const [0.5]),
-            opacity: t > 0.35 && t < 0.62 ? 1 : 0,
-          ),
-        ];
-      },
-    );
+  ms: 6000,
+  end: 0.9,
+  captionKey: (_) => 'tutorial_timer_clear',
+  stage: (t) {
+    final pop = _seg(t, 0.5, 0.62);
+    return [
+      ..._bar(
+        0.8 + 0.05 * _seg(t, 0.5, 0.6),
+        note: t >= 0.5 && t < 0.9 ? '+1' : null,
+      ),
+      if (t < 0.62)
+        _shape(
+          _Kind.circle,
+          _timerShape,
+          size: 60,
+          hp: t < 0.5 ? 1 : 0,
+          scale: 1 + 0.4 * pop,
+          opacity: 1 - pop,
+        ),
+      if (t < 0.5) _ring(_timerShape, 60, 1 - 0.65 * _seg(t, 0, 0.45)),
+      _hand(
+        _timerShape,
+        press: _pulse(t, const [0.5]),
+        opacity: t > 0.35 && t < 0.62 ? 1 : 0,
+      ),
+    ];
+  },
+);
 
 // ---------------------------------------------------------------------------
 // order
@@ -1015,73 +1042,80 @@ const _orderNum = [7, 13, 3];
 
 /// Taps 7 although 3 is still there: forbidden hit, the bar loses time.
 TutorialDemo orderWrongDemo() => TutorialDemo(
-      ms: 6000,
-      end: 0.8,
-      captionKey: (_) => 'tutorial_order_wrong',
-      stage: (t) => [
-        ..._shaken(t, 0.3, 6000, [
-          ..._bar(
-            0.8 - 0.15 * _seg(t, 0.3, 0.4),
-            note: t >= 0.3 && t < 0.8 ? '-3' : null,
-            flash: t >= 0.3 && t < 0.6,
-          ),
-          for (var i = 0; i < 3; i++)
-            _shape(_Kind.circle, _orderPos[i], size: 56, hp: 1, badge: _orderNum[i]),
-        ]),
-        _hand(
-          _orderPos[0],
-          press: _pulse(t, const [0.3]),
-          opacity: t > 0.12 && t < 0.5 ? 1 : 0,
+  ms: 6000,
+  end: 0.8,
+  captionKey: (_) => 'tutorial_order_wrong',
+  stage: (t) => [
+    ..._shaken(t, 0.3, 6000, [
+      ..._bar(
+        0.8 - 0.15 * _seg(t, 0.3, 0.4),
+        note: t >= 0.3 && t < 0.8 ? '-3' : null,
+        flash: t >= 0.3 && t < 0.6,
+      ),
+      for (var i = 0; i < 3; i++)
+        _shape(
+          _Kind.circle,
+          _orderPos[i],
+          size: 56,
+          hp: 1,
+          badge: _orderNum[i],
         ),
-      ],
-    );
+    ]),
+    _hand(
+      _orderPos[0],
+      press: _pulse(t, const [0.3]),
+      opacity: t > 0.12 && t < 0.5 ? 1 : 0,
+    ),
+  ],
+);
 
 /// Taps 3, 7, 13 (smallest first) and each one pops.
 TutorialDemo orderRightDemo() => TutorialDemo(
-      ms: 8000,
-      end: 0.88,
-      captionKey: (_) => 'tutorial_order_right',
-      stage: (t) {
-        const taps = [0.2, 0.5, 0.78];
-        // Circle index tapped 1st, 2nd, 3rd (numbers 3, 7, 13).
-        const order = [2, 0, 1];
-        double popAt(int i) => taps[order.indexOf(i)];
-        final tip = _keys(t, [
-          (0.05, _orderPos[2]),
-          (0.25, _orderPos[2]),
-          (0.4, _orderPos[0]),
-          (0.55, _orderPos[0]),
-          (0.65, _orderPos[1]),
-          (0.82, _orderPos[1]),
-        ]);
-        return [
-          ..._bar(0.8),
-          for (var i = 0; i < 3; i++)
-            if (t < popAt(i) + 0.1)
-              _shape(
-                _Kind.circle,
-                _orderPos[i],
-                size: 56,
-                hp: t < popAt(i) ? 1 : 0,
-                badge: _orderNum[i],
-                scale: 1 + 0.4 * _seg(t, popAt(i), popAt(i) + 0.1),
-                opacity: 1 - _seg(t, popAt(i), popAt(i) + 0.1),
-              ),
-          _hand(
-            tip,
-            press: _pulse(t, taps),
-            opacity: t > 0.05 && t < 0.85 ? 1 : 0,
+  ms: 8000,
+  end: 0.88,
+  captionKey: (_) => 'tutorial_order_right',
+  stage: (t) {
+    const taps = [0.2, 0.5, 0.78];
+    // Circle index tapped 1st, 2nd, 3rd (numbers 3, 7, 13).
+    const order = [2, 0, 1];
+    double popAt(int i) => taps[order.indexOf(i)];
+    final tip = _keys(t, [
+      (0.05, _orderPos[2]),
+      (0.25, _orderPos[2]),
+      (0.4, _orderPos[0]),
+      (0.55, _orderPos[0]),
+      (0.65, _orderPos[1]),
+      (0.82, _orderPos[1]),
+    ]);
+    return [
+      ..._bar(0.8),
+      for (var i = 0; i < 3; i++)
+        if (t < popAt(i) + 0.1)
+          _shape(
+            _Kind.circle,
+            _orderPos[i],
+            size: 56,
+            hp: t < popAt(i) ? 1 : 0,
+            badge: _orderNum[i],
+            scale: 1 + 0.4 * _seg(t, popAt(i), popAt(i) + 0.1),
+            opacity: 1 - _seg(t, popAt(i), popAt(i) + 0.1),
           ),
-        ];
-      },
-    );
+      _hand(tip, press: _pulse(t, taps), opacity: t > 0.05 && t < 0.85 ? 1 : 0),
+    ];
+  },
+);
 
 // ---------------------------------------------------------------------------
 // demo lists, one per tutorial tab (shown one at a time)
 // ---------------------------------------------------------------------------
 
-List<TutorialDemo> shapeDemos() =>
-    [circleDemo(), triangleDemo(), rectangleDemo(), pentagonDemo(), hexagonDemo()];
+List<TutorialDemo> shapeDemos() => [
+  circleDemo(),
+  triangleDemo(),
+  rectangleDemo(),
+  pentagonDemo(),
+  hexagonDemo(),
+];
 
 List<TutorialDemo> darkDemos() => [darkDemo()];
 

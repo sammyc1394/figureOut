@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:figureout/src/config/config.dart';
@@ -22,8 +21,16 @@ class PauseOverlayWidget extends StatelessWidget {
   static const _w = 311.0;
   static const _h = 113.947;
 
-  Widget _icon(String name, double left, double top, double w, double h,
-      double ox, double oy, VoidCallback onTap) {
+  Widget _icon(
+    String name,
+    double left,
+    double top,
+    double w,
+    double h,
+    double ox,
+    double oy,
+    VoidCallback onTap,
+  ) {
     const pad = 8.0;
     return Positioned(
       left: left - pad,
@@ -107,7 +114,8 @@ class PauseOverlayWidget extends StatelessWidget {
                                           left: -1.01,
                                           top: -1.19,
                                           child: SvgPicture.asset(
-                                              '${_dir}Result_next_pill.svg'),
+                                            '${_dir}Result_next_pill.svg',
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -128,10 +136,26 @@ class PauseOverlayWidget extends StatelessWidget {
                         ),
 
                         // 나가기 / 다시하기
-                        _icon('Result_exit', 24.38, 40.07, 31.947, 33.794,
-                            -1.95, -3.48, onMenu),
-                        _icon('Result_replay', 252.78, 40.07, 31.895, 33.794,
-                            -2.87, -3.0, onRetry),
+                        _icon(
+                          'Result_exit',
+                          24.38,
+                          40.07,
+                          31.947,
+                          33.794,
+                          -1.95,
+                          -3.48,
+                          onMenu,
+                        ),
+                        _icon(
+                          'Result_replay',
+                          252.78,
+                          40.07,
+                          31.895,
+                          33.794,
+                          -2.87,
+                          -3.0,
+                          onRetry,
+                        ),
                       ],
                     ),
                   ),

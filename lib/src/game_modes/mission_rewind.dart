@@ -251,7 +251,8 @@ class _RewindShape {
     }
     final savedOrbitAngle = orbitAngle;
     if (savedOrbitAngle != null) {
-      shape.children.whereType<OrbitingComponent>().firstOrNull?.angle = savedOrbitAngle;
+      shape.children.whereType<OrbitingComponent>().firstOrNull?.angle =
+          savedOrbitAngle;
     }
     if (shape is HexagonShape) shape.restoreStretch(scale.x, health);
   }

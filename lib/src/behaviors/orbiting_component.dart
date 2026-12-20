@@ -4,20 +4,20 @@ import 'package:flame/components.dart';
 class OrbitingComponent extends Component with HasGameReference {
   final PositionComponent target;
   final Vector2 center;
-  final double radiusX;      // 가로 반지름
-  final double radiusY;      // 세로 반지름
+  final double radiusX; // 가로 반지름
+  final double radiusY; // 세로 반지름
   final double angularSpeed; // radian/sec
   double angle = 0;
 
-  bool _paused=false;
+  bool _paused = false;
 
   OrbitingComponent({
     required this.target,
     required this.center,
     required this.radiusX,
-    double? radiusYParam,     // null 이면 원 궤도로 사용
+    double? radiusYParam, // null 이면 원 궤도로 사용
     required this.angularSpeed,
-  }): radiusY = radiusYParam ?? radiusX;
+  }) : radiusY = radiusYParam ?? radiusX;
 
   @override
   Future<void> onLoad() async {
@@ -30,7 +30,7 @@ class OrbitingComponent extends Component with HasGameReference {
 
   @override
   void update(double dt) {
-    if(_paused) return;
+    if (_paused) return;
     super.update(dt);
     angle += angularSpeed * dt;
     final x = center.x + radiusX * math.cos(angle);

@@ -30,8 +30,8 @@ class EncircleSliceEffect extends PositionComponent {
     required Vector2 size,
     Offset? pivot,
     double initialAngle = 0.0,
-  })  : _initialAngle = initialAngle,
-        super(size: size) {
+  }) : _initialAngle = initialAngle,
+       super(size: size) {
     if (pivot != null) {
       _cx = pivot.dx;
       _cy = pivot.dy;
@@ -54,15 +54,17 @@ class EncircleSliceEffect extends PositionComponent {
     final elapsed = _elapsed;
     final at = position + Vector2(_cx, _cy);
     final effectSize = size.clone();
-    return () => EncircleSliceEffect(
-      basePath: basePath,
-      color: color,
-      position: at.clone(),
-      size: effectSize.clone(),
-      pivot: Offset(_cx, _cy),
-      initialAngle: _initialAngle,
-    ).._elapsed = elapsed
-      .._playOnMount = false;
+    return () =>
+        EncircleSliceEffect(
+            basePath: basePath,
+            color: color,
+            position: at.clone(),
+            size: effectSize.clone(),
+            pivot: Offset(_cx, _cy),
+            initialAngle: _initialAngle,
+          )
+          .._elapsed = elapsed
+          .._playOnMount = false;
   }
 
   @override
@@ -113,7 +115,8 @@ class EncircleSliceEffect extends PositionComponent {
       // of pillHalfWMax) so the fragment always starts as a near-round blob:
       // width ≈ height * 1.0~1.2, regardless of how pillHalfWMax is tuned.
       const double startWidthToHeightRatio = 1.1;
-      final double startLen = (pillHalfH * startWidthToHeightRatio) / pillHalfWMax;
+      final double startLen =
+          (pillHalfH * startWidthToHeightRatio) / pillHalfWMax;
 
       // Half-length factor: startLen → 1.0x (0~growEnd, ease-out),
       // 1.0x → startLen (growEnd~100%, ease-in: slow start, fast finish).
@@ -152,7 +155,11 @@ class EncircleSliceEffect extends PositionComponent {
       paint.color = color.withOpacity(opacity);
 
       final pillRRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: pillHalfW * 2, height: pillHalfH * 2),
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: pillHalfW * 2,
+          height: pillHalfH * 2,
+        ),
         Radius.circular(min(pillHalfH, pillHalfW)),
       );
 

@@ -46,8 +46,10 @@ final ValueNotifier<int> localeRevisionNotifier = ValueNotifier<int>(0);
 // 불리는지와 무관하게(네비게이션/라우터 캐싱 여부와 무관하게) 곧바로 알림을 보낸다.
 // 그래서 ThemeModeScope.of(context)를 호출한 화면은 다크모드든 언어든 값이 바뀌는
 // 즉시 다시 그려진다.
-final Listenable appUiRevisionListenable =
-    Listenable.merge([isDarkModeNotifier, localeRevisionNotifier]);
+final Listenable appUiRevisionListenable = Listenable.merge([
+  isDarkModeNotifier,
+  localeRevisionNotifier,
+]);
 
 class ThemeModeScope extends InheritedNotifier<Listenable> {
   const ThemeModeScope({

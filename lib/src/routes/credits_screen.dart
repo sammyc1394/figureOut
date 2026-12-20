@@ -26,7 +26,9 @@ const List<_CreditGroup> _creditGroups = [
   _CreditGroup('UIUX Designer', ['Shin Park', 'Sharon']),
   _CreditGroup('QA Tester', ['YC', 'SJ']),
   _CreditGroup('Localization Manager', ['Mary', 'Carol', 'Ann', 'Edward']),
-  _CreditGroup('Special Thanks', ['Toronto Korean Developers'], pluralizeLabel: false),
+  _CreditGroup('Special Thanks', [
+    'Toronto Korean Developers',
+  ], pluralizeLabel: false),
 ];
 
 class CreditsScreen extends StatelessWidget {
@@ -58,7 +60,7 @@ class CreditsScreen extends StatelessWidget {
                   Icon(
                     Icons.groups_rounded,
                     size: 30,
-                    color: isDarkMode ? Colors.white : Colors.black,
+                    color: isDarkMode ? Colors.white : appInkColor,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -67,7 +69,7 @@ class CreditsScreen extends StatelessWidget {
                       fontFamily: appFontFamily,
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: isDarkMode ? Colors.white : Colors.black,
+                      color: isDarkMode ? Colors.white : appInkColor,
                     ),
                   ),
                 ],
@@ -75,9 +77,13 @@ class CreditsScreen extends StatelessWidget {
             ),
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
                 itemCount: _creditGroups.length,
-                separatorBuilder: (_, __) => Divider(color: dividerColor, height: 1),
+                separatorBuilder: (_, __) =>
+                    Divider(color: dividerColor, height: 1),
                 itemBuilder: (context, index) {
                   final group = _creditGroups[index];
                   return Padding(

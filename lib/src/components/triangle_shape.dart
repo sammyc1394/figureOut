@@ -2,7 +2,8 @@ import 'package:figureout/src/components/user_removable.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
 import 'package:figureout/src/config/config.dart';
-import 'package:figureout/src/functions/gesture_geometry.dart' show isPointInPolygon;
+import 'package:figureout/src/functions/gesture_geometry.dart'
+    show isPointInPolygon;
 import 'package:figureout/src/game_modes/one_second_game.dart';
 import 'package:flame/cache.dart';
 import 'package:flame/components.dart';
@@ -58,12 +59,12 @@ class TriangleShape extends PositionComponent
   }
 
   TextPaint _orderTextPaint() => TextPaint(
-        style: shapeNumberStyle.copyWith(
-          fontFamily: appFontFamily,
-          fontSize: 16,
-          color: Colors.black.withValues(alpha: _blinkAlpha),
-        ),
-      );
+    style: shapeNumberStyle.copyWith(
+      fontFamily: appFontFamily,
+      fontSize: 16,
+      color: Colors.black.withValues(alpha: _blinkAlpha),
+    ),
+  );
 
   static Vector2 get defaultSize => Vector2(70 * 284 / 251, 70);
 
@@ -93,16 +94,14 @@ class TriangleShape extends PositionComponent
     this.order,
     this.blendMode = BlendMode.srcOver,
   }) : super(
-          position: position,
-          size: customSize ?? defaultSize,
-          anchor: Anchor.center,
-        );
+         position: position,
+         size: customSize ?? defaultSize,
+         anchor: Anchor.center,
+       );
 
   // The effects still rotate and expand around the triangle's centroid.
-  Offset get _effectPivot => Offset(
-        size.x / 2,
-        size.y * (3.5 + 78.5 * 2) / (86 * 3),
-      );
+  Offset get _effectPivot =>
+      Offset(size.x / 2, size.y * (3.5 + 78.5 * 2) / (86 * 3));
 
   @override
   Future<void> onLoad() async {
@@ -153,11 +152,18 @@ class TriangleShape extends PositionComponent
   // Values derived from size; cached instead of recomputed every frame.
   void _rebuildGeometry() {
     _outlinePath = _buildTrianglePath(size.toSize());
-    _outlineLength =
-        _outlinePath.computeMetrics().fold(0.0, (sum, m) => sum + m.length);
-    _wobblePath = ShapePathUtils.wobble(_outlinePath, amplitude: size.x * 0.009);
-    _hpTextComponent?.position =
-        Vector2(size.x / 2, size.y * (3.5 + 78.5 * 2) / (86 * 3));
+    _outlineLength = _outlinePath.computeMetrics().fold(
+      0.0,
+      (sum, m) => sum + m.length,
+    );
+    _wobblePath = ShapePathUtils.wobble(
+      _outlinePath,
+      amplitude: size.x * 0.009,
+    );
+    _hpTextComponent?.position = Vector2(
+      size.x / 2,
+      size.y * (3.5 + 78.5 * 2) / (86 * 3),
+    );
     final badge = _orderBadge;
     if (badge != null) {
       final badgeSize = size.x * _badgeSizeRatio;
@@ -253,8 +259,7 @@ class TriangleShape extends PositionComponent
 
   bool get _attackTimeHalfLeft {
     if ((attackTime ?? 0) <= 0) return false;
-    final ratio =
-        ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
+    final ratio = ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
     return ratio <= 0.2;
   }
 
@@ -262,7 +267,7 @@ class TriangleShape extends PositionComponent
   bool containsLocalPoint(Vector2 point) {
     final pts = [
       Vector2(size.x * (48.0 / 96.0), size.y * (3.5 / 86.0)),
-      Vector2(size.x * (2.1 / 96.0),  size.y * (78.5 / 86.0)),
+      Vector2(size.x * (2.1 / 96.0), size.y * (78.5 / 86.0)),
       Vector2(size.x * (93.9 / 96.0), size.y * (78.5 / 86.0)),
     ];
     return isPointInPolygon(point, pts);
@@ -292,10 +297,26 @@ class TriangleShape extends PositionComponent
           ? (Paint()
               ..blendMode = blendMode
               ..colorFilter = ColorFilter.matrix([
-                0.33, 0.33, 0.33, 0, 0,
-                0.33, 0.33, 0.33, 0, 0,
-                0.33, 0.33, 0.33, 0, 0,
-                0, 0, 0, alpha, 0,
+                0.33,
+                0.33,
+                0.33,
+                0,
+                0,
+                0.33,
+                0.33,
+                0.33,
+                0,
+                0,
+                0.33,
+                0.33,
+                0.33,
+                0,
+                0,
+                0,
+                0,
+                0,
+                alpha,
+                0,
               ]))
           : (Paint()
               ..blendMode = blendMode
@@ -318,12 +339,14 @@ class TriangleShape extends PositionComponent
     super.render(canvas);
 
     if ((attackTime ?? 0) > 0 && !_attackDone) {
-      final ratio =
-          ((attackTime! - attackElapsed) / attackTime!).clamp(0.0, 1.0);
+      final ratio = ((attackTime! - attackElapsed) / attackTime!).clamp(
+        0.0,
+        1.0,
+      );
       final drawLen = _outlineLength * ratio;
-      _attackPaint.color =
-          (ratio <= 0.2 ? dangerColor : baseColor)
-              .withValues(alpha: _blinkAlpha);
+      _attackPaint.color = (ratio <= 0.2 ? dangerColor : baseColor).withValues(
+        alpha: _blinkAlpha,
+      );
       final partial = ShapePathUtils.extractPartial(_outlinePath, drawLen);
       canvas.drawPath(partial, _attackPaint);
     }
@@ -333,14 +356,14 @@ class TriangleShape extends PositionComponent
     final inset = -3.0;
     const double svgW = 96, svgH = 86;
 
-    final topX   = s.width  * (48.0  / svgW);
-    final topY   = s.height * (3.5   / svgH) + inset;
-    final botY   = s.height * (78.5  / svgH) - inset;
-    final leftX  = s.width  * (2.1   / svgW) + inset;
-    final rightX = s.width  * (93.9  / svgW) - inset;
+    final topX = s.width * (48.0 / svgW);
+    final topY = s.height * (3.5 / svgH) + inset;
+    final botY = s.height * (78.5 / svgH) - inset;
+    final leftX = s.width * (2.1 / svgW) + inset;
+    final rightX = s.width * (93.9 / svgW) - inset;
 
     return Path()
-      ..moveTo(topX,  topY)
+      ..moveTo(topX, topY)
       ..lineTo(leftX, botY)
       ..lineTo(rightX, botY)
       ..close();
@@ -350,11 +373,7 @@ class TriangleShape extends PositionComponent
     final c = absoluteCenter;
     final hw = size.x / 2;
     final hh = size.y / 2;
-    return [
-      c + Vector2(0, -hh),
-      c + Vector2(-hw, hh),
-      c + Vector2(hw, hh),
-    ];
+    return [c + Vector2(0, -hh), c + Vector2(-hw, hh), c + Vector2(hw, hh)];
   }
 
   bool isFullyEnclosedByUserPath(List<Vector2> userPath) {
@@ -376,9 +395,9 @@ class TriangleShape extends PositionComponent
     const double svgW = 96, svgH = 86;
 
     return Path()
-      ..moveTo(w * (48.0  / svgW), h * (3.5  / svgH))
-      ..lineTo(w * (2.1   / svgW), h * (78.5 / svgH))
-      ..lineTo(w * (93.9  / svgW), h * (78.5 / svgH))
+      ..moveTo(w * (48.0 / svgW), h * (3.5 / svgH))
+      ..lineTo(w * (2.1 / svgW), h * (78.5 / svgH))
+      ..lineTo(w * (93.9 / svgW), h * (78.5 / svgH))
       ..close();
   }
 

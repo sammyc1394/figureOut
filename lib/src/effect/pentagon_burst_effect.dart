@@ -15,7 +15,8 @@ class PentagonBurstEffect extends PositionComponent {
   static const double _angleOffset = -pi / 2;
 
   static const double _totalDuration = 0.55;
-  static const double _growEnd = 0.5; // peak dash length reached here, then shrink
+  static const double _growEnd =
+      0.5; // peak dash length reached here, then shrink
 
   // How far the S-bend's control points swing off the straight axis,
   // as a fraction of the dash's own half-length.
@@ -28,10 +29,7 @@ class PentagonBurstEffect extends PositionComponent {
     required Vector2 position,
     required this.radius,
     required this.color,
-  }) : super(
-          position: position,
-          anchor: Anchor.center,
-        );
+  }) : super(position: position, anchor: Anchor.center);
 
   @override
   void onMount() {
@@ -120,10 +118,6 @@ class PentagonBurstEffect extends PositionComponent {
     final amp = halfLen * _curveAmpRatio;
     return Path()
       ..moveTo(-halfLen, 0)
-      ..cubicTo(
-        -halfLen * 0.33, amp,
-        halfLen * 0.33, -amp,
-        halfLen, 0,
-      );
+      ..cubicTo(-halfLen * 0.33, amp, halfLen * 0.33, -amp, halfLen, 0);
   }
 }
