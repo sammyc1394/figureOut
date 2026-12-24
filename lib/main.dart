@@ -149,6 +149,9 @@ void main() async {
     debugPrint('[Sheet] Initial fetch failed: $e');
   }
 
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp, // Lock to portrait orientation
   ]);

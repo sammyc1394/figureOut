@@ -300,6 +300,245 @@ def scan_android_log(path):
     return counts, complete
 
 
+# The Play checks report references, not reachability or a Play verdict.
+WINDOW_METHODS = {"getStatusBarColor", "setStatusBarColor", "setNavigationBarColor"}
+EDGE = re.compile(r"\b(?:getStatusBarColor|setStatusBarColor|setNavigationBarColor|"
+                  r"statusBarColor|navigationBarColor|LAYOUT_IN_DISPLAY_CUTOUT_MODE_(?:DEFAULT|SHORT_EDGES|NEVER))\b"
+                  r"|windowLayoutInDisplayCutoutMode[^<\n]{0,50}(?:shortEdges|default|never)")
+
+
+def edge_files(folder):
+    # Avoid opening every project file in Python on removable drives.
+    if shutil.which("rg"):
+        scan = subprocess.run(["rg", "--no-config", "--no-ignore", "--files-with-matches",
+                               "--null", "-g", "*.{java,kt,xml,tsx,ts,dart,js,jsx,css}",
+                               "-g", "!**/{build,.gradle,.cxx,node_modules,.git}/**",
+                               "StatusBar|statusBar|navigationBarColor|NavigationBarColor|CUTOUT_MODE|DisplayCutoutMode|"
+                               "EdgeToEdge|edgeToEdge|DecorFitsSystemWindows|SafeArea|Insets|MediaQuery|safe-area|fitsSystemWindows",
+                               "."], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if scan.returncode in (0, 1):
+            for name in scan.stdout.split(b"\0"):
+                if name:
+                    yield folder / os.fsdecode(name)
+            return
+        print("[sunny-check] rg unavailable for source scan; inspecting files directly.", file=sys.stderr)
+    for base, dirs, names in os.walk(folder):
+        dirs[:] = [d for d in dirs if d not in ("build", ".gradle", ".cxx", "node_modules", ".git")]
+        for name in names:
+            if name.endswith((".java", ".kt", ".xml", ".tsx", ".ts", ".dart", ".js", ".jsx", ".css")):
+                yield Path(base) / name
+
+
+EDGE_DISABLED = re.compile(
+    r"""(?:\b(?:react\.)?edgeToEdgeEnabled["']?\s*[:=]\s*false\b|"""
+    r"""windowOptOutEdgeToEdgeEnforcement["']?\s*(?:>|=|:)\s*true\b|"""
+    r"""setDecorFitsSystemWindows\s*\([^)]{0,140}\btrue\s*\))""")
+EDGE_ENABLED = re.compile(
+    r"""(?:enableEdgeToEdge|EdgeToEdge\.enable)\s*\(|edgeToEdgeEnabled["']?\s*[:=]\s*true\b|"""
+    r"""SystemUiMode\.edgeToEdge|setDecorFitsSystemWindows\s*\([^)]{0,140}\bfalse\s*\)""")
+EDGE_INSETS = re.compile(
+    r"\bSafeArea\s*\(|useSafeAreaInsets\s*\(|MediaQuery\.(?:paddingOf|viewPaddingOf|of\([^)]*\)\.(?:viewPadding|padding))"
+    r"|WindowInsets(?:Compat)?\.(?:Type|systemBars|safeDrawing)|setOnApplyWindowInsetsListener"
+    r"|fitsSystemWindows\s*=\s*['\"]true|safe-area-inset-|(?:systemBars|safeDrawing|windowInsets)Padding\s*\(")
+
+
+def edge_sources(root):
+    enabled = insets = False
+    # Check the installed Expo plugin, without executing app.config.js or
+    # assuming that a version range or a removed option enables native code.
+    plugin = root / "node_modules/@expo/prebuild-config/build/plugins/unversioned/edge-to-edge/withEdgeToEdge.js"
+    expo_managed = False
+    if plugin.is_file():
+        try:
+            expo_managed = "edgeToEdgeEnabled" in (content := plugin.read_text(encoding="utf-8", errors="replace")) and (
+                "customization is no longer available" in content)
+        except OSError:
+            yield "UNVERIFIED: Expo edge-to-edge defaults unavailable", 1
+    config = [root / name for name in ("android/gradle.properties", "app.json", "app.config.ts",
+              "app.config.js", "app.config.cjs", "app.config.mjs", "App.tsx", "App.jsx", "App.js", "index.js", "index.tsx")]
+    groups = {"app/generated": [root / "android/app/src", root / "modules"],
+              "Flutter/JS": [root / name for name in ("lib", "src", "app", "components", "css")] + config,
+              "React Native": [root / "node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/modules/statusbar",
+                               root / "node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/views/view"]}
+    for owner, folders in groups.items():
+        hits = 0
+        for folder in folders:
+            if not folder.is_dir() and not folder.is_file():
+                continue
+            for path in ([folder] if folder.is_file() else edge_files(folder)):
+                if path.is_symlink():
+                    continue
+                try:
+                    text = path.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    yield "UNVERIFIED: unavailable " + owner + " source", 1
+                    continue
+                if owner != "React Native":
+                    source = re.sub(r"<!--.*?-->|/\*.*?\*/|(?m:^\s*(?://|#)[^\n]*)", "", text, flags=re.S)
+                    where = path.relative_to(root).as_posix()
+                    if EDGE_DISABLED.search(source):
+                        yield "Review edge-to-edge opt-out / decor fitting in " + where, 1
+                    if expo_managed and path.parent == root and path.name.startswith("app.") and "edgeToEdgeEnabled" in source:
+                        yield "Review obsolete Expo edgeToEdgeEnabled option in " + where, 1
+                    enabled |= bool(EDGE_ENABLED.search(source))
+                    insets |= bool(EDGE_INSETS.search(source) or
+                                   ("react-native-safe-area-context" in source and "<SafeAreaView" in source))
+                    if re.search(r"""import\s*\{[^}]*\bSafeAreaView\b[^}]*\}\s*from\s*['"]react-native['"]""", source):
+                        yield "Review iOS-only core SafeAreaView in " + where, 1
+                hits += sum(1 for line in text.splitlines() if not line.lstrip().startswith(("//", "*", "<!--"))
+                            and EDGE.search(line))
+                if owner == "Flutter/JS":
+                    hits += len(re.findall(r"<StatusBar\b[^>]{0,500}\b(?:backgroundColor|translucent)\s*=|"
+                                           r"\bStatusBar\.set(?:BackgroundColor|Translucent)\s*\(|"
+                                           r"\bsystemNavigationBarColor\s*:", text))
+        if hits:
+            yield owner + ": inspect edge-to-edge / cutout references", hits
+    if not enabled and expo_managed:
+        yield "UNVERIFIED: Expo manages edge-to-edge; inspect generated Android project", 1
+    elif not enabled:
+        yield "UNVERIFIED: check framework edge-to-edge defaults, target SDK and older Android behavior", 1
+    if not insets:
+        yield "UNVERIFIED: no app inset handling detected; check controls, dialogs and keyboard", 1
+
+
+def play_settings(flag, versions):
+    agp = versions.split("/")[1] if versions else ""
+    if agp and int(agp.split(".")[0]) < 9:
+        flag("Play R8: AGP below 9; review compatible upgrade")
+    values = os.getenv("SUNNY_ANDROID_R8", "")
+    if not values:
+        flag("UNVERIFIED: release variant R8 settings unavailable")
+        return
+    for row in values.split(","):
+        if not re.fullmatch(r"[\w-]+:(true|false):(true|false)", row):
+            flag("UNVERIFIED: unknown release variant R8 settings")
+            continue
+        variant, code, resources = row.split(":")
+        if code != "true":
+            flag(variant + ": release minification disabled")
+        if resources != "true":
+            flag(variant + ": release resource shrinking disabled")
+    if os.getenv("SUNNY_R8_FULL") == "false":
+        flag("R8 full mode explicitly disabled")
+    if agp.startswith(("8.12.", "8.13.")) and os.getenv("SUNNY_R8_INTEGRATED") != "true":
+        flag("AGP 8.12/8.13: optimized resource shrinking not enabled")
+
+
+INSET_METHODS = {"setDecorFitsSystemWindows", "getRootWindowInsets", "setOnApplyWindowInsetsListener",
+                 "getInsets", "getDisplayCutout"}
+
+
+def dex_window_refs(data):
+    # Read DEX method/field identifiers and their declaring types, not arbitrary strings.
+    import struct
+    require(len(data) >= 112 and data[:4] == b"dex\n" and data[4:7] in
+            (b"035", b"037", b"038", b"039", b"040"), "Unsupported DEX header")
+    def table(offset, width):
+        size, start = struct.unpack_from("<II", data, offset)
+        require(start + size * width <= len(data), "Invalid DEX table")
+        return size, start
+    strings, s = table(56, 4)
+    types, t = table(64, 4)
+    def string(idx):
+        require(idx < strings, "Invalid string index")
+        pos = struct.unpack_from("<I", data, s + idx * 4)[0]
+        for _ in range(5):
+            pos += 1
+            if data[pos-1] < 128:
+                break
+        end = data.find(b"\0", pos, pos+128)
+        return data[pos:end].decode("ascii", "ignore") if end >= pos else ""
+    hits = set()
+    for offset, owner, names in [(88, "Landroid/view/Window;", WINDOW_METHODS | {"setDecorFitsSystemWindows"}),
+                                 (88, "Landroid/view/View;", {"getRootWindowInsets", "setOnApplyWindowInsetsListener"}),
+                                 (88, "Landroid/view/WindowInsets;", {"getInsets", "getDisplayCutout"}),
+                                 (80, "Landroid/view/WindowManager$LayoutParams;",
+                                  {"layoutInDisplayCutoutMode", "LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT",
+                                   "LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", "LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER"})]:
+        if owner.encode() not in data:
+            continue
+        count, start = table(offset, 8)
+        owners = {i for i in range(types) if string(struct.unpack_from("<I", data, t + 4*i)[0]) == owner}
+        for cls, _, name in struct.iter_unpack("<HHI", memoryview(data)[start:start+count*8]):
+            if cls in owners:
+                symbol = string(name)
+                if symbol in names:
+                    hits.add(symbol)
+    return hits
+
+
+def inspect_android_artifact(path):
+    require(path.is_file() and path.suffix.lower() in (".apk", ".aab"), "Expected APK or AAB")
+    versions, refs = set(), set()
+    count = 0
+    with zipfile.ZipFile(path) as archive:
+        for info in archive.infolist():
+            name = info.filename
+            if (name.endswith("/com/android/build/gradle/app-metadata.properties") or name == "BUNDLE-METADATA/com.android.tools.build.gradle/app-metadata.properties") and info.file_size < 65536:
+                versions.update(re.findall(r"(?m)^androidGradlePluginVersion=([\w.+-]+)",
+                                           archive.read(info).decode(errors="replace")))
+            if re.fullmatch(r"(?:[^/]+/dex/)?classes\d*\.dex", name):
+                require(info.file_size <= 256 * 1024**2, "DEX too large for local check")
+                refs.update(dex_window_refs(archive.read(info)))
+                count += 1
+        mapping = "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map"
+        mapped = mapping in archive.namelist() and archive.getinfo(mapping).file_size > 0
+    require(count, "No DEX inspected")
+    agp = next(iter(versions)) if len(versions) == 1 else "unknown"
+    issues = []
+    if not re.match(r"^\d+\.", agp):
+        issues.append("UNVERIFIED AGP")
+    elif int(agp.split(".")[0]) < 9:
+        issues.append("AGP below 9")
+    if path.suffix.lower() == ".aab" and not mapped:
+        issues.append("UNVERIFIED embedded mapping")
+    if "layoutInDisplayCutoutMode" in refs:
+        issues.append("cutout field present; actual mode unverified")
+    inset_refs = refs & INSET_METHODS
+    symbols = refs - {"layoutInDisplayCutoutMode"} - inset_refs
+    if symbols:
+        issues.append("review Window/cutout references: " + ", ".join(sorted(symbols)))
+    print("[sunny-check]", path.suffix, "AGP", agp, "DEX", count,
+          "WARNING: " + "; ".join(issues) if issues else "no targeted references found", file=sys.stderr)
+    print("[sunny-check] Edge-to-edge DEX signals:", ", ".join(sorted(inset_refs)) or "none detected",
+          "- UNVERIFIED layout: check Android 14/15/16+, gesture and 3-button navigation, cutout, IME and dialogs.",
+          file=sys.stderr)
+    return dict(agp=agp, dex=count, references=sorted(refs - inset_refs), embeddedMapping=mapped, issues=issues,
+                edgeToEdge=dict(platformMethods=sorted(inset_refs), layout="unverified"))
+
+
+def inspect_outputs(metrics):
+    checks = []
+    root = os.getenv("SUNNY_ANDROID_OUTPUT")
+    if not root or metrics.get("failedTasks"):
+        print("[sunny-check] UNVERIFIED: missing output root or failed tasks", file=sys.stderr)
+        return checks
+    for kind, variant in sorted(set(tuple(x.split(":")) for x in metrics.get("outputs", [])
+                                    if re.fullmatch(r"(?:apk|bundle):[a-zA-Z0-9_-]+", x))):
+        folder = Path(root) / "outputs" / kind
+        path = folder / variant
+        if kind == "apk" and not path.is_dir():
+            match = re.fullmatch(r"(.+)(Release|Debug)", variant)
+            if match:
+                path = folder / match[1] / match[2].lower()
+        try:
+            if kind == "apk":
+                meta = load(path / "output-metadata.json")
+                targets = [path / e["outputFile"] for e in meta["elements"]]
+                require(targets and all(p.resolve().parent == path.resolve() for p in targets), "Invalid APK paths")
+            else:
+                targets = list(path.glob("*.aab"))
+                require(len(targets) == 1, "Ambiguous bundle output")
+            for target in targets:
+                checks.append(inspect_android_artifact(target))
+        except (OSError, ValueError, IndexError, KeyError, TypeError, zipfile.BadZipFile, RuntimeError) as exc:
+            print("[sunny-check] WARNING: UNVERIFIED output", type(exc).__name__, file=sys.stderr)
+            checks.append(dict(unverified=True))
+    if not checks:
+        print("[sunny-check] UNVERIFIED: no completed APK/AAB output reported", file=sys.stderr)
+    return checks
+
+
 def android_warnings(previous, log=None):
     findings = {}
 
@@ -324,6 +563,8 @@ def android_warnings(previous, log=None):
                                      props.read_text(errors="replace")):
         flag("Gradle warnings disabled in project properties")
     for rules in (android / "app").glob("*.pro"):
+        if re.search(r"(?m)^\s*-dont(?:optimize|shrink)\b", rules.read_text(errors="replace")):
+            flag("Review explicit R8 optimization/shrinking opt-out in app rules")
         if re.search(r"(?m)^\s*-(?:ignorewarnings|dontwarn(?:\s+\*+)?)\s*(?:#.*)?$",
                      rules.read_text(errors="replace")):
             flag("Review broad R8 suppression in app rules")
@@ -345,6 +586,9 @@ def android_warnings(previous, log=None):
     elif previous.get("warningReview", {}).get("tools") and versions != previous["warningReview"]["tools"]:
         flag("Toolchain changed since this profile last ran: recheck compatibility")
     metrics = previous.get("metrics", {})
+    play_settings(flag, versions)
+    for message, count in edge_sources(ROOT):
+        flag(message, count)
     if metrics.get("failedTasks"):
         flag("Previous profile had failed tasks")
     if metrics and not metrics.get("observed", {}).get("compile"):
@@ -464,6 +708,7 @@ def android(state, args):
         entry["workspace"]["native"] = (ROOT / "android/app/.cxx").is_dir()
     metrics = json.loads(args.metrics or sys.stdin.read())
     entry.update(metrics=metrics, duration=round(time.time() - entry["started"], 2))
+    entry["playChecks"] = inspect_outputs(metrics)
     if metrics.get("slowTasks"):
         print("[release] slowest executed tasks (ms):", metrics["slowTasks"], file=sys.stderr)
     if metrics["failedTasks"]:
@@ -524,6 +769,7 @@ def main():
     p = argparse.ArgumentParser()
     commands = p.add_subparsers(dest="action", required=True)
     commands.add_parser("android-warnings").add_argument("--log", type=Path)
+    commands.add_parser("android-artifact").add_argument("file", type=Path)
     for name in ("start", "finish", "precheck", "reserve", "eas"):
         sub = commands.add_parser(name)
         sub.add_argument("profile")
@@ -544,6 +790,9 @@ def main():
     commands.add_parser("status")
     commands.add_parser("workflow")
     args = p.parse_args()
+    if args.action == "android-artifact":
+        print(json.dumps(inspect_android_artifact(args.file)))
+        return
     if args.action == "android-warnings":
         if args.log:
             require(args.log.is_file(), "Missing Android warning log")

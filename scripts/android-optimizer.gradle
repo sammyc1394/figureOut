@@ -24,6 +24,8 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
         org.gradle.api.provider.Property<String> getProfile()
     }
     private boolean recorded
+    private final Set<String> outputs = new LinkedHashSet<>()
+    private Map<String, String> optimization = [:]
 
     private void ledger(String action, String payload) {
         def tool = parameters.flow.get().asFile
@@ -33,6 +35,7 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
             .redirectError(ProcessBuilder.Redirect.INHERIT)
         builder.environment().put('SUNNY_ANDROID_OUTPUT', parameters.appOutput.get().asFile.absolutePath)
         if (action == 'start') {
+            builder.environment().putAll(optimization)
             builder.environment().put('SUNNY_ANDROID_TOOLS', parameters.toolVersions.get())
             if (parameters.sdkRoot.isPresent()) {
                 builder.environment().put('SUNNY_GRADLE_SDK', parameters.sdkRoot.get().asFile.absolutePath)
@@ -43,9 +46,10 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
         if (child.waitFor() != 0) throw new GradleException("Android release ledger failed: $action")
     }
 
-    synchronized void beginExecution() {
+    synchronized void beginExecution(Map<String, String> settings) {
         acquire()
         if (!recorded) {
+            optimization = settings
             ledger('start', '')
             recorded = true
         }
@@ -85,6 +89,16 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
         def result = event.result
         if (result instanceof TaskFailureResult) failed++
         if (result instanceof TaskSuccessResult) {
+            def match = event.descriptor.taskPath =~ /^:app:(package|sign)([A-Z][A-Za-z0-9_]*)$/
+            if (match.matches()) {
+                def name = match.group(2)
+                if (match.group(1) == 'sign' && name.endsWith('Bundle') && name.size() > 6) {
+                    outputs.add('bundle:' + name.dropRight(6).uncapitalize())
+                } else if (match.group(1) == 'package' && !name.endsWith('Bundle') &&
+                        !name.endsWith('Resources') && !name.endsWith('Assets') && !name.endsWith('AndroidTest')) {
+                    outputs.add('apk:' + name.uncapitalize())
+                }
+            }
             if (result.fromCache) cached++
             else if (result.upToDate) current++
             else {
@@ -119,7 +133,7 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
             file.parentFile.mkdirs()
             def metrics = [timestamp: System.currentTimeMillis(), elapsedMs: (System.nanoTime()-start).intdiv(1000000L),
                            taskMs: durations, fromCache: cached, upToDate: current, failedTasks: failed,
-                           executed: executed, slowTasks: slowTasks, observed: observed]
+                           executed: executed, slowTasks: slowTasks, observed: observed, outputs: outputs]
             def slow = durations.max { it.value }?.key ?: 'none'
             println "[Android] ${metrics.elapsedMs} ms, largest task group: $slow, cache hits: $cached, up-to-date: $current"
             file.append(groovy.json.JsonOutput.toJson(metrics) + '\n', 'UTF-8')
@@ -163,9 +177,21 @@ if (gradle.startParameter.taskNames.any { it.tokenize(':').last() ==~ /(?i)(asse
     }
     metricsProvider.get().acquire()
     objects.newInstance(SunnyAndroidEvents).registry.onTaskCompletion(metricsProvider)
+    def releases = objects.listProperty(String).convention([])
+    def integrated = providers.gradleProperty('android.r8.optimizedResourceShrinking').orElse('default')
+    def full = providers.gradleProperty('android.enableR8.fullMode').orElse('default')
+    components?.onVariants(components.selector().withBuildType('release')) { variant ->
+        releases.add([variant.name, variant.isMinifyEnabled(), variant.getShrinkResources()].join(':'))
+    }
     // Also acquire on configuration-cache replay before Android compilation.
     tasks.matching { it.name == 'preBuild' }.configureEach {
         usesService(metricsProvider)
-        doFirst { metricsProvider.get().beginExecution() }
+        doFirst {
+            metricsProvider.get().beginExecution([
+                SUNNY_ANDROID_R8: releases.get().join(','),
+                SUNNY_R8_INTEGRATED: integrated.get(),
+                SUNNY_R8_FULL: full.get()
+            ])
+        }
     }
 }
