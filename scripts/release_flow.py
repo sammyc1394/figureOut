@@ -1,0 +1,395 @@
+#!/usr/bin/env python3
+"""Local release ledger. Never infer acceptance, trigger retries or store command lines."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+import zipfile
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def file_hash(path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def git(*args):
+    return subprocess.run(["git", "--no-optional-locks", *args], cwd=ROOT,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+def storage():
+    if os.environ.get("GITHUB_ACTIONS") == "true" and os.getenv("RUNNER_TEMP"):
+        return Path(os.environ["RUNNER_TEMP"]) / "sunny-release"
+    if os.getenv("EAS_BUILD_ID"):
+        return ROOT / ".expo" / "sunny-release" / digest(os.environ["EAS_BUILD_ID"].encode())
+    repo = git("rev-parse", "--git-common-dir") if shutil.which("git") else None
+    if repo and not repo.returncode:
+        path = (ROOT / os.fsdecode(repo.stdout.strip())).resolve()
+        require(path.drive.lower() == ROOT.drive.lower(), "Release state must stay on project drive")
+        name = digest(git("rev-parse", "--show-prefix").stdout)[:12]
+        return path / "sunny-release" / name
+    return ROOT / "android/.gradle/sunny-android/release"
+
+
+def encode(data):
+    return json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+
+
+def put(path, data):
+    tmp = path.with_name(uuid.uuid4().hex + ".tmp")
+    tmp.write_bytes(encode(data))
+    tmp.replace(path)
+
+
+def load(path):
+    return json.loads(path.read_bytes())
+
+
+def inputs(profile):
+    # Advisory only. Ignored generated code and provider secrets require independent checks.
+    groups = {k: hashlib.sha256() for k in ("dependencies", "native", "assets", "code", "context")}
+    listing = git("ls-files", "-z", "--others", "--exclude-standard", "--", ".") if shutil.which("git") else None
+    if not listing or listing.returncode:
+        return {}
+    index = git("ls-files", "-sz", "--", ".")
+    dirty = git("diff-files", "--relative", "--name-only", "-z", "--", ".")
+    if index.returncode or dirty.returncode:
+        return {}
+    tracked = {}
+    modified = set(dirty.stdout.split(b"\0"))
+    for item in index.stdout.split(b"\0"):
+        if item:
+            meta, name = item.split(b"\t", 1)
+            mode, oid, stage = meta.split()
+            if stage != b"0" or mode not in (b"100644", b"100755"):
+                return {}
+            tracked[name] = oid
+    for raw in sorted((set(listing.stdout.split(b"\0")) | tracked.keys()) - {b""}):
+        name = os.fsdecode(raw)
+        if name in ("README.md", "CHANGELOG.md") or name.startswith("docs/") and name.endswith(".md"):
+            continue
+        # diff-files already inspected tracked files. Avoid three extra filesystem
+        # probes per unchanged asset, especially on removable drives.
+        oid = tracked.get(raw)
+        if not oid or raw in modified:
+            path = ROOT / name
+            if path.is_symlink():
+                return {}
+            if raw in modified and not path.exists():
+                continue
+            if not path.is_file():
+                return {}
+            oid = file_hash(path).encode()
+        if os.path.basename(name) in ("package.json", "pubspec.yaml", "package-lock.json", "Podfile") or name.endswith((".lock", "lock.yaml")):
+            group = "dependencies"
+        elif name.startswith(("scripts/", "plugins/", "android/", "ios/", "modules/")) or name.startswith(("app.", "eas.")):
+            group = "native"
+        elif os.path.splitext(name)[1].lower() in (".png", ".webp", ".jpg", ".mp3", ".ttf", ".wav", ".otf"):
+            group = "assets"
+        else:
+            group = "code"
+        groups[group].update(raw + b"\0" + oid)
+    environment = {k: v for k, v in os.environ.items() if k.startswith(("EXPO_PUBLIC_", "ORG_GRADLE_PROJECT_"))
+                   or k in ("NODE_ENV", "JAVA_HOME", "FLUTTER_ROOT", "ANDROID_HOME", "SUNNY_RELEASE_CONTEXT")}
+    groups["context"].update(encode([profile, environment]))
+    return {k: v.hexdigest() for k, v in groups.items()}
+
+
+def token(name):
+    require(re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,95}", name), "Invalid release key")
+    return name
+
+
+def history(state, event):
+    with (state / "history.jsonl").open("ab") as f:
+        f.write(encode(dict(event, at=int(time.time()))) + b"\n")
+
+
+def ipa_id(path):
+    with zipfile.ZipFile(path) as z:
+        items = [f for f in z.infolist() if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", f.filename)]
+        require(len(items) == 1 and items[0].file_size <= 8388608, "Missing or ambiguous IPA identity")
+        info = plistlib.loads(z.read(items[0]))
+    keys = [str(info[k]) for k in ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion")]
+    require(all(re.fullmatch(r"[\w.-]+", k) for k in keys), "Invalid IPA identity")
+    return digest(encode(keys))
+
+
+def reserve(state, kind, key, details):
+    record = state / (kind + "-" + key + ".json")
+    ref = uuid.uuid4().hex
+    data = dict(details, ref=ref, kind=kind, started=int(time.time()), status="uncertain")
+    try:
+        with record.open("xb") as f:
+            f.write(encode(data))
+    except FileExistsError:
+        old = load(record)
+        raise ValueError("Duplicate or unresolved " + kind + ": " + old["ref"] + " / " +
+                         old["status"] + ". Inspect provider and Apple status first.") from None
+    print("[release] reserved", kind, ref, file=sys.stderr)
+    history(state, data)
+
+
+def resolve(state, args):
+    require(re.fullmatch("[a-f0-9]{32}", args.ref), "Invalid reservation")
+    records = [(p, load(p)) for p in state.glob("*.json") if p.name.startswith(("upload-", "cloud-"))]
+    matches = [(p, d) for p, d in records if d["ref"] == args.ref]
+    require(len(matches) == 1, "Reservation not found")
+    path, data = matches[0]
+    require(data["status"] == "uncertain", "Finalized reservation")
+    status = args.outcome
+    require(status in (("registered", "not-received") if data["kind"] == "upload" else ("built", "failed")),
+            "Outcome does not match reservation")
+    data.update(status=status, evidence=token(args.evidence), elapsed=int(time.time()) - data["started"])
+    history(state, data)
+    if status in ("failed", "not-received"):
+        put(path, data)
+        path.rename(state / ("resolved-" + args.ref + ".json"))
+    else:
+        put(path, data)
+
+
+def check_budget(remaining, estimate):
+    require(0 < estimate <= remaining < float("inf"), "Missing or insufficient free allowance")
+
+
+def cloud_precheck(state, profile, early=False):
+    check_budget(float(os.getenv("SUNNY_FREE_REMAINING", "0")), float(os.getenv("SUNNY_ESTIMATE", "0")))
+    require(os.getenv("SUNNY_ASC_CHECKED") == "1", "Check open Apple version and unused build number first")
+    configs = [p for p in (ROOT / "eas.json", ROOT / "scripts/eas-ios/eas.json") if p.is_file()]
+    require(len(configs) == 1 and profile in load(configs[0])["build"], "Missing or ambiguous EAS profile")
+    # Wrappers may set build identity and other public flags after archive checks.
+    # A pending job in this profile must be reconciled even if its inputs changed.
+    compare = False
+    for record in state.glob("cloud-*.json"):
+        old = load(record)
+        if old["profile"] != profile:
+            continue
+        if old["status"] == "uncertain":
+            raise ValueError("Inspect pending EAS request " + old["ref"] + " before preparing another archive")
+        compare = True
+    if early and not compare:
+        return
+    snapshot = inputs(profile)
+    require(snapshot, "Cannot verify source inventory")
+    require(not (state / ("cloud-" + digest(encode(snapshot)) + ".json")).exists(),
+            "Existing EAS build for these inputs. Inspect status before preparing another archive")
+    return snapshot
+
+
+def workflow_guard():
+    # Only called inside an authorized GitHub Actions job, before dependency setup.
+    repo = os.environ["GITHUB_REPOSITORY"]
+    sha = os.environ["GITHUB_SHA"]
+    run = os.environ["GITHUB_RUN_ID"]
+    require(re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and re.fullmatch("[0-9a-f]{40}", sha)
+            and run.isdecimal(), "Invalid Actions identity")
+    def query(route):
+        return json.loads(subprocess.check_output(["gh", "api", "repos/" + repo + "/actions/" + route],
+                                                 timeout=25))
+    current = query("runs/" + run)
+    runs = query("workflows/{}/runs?head_sha={}&event=workflow_dispatch&per_page=100".format(
+        int(current["workflow_id"]), sha))
+    require(runs["total_count"] <= 100, "Review previous workflow runs")
+    for row in sorted(runs["workflow_runs"], key=lambda r: r["id"], reverse=True):
+        if row["id"] >= int(run) or row["display_title"] != current["display_title"]:
+            continue
+        if row["status"] != "completed" or row["conclusion"] == "success":
+            require(row["status"] == "completed" and os.getenv("SUNNY_REVIEWED_RUN") == str(row["id"]),
+                    "Inspect existing run {} before rebuilding".format(row["id"]))
+            return
+
+
+def cloud_stage(stage):
+    runner = os.getenv("EAS_BUILD_ID") or os.getenv("GITHUB_RUN_ID")
+    if not runner:
+        return
+    state = storage()
+    state.mkdir(parents=True, exist_ok=True)
+    key = digest(encode([runner, os.getenv("GITHUB_RUN_ATTEMPT")]))
+    start = state / ("runner-" + key + ".json")
+    if stage in ("runner", "eas-runner"):
+        if not start.exists():
+            put(start, dict(start=time.time()))
+    elif stage in ("artifact", "eas-ipa") and start.exists():
+        elapsed = round(time.time() - load(start)["start"], 1)
+        print("[release] runner check to artifact inspection (seconds):", elapsed, file=sys.stderr)
+        history(state, dict(runner=key, stage=stage, elapsed=elapsed))
+
+
+def android(state, args):
+    profile = token(args.profile)
+    active = state / ("active-" + profile + ".json")
+    last = state / ("previous-" + profile + ".json")
+    if args.action == "start":
+        if shutil.disk_usage(ROOT).free < 10 * 1024**3:
+            print("[release] WARNING: workspace free space below 10 GiB", file=sys.stderr)
+        current = inputs(profile)
+        previous = load(last) if last.exists() else {}
+        old = previous.get("inputs", {})
+        changed = [k for k in current if old.get(k) != current[k]]
+        if not current:
+            reason = "unverified source inventory"
+        elif not old:
+            reason = "no comparable baseline"
+        elif not changed:
+            reason = "same tracked inputs; check verified outputs before recompiling"
+        elif {"dependencies", "native"} & set(changed):
+            reason = "recheck native preparation: " + ",".join(changed)
+        else:
+            reason = "incremental candidate; validate profile and generated inputs: " + ",".join(changed)
+        print("[release]", profile, reason, file=sys.stderr)
+        if current and current == old and previous.get("verified"):
+            print("[release] Previous verified output. Check resume", previous["id"], file=sys.stderr)
+            expected = ({".apk"} if "assemble" in profile.lower() else set()) | (
+                {".aab"} if "bundle" in profile.lower() else set())
+            if expected and expected.issubset(previous["verified"]) and os.getenv("SUNNY_RELEASE_CONTEXT") and all(
+                    Path(name).is_file() and file_hash(Path(name)) == sha
+                    for name, sha, proof in previous["verified"].values()):
+                require(os.getenv("SUNNY_REBUILD_RUN") == previous["id"],
+                        "Matching retained output. Review receipt before intentional rebuild")
+        entry = dict(id=uuid.uuid4().hex, profile=profile, inputs=current, started=time.time())
+        put(active, entry)
+        print("[release] run", entry["id"], file=sys.stderr)
+        return
+    entry = load(active)
+    metrics = json.loads(args.metrics or sys.stdin.read())
+    entry.update(metrics=metrics, duration=round(time.time() - entry["started"], 2))
+    if metrics.get("slowTasks"):
+        print("[release] slowest executed tasks (ms):", metrics["slowTasks"], file=sys.stderr)
+    if metrics["failedTasks"]:
+        print("[release] inspect failed Gradle tasks before incremental retry", file=sys.stderr)
+    if last.exists():
+        old = load(last)
+        before = old["metrics"]
+        if not before["failedTasks"] and not metrics["failedTasks"] and old["inputs"] and entry["inputs"]:
+            delta = metrics["elapsedMs"] - before["elapsedMs"]
+            groups = metrics["taskMs"]
+            top = max(groups, key=lambda k: groups[k] - before["taskMs"].get(k, 0), default=None)
+            print("[release] previous profile delta (ms)", delta, "largest task delta group", top,
+                  "cache hit delta", metrics["fromCache"] - before["fromCache"], file=sys.stderr)
+            if "executed" in metrics and "executed" in before:
+                growth = metrics["executed"] - before["executed"]
+                print("[release] executed task delta", growth, "up-to-date delta",
+                      metrics["upToDate"] - before["upToDate"], file=sys.stderr)
+                if growth >= 30 and metrics["executed"] >= 2 * before["executed"]:
+                    print("[release] Check changed inputs, output retention and cache misses before retrying.",
+                          file=sys.stderr)
+    put(state / (entry["id"] + ".json"), entry)
+    put(last, entry)
+    history(state, entry)
+
+
+def verified(state, args):
+    require(re.fullmatch("[0-9a-f]{32}", args.ref), "Invalid run")
+    path = state / (args.ref + ".json")
+    entry = load(path)
+    require(entry["inputs"] and entry["inputs"] == inputs(entry["profile"]), "Inputs changed or unverified")
+    require(not entry["metrics"]["failedTasks"], "Failed tasks cannot be marked verified")
+    require(os.getenv("SUNNY_RELEASE_CONTEXT"), "Set the reviewed non-secret signing/toolchain/profile context before build")
+    if args.action == "record":
+        file = Path(args.artifact).resolve(strict=True)
+        require(file.suffix.lower() in (".apk", ".aab") and file_hash(file) == args.sha256, "Artifact mismatch")
+        if ROOT.drive.lower() == "g:":
+            require(file.drive.lower() == "g:", "Keep output on G:")
+        entry.setdefault("verified", {})[file.suffix] = [str(file), args.sha256, token(args.evidence)]
+        put(path, entry)
+        last = state / ("previous-" + entry["profile"] + ".json")
+        if load(last)["id"] == entry["id"]:
+            put(last, entry)
+    require(entry.get("verified"), "No verification receipt")
+    for name, sha, proof in entry["verified"].values():
+        require(file_hash(Path(name)) == sha, "Artifact changed")
+        print("[release] recheck before handoff:", name, sha, proof)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    commands = p.add_subparsers(dest="action", required=True)
+    for name in ("start", "finish", "precheck", "reserve", "eas"):
+        sub = commands.add_parser(name)
+        sub.add_argument("profile")
+        if name == "finish":
+            sub.add_argument("metrics", nargs="?")
+    for name in ("resolve", "record", "resume"):
+        sub = commands.add_parser(name)
+        sub.add_argument("ref")
+        if name == "resolve":
+            sub.add_argument("outcome")
+        if name == "record":
+            sub.add_argument("artifact")
+            sub.add_argument("sha256")
+        if name != "resume":
+            sub.add_argument("evidence")
+    commands.add_parser("upload").add_argument("ipa")
+    commands.add_parser("status")
+    commands.add_parser("workflow")
+    args = p.parse_args()
+    if args.action == "workflow":
+        return workflow_guard()
+    state = storage()
+    state.mkdir(parents=True, exist_ok=True)
+    if args.action in ("start", "finish"):
+        android(state, args)
+    elif args.action in ("record", "resume"):
+        verified(state, args)
+    elif args.action == "upload":
+        path = Path(args.ipa).resolve(strict=True)
+        reserve(state, "upload", ipa_id(path), dict(sha256=file_hash(path)))
+    elif args.action == "resolve":
+        resolve(state, args)
+    elif args.action == "status":
+        for f in sorted(state.glob("*.json")):
+            if f.name.startswith(("cloud-", "upload-", "previous-")):
+                row = load(f)
+                print(f.name, row.get("ref", row.get("id")), row.get("status", "inspect verification"),
+                      row.get("profile", ""), row.get("evidence", ""))
+    else:
+        profile = token(args.profile)
+        if args.action == "precheck":
+            cloud_precheck(state, profile, early=True)
+            return
+        snapshot = cloud_precheck(state, profile)
+        if args.action == "eas":
+            cli = shutil.which("eas")
+            require(cli, "EAS CLI unavailable")
+            gate = [sys.executable, "-B", str(ROOT / "scripts/verify-apple-sdk.py"), "image", profile]
+            subprocess.run(gate, cwd=ROOT, check=True)
+            shop = ROOT / "scripts/verify-shop-currency.cjs"
+            if shop.exists():
+                subprocess.run(["node", str(shop)], cwd=ROOT, check=True)
+            require(cloud_precheck(state, profile) == snapshot, "Inputs changed during EAS checks")
+        reserve(state, "cloud", digest(encode(snapshot)), dict(profile=profile, inputs=snapshot))
+        if args.action == "eas":
+            return subprocess.call([cli, "build", "--platform", "ios", "--profile", profile,
+                                    "--non-interactive", "--freeze-credentials", "--no-wait"], cwd=ROOT)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        print("[release] STOP:", exc, file=sys.stderr)
+        sys.exit(1)

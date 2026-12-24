@@ -28,6 +28,15 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 flutter_ios_podfile_setup
 
 target 'Runner' do
+  script_phase :name => 'Verify Apple SDK',
+               :execution_position => :before_compile,
+               :input_files => ['$(SRCROOT)/../scripts/verify-apple-sdk.py'],
+               :script => <<~'SCRIPT'
+                 set -e
+                 if [ "$ACTION" = install ] || { [ "$PLATFORM_NAME" = iphoneos ] && [ "$CONFIGURATION" = Release ]; }; then
+                   python3 "$SRCROOT/../scripts/verify-apple-sdk.py" runner
+                 fi
+               SCRIPT
   pod 'FirebaseFirestore', :git => 'https://github.com/invertase/firestore-ios-sdk-frameworks.git', :tag => '11.15.0'
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
