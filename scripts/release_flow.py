@@ -44,11 +44,14 @@ def storage():
         return Path(os.environ["RUNNER_TEMP"]) / "sunny-release"
     if os.getenv("EAS_BUILD_ID"):
         return ROOT / ".expo" / "sunny-release" / digest(os.environ["EAS_BUILD_ID"].encode())
-    repo = git("rev-parse", "--git-common-dir") if shutil.which("git") else None
+    repo = git("rev-parse", "--git-common-dir", "--show-prefix") if shutil.which("git") else None
     if repo and not repo.returncode:
-        path = (ROOT / os.fsdecode(repo.stdout.strip())).resolve()
+        common, separator, prefix = repo.stdout.partition(b"\n")
+        require(common and separator and prefix.endswith(b"\n") and prefix.count(b"\n") == 1,
+                "Ambiguous Git release scope")
+        path = (ROOT / os.fsdecode(common.rstrip(b"\r"))).resolve()
         require(path.drive.lower() == ROOT.drive.lower(), "Release state must stay on project drive")
-        name = digest(git("rev-parse", "--show-prefix").stdout)[:12]
+        name = digest(prefix)[:12]  # Keep the original bytes, including the trailing newline.
         return path / "sunny-release" / name
     return ROOT / "android/.gradle/sunny-android/release"
 
@@ -137,6 +140,12 @@ def ipa_id(path):
     return digest(encode(keys))
 
 
+def duplicate(record, kind):
+    old = load(record)
+    raise ValueError("Duplicate or unresolved " + kind + ": " + old["ref"] + " / " +
+                     old["status"] + ". Inspect provider and Apple status first.")
+
+
 def reserve(state, kind, key, details):
     record = state / (kind + "-" + key + ".json")
     ref = uuid.uuid4().hex
@@ -145,9 +154,7 @@ def reserve(state, kind, key, details):
         with record.open("xb") as f:
             f.write(encode(data))
     except FileExistsError:
-        old = load(record)
-        raise ValueError("Duplicate or unresolved " + kind + ": " + old["ref"] + " / " +
-                         old["status"] + ". Inspect provider and Apple status first.") from None
+        duplicate(record, kind)
     print("[release] reserved", kind, ref, file=sys.stderr)
     history(state, data)
 
@@ -213,13 +220,17 @@ def workflow_guard():
     runs = query("workflows/{}/runs?head_sha={}&event=workflow_dispatch&per_page=100".format(
         int(current["workflow_id"]), sha))
     require(runs["total_count"] <= 100, "Review previous workflow runs")
+    latest_success = None
     for row in sorted(runs["workflow_runs"], key=lambda r: r["id"], reverse=True):
         if row["id"] >= int(run) or row["display_title"] != current["display_title"]:
             continue
-        if row["status"] != "completed" or row["conclusion"] == "success":
-            require(row["status"] == "completed" and os.getenv("SUNNY_REVIEWED_RUN") == str(row["id"]),
-                    "Inspect existing run {} before rebuilding".format(row["id"]))
-            return
+        require(row["status"] == "completed",
+                "Inspect active run {} before rebuilding".format(row["id"]))
+        if row["conclusion"] == "success" and latest_success is None:
+            latest_success = row["id"]
+    if latest_success is not None:
+        require(os.getenv("SUNNY_REVIEWED_RUN") == str(latest_success),
+                "Inspect existing run {} before rebuilding".format(latest_success))
 
 
 def cloud_stage(stage):
@@ -246,7 +257,10 @@ def android(state, args):
     if args.action == "start":
         if shutil.disk_usage(ROOT).free < 10 * 1024**3:
             print("[release] WARNING: workspace free space below 10 GiB", file=sys.stderr)
+        scan_start = time.monotonic()
         current = inputs(profile)
+        scan_ms = round((time.monotonic() - scan_start) * 1000)
+        print("[release] input scan (ms):", scan_ms, file=sys.stderr)
         previous = load(last) if last.exists() else {}
         old = previous.get("inputs", {})
         changed = [k for k in current if old.get(k) != current[k]]
@@ -270,7 +284,7 @@ def android(state, args):
                     for name, sha, proof in previous["verified"].values()):
                 require(os.getenv("SUNNY_REBUILD_RUN") == previous["id"],
                         "Matching retained output. Review receipt before intentional rebuild")
-        entry = dict(id=uuid.uuid4().hex, profile=profile, inputs=current, started=time.time())
+        entry = dict(id=uuid.uuid4().hex, profile=profile, inputs=current, scanMs=scan_ms, started=time.time())
         put(active, entry)
         print("[release] run", entry["id"], file=sys.stderr)
         return
@@ -306,22 +320,30 @@ def verified(state, args):
     require(re.fullmatch("[0-9a-f]{32}", args.ref), "Invalid run")
     path = state / (args.ref + ".json")
     entry = load(path)
-    require(entry["inputs"] and entry["inputs"] == inputs(entry["profile"]), "Inputs changed or unverified")
     require(not entry["metrics"]["failedTasks"], "Failed tasks cannot be marked verified")
     require(os.getenv("SUNNY_RELEASE_CONTEXT"), "Set the reviewed non-secret signing/toolchain/profile context before build")
+    require(entry["inputs"] and entry["inputs"] == inputs(entry["profile"]), "Inputs changed or unverified")
     if args.action == "record":
-        file = Path(args.artifact).resolve(strict=True)
-        require(file.suffix.lower() in (".apk", ".aab") and file_hash(file) == args.sha256, "Artifact mismatch")
-        if ROOT.drive.lower() == "g:":
-            require(file.drive.lower() == "g:", "Keep output on G:")
-        entry.setdefault("verified", {})[file.suffix] = [str(file), args.sha256, token(args.evidence)]
+        seen = set()
+        for artifact, sha, proof in [(args.artifact, args.sha256, args.evidence)] + args.also:
+            file = Path(artifact).resolve(strict=True)
+            ext = file.suffix.lower()
+            require(ext in (".apk", ".aab") and ext not in seen and re.fullmatch("[a-f0-9]{64}", sha),
+                    "Expected one verified file per artifact type")
+            seen.add(ext)
+            if ROOT.drive.lower() == "g:":
+                require(file.drive.lower() == "g:", "Keep output on G:")
+            entry.setdefault("verified", {})[ext] = [str(file), sha, token(proof)]
+    require(entry.get("verified"), "No verification receipt")
+    # Validate the entire set once before publishing any new evidence.
+    for name, sha, proof in entry["verified"].values():
+        require(file_hash(Path(name)) == sha, "Artifact changed")
+    if args.action == "record":
         put(path, entry)
         last = state / ("previous-" + entry["profile"] + ".json")
         if load(last)["id"] == entry["id"]:
             put(last, entry)
-    require(entry.get("verified"), "No verification receipt")
     for name, sha, proof in entry["verified"].values():
-        require(file_hash(Path(name)) == sha, "Artifact changed")
         print("[release] recheck before handoff:", name, sha, proof)
 
 
@@ -341,6 +363,7 @@ def main():
         if name == "record":
             sub.add_argument("artifact")
             sub.add_argument("sha256")
+            sub.add_argument("--also", nargs=3, action="append", default=[], metavar=("FILE", "SHA256", "EVIDENCE"))
         if name != "resume":
             sub.add_argument("evidence")
     commands.add_parser("upload").add_argument("ipa")
@@ -357,7 +380,12 @@ def main():
         verified(state, args)
     elif args.action == "upload":
         path = Path(args.ipa).resolve(strict=True)
-        reserve(state, "upload", ipa_id(path), dict(sha256=file_hash(path)))
+        key = ipa_id(path)
+        record = state / ("upload-" + key + ".json")
+        if record.exists():
+            duplicate(record, "upload")
+        # A competing request can still win while hashing. Keep exclusive creation.
+        reserve(state, "upload", key, dict(sha256=file_hash(path)))
     elif args.action == "resolve":
         resolve(state, args)
     elif args.action == "status":
