@@ -11,6 +11,16 @@ The user is a solo mobile app/game and Microsoft Windows app developer.
 - Place new files in the folder that matches their role as defined there. If a file doesn't fit any folder, ask before creating a new one.
 - If a requested change conflicts with the document, point out the conflict instead of silently ignoring it.
 
+## Native build entry points
+
+- Restore the owner's local platform files before authorized builds. Preserve
+  the tracked manifest, Podfile and Info.plist. Do not generate a placeholder
+  project or change signing. Follow the [native build instructions](README.md#native-build-preparation).
+- On Windows always use scripts/build-android.ps1 for release APK/AAB so
+  the Gradle optimizer is connected even after replacing the local project.
+  For TestFlight use the Runner workspace with the current Podfile installed
+  and check the exact archive before Organizer upload. Do not bypass a gate.
+
 ## Global Execution Rules
 
 - Normally only modify code.

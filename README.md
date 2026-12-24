@@ -9,6 +9,32 @@ Stage and mission data come from the configured Google Sheet. See
 [Z movement](docs/z-movement.md), and [parabolic movement](docs/parabola-movement.md)
 for maintained implementation notes.
 
+## Native build preparation
+
+The native directories are developer-local. Restore the matching Android
+project (including Gradle wrapper, settings and app module) or iOS Runner
+project from the owner. Retain the three tracked platform files. Confirm the
+real identifiers, existing signing and intended ad profile first. Do not use
+a disposable QA application ID or generated debug signing for distribution.
+Use Node, Git and Python 3.9+ on the build host.
+
+- Windows release builds use PowerShell with one requested target.
+  `pwsh -File scripts/build-android.ps1 -Target apk` or
+  `pwsh -File scripts/build-android.ps1 -Target appbundle`.
+  The wrapper locks preparation, checks prerequisites and the no-Shop
+  declaration, then connects the shared optimizer before invoking Flutter.
+  The Gradle hook and missing cache/worker defaults are installed in the local
+  project. Existing overrides remain. Raw Flutter commands bypass wrapper
+  preparation. Review android/.gradle/sunny-android/timings.jsonl and the
+  release run ID. Signing, artifact verification and recording verified hashes
+  are separate steps.
+- On the Mac follow the [archive steps](docs/architecture-and-conventions.md#5-앱-버전-관리와-testflight-업로드).
+  Install the tracked Podfile in the restored project. The Runner archive
+  phase checks the SDK, local upload records and Shop status. Organizer does
+  not run a project hook when Upload is clicked. Reserve the selected archive
+  only before an approved upload. Check App Store Connect independently
+  because other machines do not share the local ledger.
+
 ## Tech Stack
 
 - Flutter / Dart

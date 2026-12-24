@@ -1,0 +1,35 @@
+[CmdletBinding()]
+param([Parameter(Mandatory)][ValidateSet('apk','appbundle')][string]$Target)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'android-optimizer.ps1')
+Push-Location -LiteralPath $root
+try {
+    $session = Start-SunnyAndroidSession
+    try {
+        $module = @('android/app/build.gradle','android/app/build.gradle.kts' | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+        $settings = @('android/settings.gradle','android/settings.gradle.kts' | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+        if ($module.Count -ne 1 -or $settings.Count -ne 1 -or !(Test-Path -LiteralPath 'android/gradlew.bat' -PathType Leaf)) {
+            throw 'Restore the original Figure Out Android project and Gradle wrapper first.'
+        }
+        $source = Get-Content -LiteralPath $module[0] -Raw
+        if ($source -match 'com\.example\.' -or $source -match '(?im)^\s*signingConfig\b[^\r\n]*debug') {
+            throw 'Review the original application ID and release signing before building.'
+        }
+        & python -B scripts/release_flow.py status
+        if ($LASTEXITCODE) { throw 'Cannot inspect release records.' }
+        & node scripts/verify-shop-currency.cjs
+        if ($LASTEXITCODE) { throw 'Shop preflight blocked preparation.' }
+        & node scripts/wire-android-optimizer.cjs $root
+        if ($LASTEXITCODE) { throw 'Android optimizer wiring failed.' }
+        $hook = if ($module[0].EndsWith('.kts')) { 'apply(from = rootProject.file("../scripts/android-optimizer.gradle"))' } else { 'apply from: rootProject.file("../scripts/android-optimizer.gradle")' }
+        $lines = @(Get-Content -LiteralPath $module[0] | Where-Object { $_.Trim() -ceq $hook })
+        if ($lines.Count -ne 1) { throw 'Review missing or duplicate Android optimizer hook.' }
+        & flutter build $Target --release
+        if ($LASTEXITCODE) { throw "Flutter build failed ($LASTEXITCODE)." }
+    } finally {
+        Stop-SunnyAndroidSession $session
+    }
+} finally {
+    Pop-Location
+}

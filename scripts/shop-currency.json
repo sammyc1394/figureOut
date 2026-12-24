@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "noShop": true,
+  "reason": "Figure Out uses rewarded hearts and has no IAP shop.",
+  "android": [
+    [
+      "scripts/build-android.ps1",
+      "scripts/verify-shop-currency.cjs"
+    ]
+  ],
+  "ios": [
+    [
+      "ios/Podfile",
+      "scripts/verify-shop-currency.cjs"
+    ]
+  ]
+}

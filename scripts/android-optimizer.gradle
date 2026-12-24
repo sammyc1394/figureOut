@@ -1,0 +1,140 @@
+import org.gradle.build.event.BuildEventsListenerRegistry
+import org.gradle.tooling.events.OperationCompletionListener
+import org.gradle.tooling.events.task.TaskFinishEvent
+import org.gradle.tooling.events.task.TaskFailureResult
+import org.gradle.tooling.events.task.TaskSuccessResult
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+import javax.inject.Inject
+import java.net.DatagramSocket
+import java.net.InetSocketAddress
+import org.gradle.api.file.RegularFileProperty
+
+// A daemon can outlive a build. Keep all state, including the local lock,
+// in a build-scoped service. No commands, paths or environment values in reports.
+abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.Params>,
+        OperationCompletionListener, AutoCloseable {
+    interface Params extends BuildServiceParameters {
+        RegularFileProperty getReport()
+        RegularFileProperty getFlow()
+        org.gradle.api.provider.Property<String> getProfile()
+    }
+    private boolean recorded
+
+    private void ledger(String action, String payload) {
+        def tool = parameters.flow.get().asFile
+        def python = System.getProperty('os.name').startsWith('Windows') ? 'python' : 'python3'
+        def child = new ProcessBuilder(python, '-B', tool.absolutePath, action, parameters.profile.get())
+            .directory(tool.parentFile.parentFile).redirectOutput(ProcessBuilder.Redirect.INHERIT)
+            .redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        child.outputStream.withCloseable { stream -> stream.write(payload.getBytes('UTF-8')) }
+        if (child.waitFor() != 0) throw new GradleException("Android release ledger failed: $action")
+    }
+
+    synchronized void beginExecution() {
+        acquire()
+        if (!recorded) {
+            ledger('start', '')
+            recorded = true
+        }
+    }
+    private DatagramSocket guard
+    private long start
+    private int cached, current, failed, executed
+    private final Map<String, Long> slowTasks = [:]
+    private final Map<String, Long> durations = [:]
+
+    synchronized void acquire() {
+        if (guard != null) return
+        def socket = new DatagramSocket(null as java.net.SocketAddress)
+        try {
+            socket.reuseAddress = false
+            socket.bind(new InetSocketAddress('127.0.0.1', 49371))
+            guard = socket
+            start = System.nanoTime()
+        } catch (Exception e) {
+            socket.close()
+            throw new GradleException('Android build lock unavailable (loopback UDP 49371). Check concurrent builds or port conflicts.', e)
+        }
+    }
+
+    synchronized void onFinish(org.gradle.tooling.events.FinishEvent event) {
+        if (!(event instanceof TaskFinishEvent)) return
+        def result = event.result
+        if (result instanceof TaskFailureResult) failed++
+        if (result instanceof TaskSuccessResult) {
+            if (result.fromCache) cached++
+            else if (result.upToDate) current++
+            else {
+                executed++
+                // Task identifiers only. Never retain command lines, paths or arguments.
+                def task = event.descriptor.taskPath
+                if (task ==~ /[:A-Za-z0-9_.@\[\]-]{1,180}/) {
+                    slowTasks[task] = result.endTime - result.startTime
+                    if (slowTasks.size() > 5) slowTasks.remove(slowTasks.min { it.value }.key)
+                }
+            }
+        }
+        def name = event.descriptor.taskPath.toLowerCase(Locale.ROOT)
+        def group = name =~ /cmake|ninja|nativelib|externalnative/ ? 'native' :
+            name =~ /minify.*r8/ ? 'r8' :
+            name =~ /jsandassets|hermes/ ? 'jsAssets' :
+            name =~ /lint/ ? 'lint' :
+            name =~ /flutter/ ? 'framework' :
+            name =~ /minify|shrink|dex/ ? 'dexR8' :
+            name =~ /compile|kotlin|javac/ ? 'compile' :
+            name =~ /package|sign|bundle|assemble/ ? 'packaging' : 'other'
+        durations[group] = (durations[group] ?: 0L) + result.endTime - result.startTime
+    }
+
+    synchronized void close() {
+        if (guard == null) return
+        try {
+            def file = parameters.report.get().asFile
+            file.parentFile.mkdirs()
+            def metrics = [timestamp: System.currentTimeMillis(), elapsedMs: (System.nanoTime()-start).intdiv(1000000L),
+                           taskMs: durations, fromCache: cached, upToDate: current, failedTasks: failed,
+                           executed: executed, slowTasks: slowTasks]
+            def slow = durations.max { it.value }?.key ?: 'none'
+            println "[Android] ${metrics.elapsedMs} ms, largest task group: $slow, cache hits: $cached, up-to-date: $current"
+            file.append(groovy.json.JsonOutput.toJson(metrics) + '\n', 'UTF-8')
+            if (recorded) ledger('finish', groovy.json.JsonOutput.toJson(metrics))
+        } catch (IOException e) {
+            System.err.println('[Android] Cannot write timing report: ' + e.message)
+        } finally {
+            guard.close()
+            guard = null
+        }
+    }
+}
+
+abstract class SunnyAndroidEvents {
+    @Inject abstract BuildEventsListenerRegistry getRegistry()
+}
+
+// A fixed Ninja pool avoids changing the native build tree with every RAM sample.
+// Leave custom pools (including LED POP) in control.
+if (plugins.hasPlugin('com.facebook.react') && !project.buildFile.getText('UTF-8').contains('CMAKE_JOB_POOL')) {
+    def cmakeArgs = android.defaultConfig.externalNativeBuild.cmake.arguments
+    if (!cmakeArgs.any { it.contains('CMAKE_JOB_POOL') }) {
+        cmakeArgs.addAll(['-DCMAKE_JOB_POOLS=sunnyCompile=2;sunnyLink=1',
+                          '-DCMAKE_JOB_POOL_COMPILE=sunnyCompile', '-DCMAKE_JOB_POOL_LINK=sunnyLink'])
+    }
+}
+
+if (gradle.startParameter.taskNames.any { it.tokenize(':').last() ==~ /(?i)(assemble|bundle|install|build|package).*/ }) {
+    def targets = gradle.startParameter.taskNames.collect { it.tokenize(':').last() }.sort().join('-')
+    def buildProfile = targets.replaceAll('[^A-Za-z0-9_-]', '_').take(88)
+    def metricsProvider = gradle.sharedServices.registerIfAbsent('sunnyAndroidMetrics', SunnyAndroidMetrics) {
+        parameters.report.set(rootProject.layout.projectDirectory.file('.gradle/sunny-android/timings.jsonl'))
+        parameters.flow.set(rootProject.layout.projectDirectory.file('../scripts/release_flow.py'))
+        parameters.profile.set('gradle-' + buildProfile)
+    }
+    metricsProvider.get().acquire()
+    objects.newInstance(SunnyAndroidEvents).registry.onTaskCompletion(metricsProvider)
+    // Also acquire on configuration-cache replay before Android compilation.
+    tasks.matching { it.name == 'preBuild' }.configureEach {
+        usesService(metricsProvider)
+        doFirst { metricsProvider.get().beginExecution() }
+    }
+}

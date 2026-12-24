@@ -184,6 +184,12 @@ assets/
 
 ### 업로드 순서 (Xcode)
 
+먼저 원본 ios/Runner.xcodeproj/project.pbxproj와 기존 서명을 확인한다.
+빌드 승인 후 의존성 준비 전에 프로젝트 루트에서
+`node scripts/verify-shop-currency.cjs`와
+`python3 -B scripts/verify-apple-sdk.py runner`를 실행한다.
+원본이 없거나 검사가 실패하면 중단한다.
+
 1. 빌드 번호를 올리는 PR(`chore: bump build number to N`)을 만들고 `main`에 머지한다.
 2. `main`을 최신으로 받는다.
    ```bash
@@ -195,12 +201,32 @@ assets/
    ```bash
    flutter build ios --release --config-only
    ```
-5. `ios/Runner.xcworkspace`를 Xcode로 연다. (`.xcodeproj`가 아니다.)
+5. 원본 Runner 프로젝트와 저장소의 Podfile을 사용한다. 프로젝트 루트에서
+   `(cd ios && pod install)`을 실행하고 ios/Runner.xcworkspace를 연다.
+   Runner의 Verify Apple SDK 단계에서 아카이브 시 SDK와 중복 등록 기록,
+   Shop 여부를 확인한다. Xcode 환경의 PATH에 python3, git, node가 필요하다.
 6. 대상 기기를 **Any iOS Device (arm64)** 로 선택한다.
 7. 메뉴에서 **Product → Archive**를 실행한다.
 8. Organizer에서 Archive의 버전과 빌드 번호가 `1.0.0 (N)`인지 확인한다.
-9. **Distribute App → App Store Connect → Upload**를 선택하고 안내에 따라 진행한다.
-10. App Store Connect → TestFlight에서 빌드 N이 "처리 완료"로 바뀌는지 확인한다.
+9. App Store Connect에서 같은 빌드가 등록 또는 처리 중인지 먼저 확인한다.
+   업로드 승인 후에만 프로젝트 루트에서 다음 명령으로 선택한 아카이브를
+   예약한다. 경로는 Organizer에서 확인한 실제 경로로 바꾼다.
+
+   ~~~bash
+   python3 -B scripts/archive-guard.py --reserve-archive "/path/to/Runner.xcarchive"
+   ~~~
+
+   성공한 경우에만 동일한 아카이브에서 **Distribute App → App Store Connect → Upload**를
+   선택한다. Organizer에서 빌드 번호를 자동으로 바꾸지 않는다. 명령 자체는
+   업로드하지 않는다. 출력된 예약 ID를 보관한다. 응답 지연 시 재전송하지 않는다.
+10. App Store Connect → TestFlight에서 같은 앱·버전·빌드의 등록을 확인한 후
+    다음 명령으로 기록을 확정한다. REF와 EVIDENCE_ID를 실제 예약 ID와
+    비밀이 아닌 확인 기록 ID로 교체한다. Apple에서 미수신이 확인됐을 때만
+    registered 대신 not-received를 사용한다.
+
+    ~~~bash
+    python3 -B scripts/release_flow.py resolve REF registered EVIDENCE_ID
+    ~~~
 11. 위 표의 "마지막 업로드 빌드"를 N으로, 다음 빌드를 N+1로 갱신한다.
 
 > 추후 CI(Fastlane/Codemagic 등)로 자동화하면 빌드 번호를 `--build-number`로 넘기고 `pubspec.yaml`에는 커밋하지 않을 수 있다.
