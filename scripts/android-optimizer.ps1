@@ -20,6 +20,9 @@ function Start-SunnyAndroidSession {
         $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($PSScriptRoot))
         if ($drive.AvailableFreeSpace -lt 10GB) { Write-Warning 'Less than 10 GiB available on the Android workspace drive.' }
         $project = Split-Path -Parent $PSScriptRoot
+        # Keep diagnostics out of the session object returned through the pipeline.
+        & python -B (Join-Path $PSScriptRoot 'release_flow.py') android-warnings | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Android warning inspection could not run.' }
         $homeDir = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { Join-Path $HOME '.gradle' }
         foreach ($path in @((Join-Path $project 'android/gradle.properties'), (Join-Path $homeDir 'gradle.properties'))) {
             if ([IO.File]::Exists($path) -and [IO.File]::ReadAllText($path) -match '(?m)^\s*org\.gradle\.workers\.max\s*[=:]\s*1\s*$') { $workers = 1 }

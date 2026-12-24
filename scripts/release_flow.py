@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Local release ledger. Never infer acceptance, trigger retries or store command lines."""
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -250,6 +252,148 @@ def cloud_stage(stage):
         history(state, dict(runner=key, stage=stage, elapsed=elapsed))
 
 
+# Android warning preflight. Keep only fixed diagnostic labels and counts.
+WARNING_RULES = [(label, re.compile(pattern, re.I)) for label, pattern in (
+    ("R8: inspect resolved dependencies and stack maps", r"warning:\s*R8\b|^warning:.*\bR8:|R8:\s*warning|invalid stack map|expected stack map"),
+    ("Compiler: review deprecated APIs and casts", r"^w: |unchecked cast|deprecated API|warning: \[(?:deprecation|unchecked)\]"),
+    ("SDK: check tools and repository metadata", r"SDK XML|unexpected element.*(?:abi|extension-level)"),
+    ("JDK: check toolchain resolver", r"toolchain.*(?:missing|deprecated|without|not found)|invalid Java installation"),
+    ("Gradle: review deprecated DSL", r"properties should be assigned|^deprecated Gradle features|has been deprecated"),
+    ("Manifest: inspect merger report", r"AndroidManifest\.xml.*warning|was tagged .*to replace"),
+    ("Metro: check cache and environment", r"bundler cache is empty|NO_COLOR.*FORCE_COLOR"),
+    ("Other: inspect original diagnostic", r"^\s*warn(?:ing)?[: ]|:\s*warning:"),
+)]
+
+
+def scan_android_log(path):
+    counts = {}
+    complete = False
+    with path.open("rb") as stream:
+        prefix = stream.read(4)
+        stream.seek(0)
+        encoding = "utf-16" if prefix.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+        with io.TextIOWrapper(stream, encoding=encoding, errors="replace") as lines:
+            for raw in lines:
+                line = re.sub(r"\x1b\[[0-9;]*m", "", raw).strip()
+                if "[sunny-check]" in line or "[release] WARNING:" in line:
+                    continue
+                if line.startswith("BUILD SUCCESSFUL"):
+                    complete = True
+                if line.startswith("BUILD FAILED"):
+                    complete = False
+                if line.startswith("> Task "):
+                    if re.search(r":minify\S*WithR8\s+(?:FROM-CACHE|UP-TO-DATE|SKIPPED|NO-SOURCE)\b", line, re.I):
+                        key = "UNVERIFIED: cached or skipped R8 task"
+                        counts[key] = counts.get(key, 0) + 1
+                    continue
+                if not line or line.startswith("Downloading "):
+                    continue
+                for label, rule in WARNING_RULES:
+                    if rule.search(line):
+                        normalized = line.replace("\\", "/").lower()
+                        owner = ("dependency" if "node_modules/" in normalized or "/.gradle/caches/" in normalized
+                                 else "generated" if "/generated/" in normalized
+                                 else "app/template" if "/app/src/" in normalized else "review")
+                        key = owner + " / " + label
+                        counts[key] = counts.get(key, 0) + 1
+                        break
+    return counts, complete
+
+
+def android_warnings(previous, log=None):
+    findings = {}
+
+    def flag(label, count=1):
+        findings[label] = count
+
+    android = ROOT / "android"
+    modules = list((android / "app").glob("build.gradle*"))
+    modules = [f for f in modules if f.name in ("build.gradle", "build.gradle.kts")]
+    if len(modules) != 1:
+        flag("UNVERIFIED: missing or ambiguous Android app module")
+    for folder in (android, android / "app"):
+        for name in ("build.gradle", "settings.gradle"):
+            script = folder / name
+            if script.is_file():
+                text = script.read_text(encoding="utf-8-sig", errors="replace")
+                setters = re.findall(r"""(?m)^\s*(?:namespace|applicationId|versionName|url|useLegacyPackaging|crunchPngs)\s+["'a-zA-Z0-9_]""", text)
+                if setters:
+                    flag("Review possible legacy Groovy assignments in " + script.relative_to(ROOT).as_posix(), len(setters))
+    props = android / "gradle.properties"
+    if props.is_file() and re.search(r"(?m)^\s*org\.gradle\.warning\.mode\s*=\s*none\b",
+                                     props.read_text(errors="replace")):
+        flag("Gradle warnings disabled in project properties")
+    for rules in (android / "app").glob("*.pro"):
+        if re.search(r"(?m)^\s*-(?:ignorewarnings|dontwarn(?:\s+\*+)?)\s*(?:#.*)?$",
+                     rules.read_text(errors="replace")):
+            flag("Review broad R8 suppression in app rules")
+    sdk_paths = [Path(os.environ[k]).resolve() for k in
+                 ("SUNNY_GRADLE_SDK", "ANDROID_HOME", "ANDROID_SDK_ROOT") if os.getenv(k)]
+    local = android / "local.properties"
+    if local.is_file():
+        match = re.search(r"(?m)^\s*sdk\.dir\s*=\s*(.+)$", local.read_text(errors="replace"))
+        if match:
+            sdk_paths.append((android / re.sub(r"\\([\\: ])", r"\1", match[1].strip())).resolve())
+    if len(set(sdk_paths)) > 1:
+        flag("Conflicting SDK locations: check Gradle, sdk.dir and Android environment")
+    if not sdk_paths or not any((sdk_paths[0] / "platforms").glob("android-*/android.jar")):
+        flag("UNVERIFIED: Android SDK platforms unavailable")
+    versions = os.getenv("SUNNY_ANDROID_TOOLS", "")
+    if not re.fullmatch(r"[0-9][\w.+-]*/[0-9][\w.+-]*/[\d.]+", versions):
+        versions = ""
+        flag("UNVERIFIED: effective Gradle/AGP/JDK pending Gradle preBuild")
+    elif previous.get("warningReview", {}).get("tools") and versions != previous["warningReview"]["tools"]:
+        flag("Toolchain changed since this profile last ran: recheck compatibility")
+    metrics = previous.get("metrics", {})
+    if metrics.get("failedTasks"):
+        flag("Previous profile had failed tasks")
+    if metrics and not metrics.get("observed", {}).get("compile"):
+        flag("UNVERIFIED: no freshly executed compile task recorded last time")
+    pending_r8 = "UNVERIFIED: prior R8 warning without a fresh R8 execution"
+    prior = previous.get("warningReview", {}).get("findings", {})
+    if not metrics.get("observed", {}).get("r8") and any("R8:" in k or k == pending_r8 for k in prior):
+        flag(pending_r8)
+    automatic = log is None
+    if automatic:
+        # Inspect only a bounded set of project-owned delivery locations.
+        candidates = []
+        for pattern in ("dist/*/gradle.log", "artifacts/android-*/gradle-release.log",
+                        "release/android-deliveries/*/gradle.log", "android/gradle.log",
+                        "dist/gradle-diagnostic-*/trace.log"):
+            for item in ROOT.glob(pattern):
+                try:
+                    stat = item.stat()
+                    if stat.st_size and item.is_file() and ROOT in item.resolve().parents:
+                        candidates.append((stat.st_mtime_ns, item))
+                except OSError:
+                    flag("UNVERIFIED: unavailable log candidate")
+        # A wrapper may already have opened this invocation's log at preBuild.
+        logs = [p for _, p in sorted(candidates, reverse=True)[:2]]
+    else:
+        logs = [log]
+    for candidate in logs:
+        try:
+            counts, complete = scan_android_log(candidate)
+        except OSError:
+            if not automatic:
+                raise
+            counts, complete = {}, False
+            flag("UNVERIFIED: cannot read Gradle log")
+        if not complete:
+            flag("UNVERIFIED: log incomplete or failed")
+        for label, count in counts.items():
+            key = "Log evidence (confirm variant): " + label
+            flag(key, findings.get(key, 0) + count)
+        if complete:
+            break
+    if not logs:
+        flag("UNVERIFIED: no prior Gradle log available")
+    print("[sunny-check] Android warning review; cached or unobserved tasks remain unverified.", file=sys.stderr)
+    for label, count in findings.items():
+        print("[sunny-check] WARNING:", label, "x", count, file=sys.stderr)
+    return dict(tools=versions, findings=findings)
+
+
 def android_workspace(previous):
     # The Gradle module supplies the effective directory, including Flutter overrides.
     output = os.getenv("SUNNY_ANDROID_OUTPUT")
@@ -281,6 +425,7 @@ def android(state, args):
         if shutil.disk_usage(ROOT).free < 10 * 1024**3:
             print("[release] WARNING: workspace free space below 10 GiB", file=sys.stderr)
         previous = load(last) if last.exists() else {}
+        review = android_warnings(previous)
         workspace = android_workspace(previous)
         scan_start = time.monotonic()
         current = inputs(profile)
@@ -310,6 +455,7 @@ def android(state, args):
                         "Matching retained output. Review receipt before intentional rebuild")
         entry = dict(id=uuid.uuid4().hex, profile=profile, inputs=current, scanMs=scan_ms, started=time.time())
         entry["workspace"] = workspace
+        entry["warningReview"] = review
         put(active, entry)
         print("[release] run", entry["id"], file=sys.stderr)
         return
@@ -377,6 +523,7 @@ def verified(state, args):
 def main():
     p = argparse.ArgumentParser()
     commands = p.add_subparsers(dest="action", required=True)
+    commands.add_parser("android-warnings").add_argument("--log", type=Path)
     for name in ("start", "finish", "precheck", "reserve", "eas"):
         sub = commands.add_parser(name)
         sub.add_argument("profile")
@@ -397,6 +544,12 @@ def main():
     commands.add_parser("status")
     commands.add_parser("workflow")
     args = p.parse_args()
+    if args.action == "android-warnings":
+        if args.log:
+            require(args.log.is_file(), "Missing Android warning log")
+        with contextlib.redirect_stderr(sys.stdout):
+            android_warnings({}, args.log)
+        return
     if args.action == "workflow":
         return workflow_guard()
     state = storage()

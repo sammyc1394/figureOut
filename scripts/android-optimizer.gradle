@@ -19,6 +19,8 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
         RegularFileProperty getReport()
         RegularFileProperty getFlow()
         org.gradle.api.file.DirectoryProperty getAppOutput()
+        org.gradle.api.file.DirectoryProperty getSdkRoot()
+        org.gradle.api.provider.Property<String> getToolVersions()
         org.gradle.api.provider.Property<String> getProfile()
     }
     private boolean recorded
@@ -30,6 +32,12 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
             .directory(tool.parentFile.parentFile).redirectOutput(ProcessBuilder.Redirect.INHERIT)
             .redirectError(ProcessBuilder.Redirect.INHERIT)
         builder.environment().put('SUNNY_ANDROID_OUTPUT', parameters.appOutput.get().asFile.absolutePath)
+        if (action == 'start') {
+            builder.environment().put('SUNNY_ANDROID_TOOLS', parameters.toolVersions.get())
+            if (parameters.sdkRoot.isPresent()) {
+                builder.environment().put('SUNNY_GRADLE_SDK', parameters.sdkRoot.get().asFile.absolutePath)
+            }
+        }
         def child = builder.start()
         child.outputStream.withCloseable { stream -> stream.write(payload.getBytes('UTF-8')) }
         if (child.waitFor() != 0) throw new GradleException("Android release ledger failed: $action")
@@ -47,6 +55,7 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
     private int cached, current, failed, executed
     private final Map<String, Long> slowTasks = [:]
     private final Map<String, Long> durations = [:]
+    private final Map<String, Integer> observed = [:]
 
     synchronized void acquire() {
         if (guard != null) return
@@ -98,6 +107,9 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
             name =~ /compile|kotlin|javac/ ? 'compile' :
             name =~ /package|sign|bundle|assemble/ ? 'packaging' : 'other'
         durations[group] = (durations[group] ?: 0L) + result.endTime - result.startTime
+        if (result instanceof TaskSuccessResult && !result.fromCache && !result.upToDate) {
+            observed[group] = (observed[group] ?: 0) + 1
+        }
     }
 
     synchronized void close() {
@@ -107,7 +119,7 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
             file.parentFile.mkdirs()
             def metrics = [timestamp: System.currentTimeMillis(), elapsedMs: (System.nanoTime()-start).intdiv(1000000L),
                            taskMs: durations, fromCache: cached, upToDate: current, failedTasks: failed,
-                           executed: executed, slowTasks: slowTasks]
+                           executed: executed, slowTasks: slowTasks, observed: observed]
             def slow = durations.max { it.value }?.key ?: 'none'
             println "[Android] ${metrics.elapsedMs} ms, largest task group: $slow, cache hits: $cached, up-to-date: $current"
             file.append(groovy.json.JsonOutput.toJson(metrics) + '\n', 'UTF-8')
@@ -138,10 +150,15 @@ if (plugins.hasPlugin('com.facebook.react') && !project.buildFile.getText('UTF-8
 if (gradle.startParameter.taskNames.any { it.tokenize(':').last() ==~ /(?i)(assemble|bundle|install|build|package).*/ }) {
     def targets = gradle.startParameter.taskNames.collect { it.tokenize(':').last() }.sort().join('-')
     def buildProfile = targets.replaceAll('[^A-Za-z0-9_-]', '_').take(88)
+    def components = project.extensions.findByName('androidComponents')
+    def versions = [gradle.gradleVersion, components?.pluginVersion ?: 'unknown',
+                    System.getProperty('java.specification.version')].join('/')
     def metricsProvider = gradle.sharedServices.registerIfAbsent('sunnyAndroidMetrics', SunnyAndroidMetrics) {
         parameters.report.set(rootProject.layout.projectDirectory.file('.gradle/sunny-android/timings.jsonl'))
         parameters.flow.set(rootProject.layout.projectDirectory.file('../scripts/release_flow.py'))
         parameters.appOutput.set(project.layout.buildDirectory)
+        if (components != null) parameters.sdkRoot.set(components.sdkComponents.sdkDirectory)
+        parameters.toolVersions.set(versions)
         parameters.profile.set('gradle-' + buildProfile)
     }
     metricsProvider.get().acquire()
