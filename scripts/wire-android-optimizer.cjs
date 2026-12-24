@@ -61,10 +61,12 @@ function wire(root, preview = false) {
     const src = read(file);
     if (!src.includes(plugin)) {
       const pattern = dynamic ? /^([ \t]*)plugins\s*:\s*\[/gm : /^([ \t]*)"plugins"\s*:\s*\[/gm;
-      if (!dynamic && !parse(file).expo?.plugins) {
+      if (!dynamic && (!parse(file).expo?.plugins || !src.match(pattern))) {
         const app = parse(file);
-        app.expo.plugins = [plugin];
-        put(file,JSON.stringify(app,null,2)+'\n');
+        const plugins = app.expo.plugins ?? [];
+        if (!Array.isArray(plugins)) throw Error('Invalid Expo plugins in '+file);
+        app.expo.plugins = [plugin, ...plugins];
+        put(file,JSON.stringify(app,null,src.trim().includes('\n') ? 2 : 0)+'\n');
       } else {
         if ((src.match(pattern)||[]).length !== 1) throw Error('Review Expo plugins in '+file);
         const next = src.replace(pattern, (match,space,offset) =>

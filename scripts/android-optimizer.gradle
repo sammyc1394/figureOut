@@ -1,3 +1,4 @@
+import org.gradle.api.GradleException
 import org.gradle.build.event.BuildEventsListenerRegistry
 import org.gradle.tooling.events.OperationCompletionListener
 import org.gradle.tooling.events.task.TaskFinishEvent
@@ -17,6 +18,7 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
     interface Params extends BuildServiceParameters {
         RegularFileProperty getReport()
         RegularFileProperty getFlow()
+        org.gradle.api.file.DirectoryProperty getAppOutput()
         org.gradle.api.provider.Property<String> getProfile()
     }
     private boolean recorded
@@ -24,9 +26,11 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
     private void ledger(String action, String payload) {
         def tool = parameters.flow.get().asFile
         def python = System.getProperty('os.name').startsWith('Windows') ? 'python' : 'python3'
-        def child = new ProcessBuilder(python, '-B', tool.absolutePath, action, parameters.profile.get())
+        def builder = new ProcessBuilder(python, '-B', tool.absolutePath, action, parameters.profile.get())
             .directory(tool.parentFile.parentFile).redirectOutput(ProcessBuilder.Redirect.INHERIT)
-            .redirectError(ProcessBuilder.Redirect.INHERIT).start()
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
+        builder.environment().put('SUNNY_ANDROID_OUTPUT', parameters.appOutput.get().asFile.absolutePath)
+        def child = builder.start()
         child.outputStream.withCloseable { stream -> stream.write(payload.getBytes('UTF-8')) }
         if (child.waitFor() != 0) throw new GradleException("Android release ledger failed: $action")
     }
@@ -55,6 +59,15 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
         } catch (Exception e) {
             socket.close()
             throw new GradleException('Android build lock unavailable (loopback UDP 49371). Check concurrent builds or port conflicts.', e)
+        }
+        try {
+            def os = java.lang.management.ManagementFactory.operatingSystemMXBean
+            if (os instanceof com.sun.management.OperatingSystemMXBean &&
+                    os.freeMemorySize < 4L * 1024 * 1024 * 1024) {
+                System.err.println('[Android] WARNING: below 4 GiB free RAM. Defer heavy work or use one worker.')
+            }
+        } catch (Exception e) {
+            System.err.println('[Android] WARNING: could not measure free RAM. Check available memory.')
         }
     }
 
@@ -128,6 +141,7 @@ if (gradle.startParameter.taskNames.any { it.tokenize(':').last() ==~ /(?i)(asse
     def metricsProvider = gradle.sharedServices.registerIfAbsent('sunnyAndroidMetrics', SunnyAndroidMetrics) {
         parameters.report.set(rootProject.layout.projectDirectory.file('.gradle/sunny-android/timings.jsonl'))
         parameters.flow.set(rootProject.layout.projectDirectory.file('../scripts/release_flow.py'))
+        parameters.appOutput.set(project.layout.buildDirectory)
         parameters.profile.set('gradle-' + buildProfile)
     }
     metricsProvider.get().acquire()

@@ -250,6 +250,29 @@ def cloud_stage(stage):
         history(state, dict(runner=key, stage=stage, elapsed=elapsed))
 
 
+def android_workspace(previous):
+    # The Gradle module supplies the effective directory, including Flutter overrides.
+    output = os.getenv("SUNNY_ANDROID_OUTPUT")
+    if not output:
+        return {}
+    folder = Path(output).resolve()
+    identity = digest(encode([os.path.normcase(str(p)) for p in (ROOT, folder)]))
+    old = previous.get("workspace", {})
+    native = ROOT / "android/app/.cxx"
+    reasons = []
+    if old.get("identity") and old["identity"] != identity:
+        reasons.append("workspace or Gradle output changed")
+    if not (folder / "intermediates").is_dir():
+        reasons.append("no local Gradle intermediates")
+    if old.get("native") and not native.is_dir():
+        reasons.append("previous C++ build tree missing")
+    if reasons:
+        print("[release] WARNING:", "; ".join(reasons),
+              "- a full rebuild may be needed. Prefer the existing compatible workspace.",
+              file=sys.stderr)
+    return dict(identity=identity, native=native.is_dir())
+
+
 def android(state, args):
     profile = token(args.profile)
     active = state / ("active-" + profile + ".json")
@@ -257,11 +280,12 @@ def android(state, args):
     if args.action == "start":
         if shutil.disk_usage(ROOT).free < 10 * 1024**3:
             print("[release] WARNING: workspace free space below 10 GiB", file=sys.stderr)
+        previous = load(last) if last.exists() else {}
+        workspace = android_workspace(previous)
         scan_start = time.monotonic()
         current = inputs(profile)
         scan_ms = round((time.monotonic() - scan_start) * 1000)
         print("[release] input scan (ms):", scan_ms, file=sys.stderr)
-        previous = load(last) if last.exists() else {}
         old = previous.get("inputs", {})
         changed = [k for k in current if old.get(k) != current[k]]
         if not current:
@@ -285,10 +309,13 @@ def android(state, args):
                 require(os.getenv("SUNNY_REBUILD_RUN") == previous["id"],
                         "Matching retained output. Review receipt before intentional rebuild")
         entry = dict(id=uuid.uuid4().hex, profile=profile, inputs=current, scanMs=scan_ms, started=time.time())
+        entry["workspace"] = workspace
         put(active, entry)
         print("[release] run", entry["id"], file=sys.stderr)
         return
     entry = load(active)
+    if entry.get("workspace"):
+        entry["workspace"]["native"] = (ROOT / "android/app/.cxx").is_dir()
     metrics = json.loads(args.metrics or sys.stdin.read())
     entry.update(metrics=metrics, duration=round(time.time() - entry["started"], 2))
     if metrics.get("slowTasks"):
