@@ -11,6 +11,7 @@ import plistlib
 import re
 import shutil
 import subprocess
+import struct
 import sys
 import time
 import uuid
@@ -261,6 +262,8 @@ WARNING_RULES = [(label, re.compile(pattern, re.I)) for label, pattern in (
     ("Gradle: review deprecated DSL", r"properties should be assigned|^deprecated Gradle features|has been deprecated"),
     ("Manifest: inspect merger report", r"AndroidManifest\.xml.*warning|was tagged .*to replace"),
     ("Metro: check cache and environment", r"bundler cache is empty|NO_COLOR.*FORCE_COLOR"),
+    ("Native: inspect 16 KB compatibility", r"not (?:16\s*KB|page) aligned|does not support 16\s*KB|unaligned LOAD"),
+    ("Native: check unstripped debug symbols", r"unable to strip the following libraries|failed to strip"),
     ("Other: inspect original diagnostic", r"^\s*warn(?:ing)?[: ]|:\s*warning:"),
 )]
 
@@ -307,7 +310,7 @@ EDGE = re.compile(r"\b(?:getStatusBarColor|setStatusBarColor|setNavigationBarCol
                   r"|windowLayoutInDisplayCutoutMode[^<\n]{0,50}(?:shortEdges|default|never)")
 
 
-def edge_files(folder):
+def edge_files(folder, roots=None):
     # Avoid opening every project file in Python on removable drives.
     if shutil.which("rg"):
         scan = subprocess.run(["rg", "--no-config", "--no-ignore", "--files-with-matches",
@@ -315,13 +318,18 @@ def edge_files(folder):
                                "-g", "!**/{build,.gradle,.cxx,node_modules,.git}/**",
                                "StatusBar|statusBar|navigationBarColor|NavigationBarColor|CUTOUT_MODE|DisplayCutoutMode|"
                                "EdgeToEdge|edgeToEdge|DecorFitsSystemWindows|SafeArea|Insets|MediaQuery|safe-area|fitsSystemWindows",
-                               "."], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                               *(roots or ["."])], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if scan.returncode in (0, 1):
             for name in scan.stdout.split(b"\0"):
                 if name:
                     yield folder / os.fsdecode(name)
             return
         print("[sunny-check] rg unavailable for source scan; inspecting files directly.", file=sys.stderr)
+    for name in roots or ["."]:
+        yield from walk_edge_files(folder / name)
+
+
+def walk_edge_files(folder):
     for base, dirs, names in os.walk(folder):
         dirs[:] = [d for d in dirs if d not in ("build", ".gradle", ".cxx", "node_modules", ".git")]
         for name in names:
@@ -362,10 +370,14 @@ def edge_sources(root):
                                root / "node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/views/view"]}
     for owner, folders in groups.items():
         hits = 0
-        for folder in folders:
-            if not folder.is_dir() and not folder.is_file():
-                continue
-            for path in ([folder] if folder.is_file() else edge_files(folder)):
+        dirs = [folder for folder in folders if folder.is_dir()]
+        # Keep RN scans relative to their shared parent, outside the node_modules exclusion.
+        scans = [[folder for folder in folders if folder.is_file()]]
+        if dirs:
+            base = Path(os.path.commonpath(dirs))
+            scans.append(edge_files(base, [str(d.relative_to(base)) for d in dirs]))
+        for candidates in scans:
+            for path in candidates:
                 if path.is_symlink():
                     continue
                 try:
@@ -430,7 +442,6 @@ INSET_METHODS = {"setDecorFitsSystemWindows", "getRootWindowInsets", "setOnApply
 
 def dex_window_refs(data):
     # Read DEX method/field identifiers and their declaring types, not arbitrary strings.
-    import struct
     require(len(data) >= 112 and data[:4] == b"dex\n" and data[4:7] in
             (b"035", b"037", b"038", b"039", b"040"), "Unsupported DEX header")
     def table(offset, width):
@@ -449,22 +460,121 @@ def dex_window_refs(data):
         end = data.find(b"\0", pos, pos+128)
         return data[pos:end].decode("ascii", "ignore") if end >= pos else ""
     hits = set()
-    for offset, owner, names in [(88, "Landroid/view/Window;", WINDOW_METHODS | {"setDecorFitsSystemWindows"}),
-                                 (88, "Landroid/view/View;", {"getRootWindowInsets", "setOnApplyWindowInsetsListener"}),
-                                 (88, "Landroid/view/WindowInsets;", {"getInsets", "getDisplayCutout"}),
-                                 (80, "Landroid/view/WindowManager$LayoutParams;",
-                                  {"layoutInDisplayCutoutMode", "LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT",
-                                   "LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", "LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER"})]:
-        if owner.encode() not in data:
+    targets = {
+        "Landroid/view/Window;": (88, WINDOW_METHODS | {"setDecorFitsSystemWindows"}),
+        "Landroid/view/View;": (88, {"getRootWindowInsets", "setOnApplyWindowInsetsListener"}),
+        "Landroid/view/WindowInsets;": (88, {"getInsets", "getDisplayCutout"}),
+        "Landroid/view/WindowManager$LayoutParams;": (80, {
+            "layoutInDisplayCutoutMode", "LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT",
+            "LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", "LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER"}),
+    }
+    if b"Landroid/view/" not in data:
+        return hits
+    owners = {80: {}, 88: {}}
+    view = memoryview(data)
+    for i, (idx,) in enumerate(struct.iter_unpack("<I", view[t:t+4*types])):
+        target = targets.get(string(idx))
+        if target:
+            offset, names = target
+            owners[offset][i] = names
+    for offset, classes in owners.items():
+        if not classes:
             continue
         count, start = table(offset, 8)
-        owners = {i for i in range(types) if string(struct.unpack_from("<I", data, t + 4*i)[0]) == owner}
-        for cls, _, name in struct.iter_unpack("<HHI", memoryview(data)[start:start+count*8]):
-            if cls in owners:
+        for cls, _, name in struct.iter_unpack("<HHI", view[start:start+count*8]):
+            if cls in classes:
                 symbol = string(name)
-                if symbol in names:
+                if symbol in classes[cls]:
                     hits.add(symbol)
     return hits
+
+
+def elf_alignment(stream, machine):
+    # Read just the ELF64 header and program table, including compressed entries.
+    header = stream.read(64)
+    if (len(header) != 64 or header[:6] != b"\x7fELF\x02\x01" or
+            struct.unpack_from("<H", header, 18)[0] != machine):
+        return "UNVERIFIED ELF64 header or ABI"
+    offset = struct.unpack_from("<Q", header, 32)[0]
+    size, count = struct.unpack_from("<HH", header, 54)
+    if size != 56 or not count or offset < 64 or offset + count * size > 1024 * 1024:
+        return "UNVERIFIED ELF program table"
+    stream.read(offset - 64)
+    table = stream.read(size * count)
+    if len(table) != size * count:
+        return "UNVERIFIED truncated ELF"
+    loads = [row for row in struct.iter_unpack("<IIQQQQQQ", table) if row[0] == 1]
+    if not loads:
+        return "UNVERIFIED missing ELF LOAD"
+    if any(r[7] < 16384 or r[7] & (r[7] - 1) or (r[2] - r[3]) % 16384 for r in loads):
+        return "ELF LOAD not aligned for 16 KB"
+
+
+def native_review(archive, apk):
+    issues, total = [], 0
+    for item in archive.infolist():
+        match = re.fullmatch(r"(?:[^/]+/)?lib/(arm64-v8a|x86_64)/[^/]+\.so", item.filename)
+        if not match:
+            continue
+        total += 1
+        name = re.sub(r"[^\w./+-]", "_", item.filename)[:180]
+        with archive.open(item) as stream:
+            problem = elf_alignment(stream, 183 if match[1] == "arm64-v8a" else 62)
+        if problem:
+            issues.append(problem + ": " + name)
+        if apk and item.compress_type == zipfile.ZIP_STORED:
+            archive.fp.seek(item.header_offset)
+            header = archive.fp.read(30)
+            if len(header) != 30 or header[:4] != b"PK\x03\x04":
+                issues.append("UNVERIFIED ZIP header: " + name)
+            elif (item.header_offset + 30 + sum(struct.unpack_from("<HH", header, 26))) % 16384:
+                issues.append("APK ZIP not aligned for 16 KB: " + name)
+    return total, issues
+
+
+def manifest_review(android, flag):
+    import xml.etree.ElementTree as ET
+    ns = "{http://schemas.android.com/apk/res/android}"
+    for source in ("main", "release"):
+        path = android / "app/src" / source / "AndroidManifest.xml"
+        if not path.is_file():
+            if source == "main":
+                flag("UNVERIFIED: missing source manifest")
+            continue
+        try:
+            root = ET.parse(path).getroot()
+        except (OSError, ET.ParseError):
+            flag("UNVERIFIED: cannot inspect " + source + " manifest")
+            continue
+        prefix = source + " manifest: "
+        features = {n.get(ns+"name"): n.get(ns+"required") for n in root.findall("uses-feature")}
+        for name in ("wifi", "screen.portrait", "screen.landscape", "camera", "camera.autofocus", "microphone"):
+            key = "android.hardware." + name
+            if key in features and features[key] != "false":
+                flag(prefix + "review hardware restriction " + key)
+        perms = {n.get(ns+"name") for n in root.findall("uses-permission")}
+        if "android.hardware.wifi" not in features and perms & {
+                "android.permission.ACCESS_WIFI_STATE", "android.permission.CHANGE_WIFI_STATE"}:
+            flag(prefix + "check implied Wi-Fi requirement in merged manifest")
+        app = root.find("application")
+        if app is not None:
+            for attr in ("debuggable", "testOnly", "usesCleartextTraffic"):
+                if app.get(ns+attr) == "true":
+                    flag(prefix + "review " + attr + " enabled for release")
+            for node in app:
+                if node.tag in ("activity", "activity-alias", "service", "receiver") and (
+                        node.find("intent-filter") is not None and ns+"exported" not in node.attrib):
+                    flag(prefix + "verify exported attribute for intent filters after merge")
+    for folder in ("main", "release"):
+        for abi, machine in (("arm64-v8a", 183), ("x86_64", 62)):
+            for path in (android / "app/src" / folder / "jniLibs" / abi).glob("*.so"):
+                try:
+                    with path.open("rb") as stream:
+                        problem = elf_alignment(stream, machine)
+                except OSError:
+                    problem = "UNVERIFIED native library"
+                if problem:
+                    flag(problem + ": " + path.relative_to(android).as_posix())
 
 
 def inspect_android_artifact(path):
@@ -472,6 +582,7 @@ def inspect_android_artifact(path):
     versions, refs = set(), set()
     count = 0
     with zipfile.ZipFile(path) as archive:
+        native_count, issues = native_review(archive, path.suffix.lower() == ".apk")
         for info in archive.infolist():
             name = info.filename
             if (name.endswith("/com/android/build/gradle/app-metadata.properties") or name == "BUNDLE-METADATA/com.android.tools.build.gradle/app-metadata.properties") and info.file_size < 65536:
@@ -485,7 +596,6 @@ def inspect_android_artifact(path):
         mapped = mapping in archive.namelist() and archive.getinfo(mapping).file_size > 0
     require(count, "No DEX inspected")
     agp = next(iter(versions)) if len(versions) == 1 else "unknown"
-    issues = []
     if not re.match(r"^\d+\.", agp):
         issues.append("UNVERIFIED AGP")
     elif int(agp.split(".")[0]) < 9:
@@ -498,12 +608,13 @@ def inspect_android_artifact(path):
     symbols = refs - {"layoutInDisplayCutoutMode"} - inset_refs
     if symbols:
         issues.append("review Window/cutout references: " + ", ".join(sorted(symbols)))
-    print("[sunny-check]", path.suffix, "AGP", agp, "DEX", count,
+    print("[sunny-check]", path.suffix, "AGP", agp, "DEX", count, "64-bit libraries", native_count,
           "WARNING: " + "; ".join(issues) if issues else "no targeted references found", file=sys.stderr)
     print("[sunny-check] Edge-to-edge DEX signals:", ", ".join(sorted(inset_refs)) or "none detected",
           "- UNVERIFIED layout: check Android 14/15/16+, gesture and 3-button navigation, cutout, IME and dialogs.",
           file=sys.stderr)
     return dict(agp=agp, dex=count, references=sorted(refs - inset_refs), embeddedMapping=mapped, issues=issues,
+                native64Count=native_count,
                 edgeToEdge=dict(platformMethods=sorted(inset_refs), layout="unverified"))
 
 
@@ -587,6 +698,7 @@ def android_warnings(previous, log=None):
         flag("Toolchain changed since this profile last ran: recheck compatibility")
     metrics = previous.get("metrics", {})
     play_settings(flag, versions)
+    manifest_review(android, flag)
     for message, count in edge_sources(ROOT):
         flag(message, count)
     if metrics.get("failedTasks"):
@@ -669,7 +781,9 @@ def android(state, args):
         if shutil.disk_usage(ROOT).free < 10 * 1024**3:
             print("[release] WARNING: workspace free space below 10 GiB", file=sys.stderr)
         previous = load(last) if last.exists() else {}
+        warning_start = time.monotonic()
         review = android_warnings(previous)
+        warning_ms = round((time.monotonic() - warning_start) * 1000)
         workspace = android_workspace(previous)
         scan_start = time.monotonic()
         current = inputs(profile)
@@ -700,6 +814,7 @@ def android(state, args):
         entry = dict(id=uuid.uuid4().hex, profile=profile, inputs=current, scanMs=scan_ms, started=time.time())
         entry["workspace"] = workspace
         entry["warningReview"] = review
+        entry["warningScanMs"] = warning_ms
         put(active, entry)
         print("[release] run", entry["id"], file=sys.stderr)
         return
@@ -708,7 +823,11 @@ def android(state, args):
         entry["workspace"]["native"] = (ROOT / "android/app/.cxx").is_dir()
     metrics = json.loads(args.metrics or sys.stdin.read())
     entry.update(metrics=metrics, duration=round(time.time() - entry["started"], 2))
+    check_start = time.monotonic()
     entry["playChecks"] = inspect_outputs(metrics)
+    entry["artifactScanMs"] = round((time.monotonic() - check_start) * 1000)
+    print("[release] warning / artifact scan (ms):", entry.get("warningScanMs", "unknown"),
+          entry["artifactScanMs"], file=sys.stderr)
     if metrics.get("slowTasks"):
         print("[release] slowest executed tasks (ms):", metrics["slowTasks"], file=sys.stderr)
     if metrics["failedTasks"]:
