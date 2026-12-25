@@ -8,8 +8,11 @@ import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/services/localization_service.dart';
 import 'package:figureout/src/services/audio_manager.dart';
 import 'package:figureout/src/services/ad_manager.dart';
+import 'package:figureout/src/components/settings_banner.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
 import '../../word_text.dart';
+
+part 'settings_sound_options.dart';
 
 // Sunny Innovation Lab 공용 링크 (General Settings 기획서 slide 5)
 const String _sunnyHomepageUrl = 'https://ssongyc.github.io/sunny-homepage/';
@@ -42,24 +45,27 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 10, 16, 4),
               child: Row(
                 children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
+                  IconButton(
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).backButtonTooltip,
+                    onPressed: () {
                       if (context.canPop()) {
                         context.pop();
                       } else {
                         context.go('/');
                       }
                     },
-                    child: SizedBox.square(
-                      dimension: 48,
-                      child: Center(
-                        child: Image.asset(
-                          'assets/Back_button_beige.png',
-                          width: 37,
-                          height: 37,
-                        ),
-                      ),
+                    icon: Image.asset(
+                      'assets/menu/common/icon_arrow_back_DT_xxhdpi.png',
+                      width: 28,
+                      height: 28,
+                      color: isDarkMode ? Colors.white : Colors.black,
+                      excludeFromSemantics: true,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -176,6 +182,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             _SettingsFooter(),
+            const SettingsBanner(),
           ],
         ),
       ),
@@ -297,145 +304,6 @@ class SettingsScreen extends StatelessWidget {
     await prefs.setString(themeModePreferenceKey, mode.storageValue);
     themeModeNotifier.value = mode;
     isDarkModeNotifier.value = resolveIsDarkMode(mode);
-  }
-}
-
-class _SoundOptions extends StatelessWidget {
-  const _SoundOptions();
-
-  static TextStyle _labelStyle(bool dark) => TextStyle(
-    fontFamily: appFontFamily,
-    fontSize: 20,
-    fontWeight: FontWeight.w400,
-    color: dark ? Colors.white70 : Colors.black87,
-  );
-
-  void _showBgmPicker(BuildContext context) {
-    final dark = ThemeModeScope.of(context);
-    final audio = AudioManager.instance;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Color(dark ? darkBgColor : bgColor),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        final textColor = dark ? Colors.white : appInkColor;
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < AudioManager.mainBgmTracks.length; i++)
-                ListTile(
-                  title: Text(
-                    '${i18n.t('settings_bgm')} ${i + 1}',
-                    style: TextStyle(
-                      fontFamily: appFontFamily,
-                      fontSize: 18,
-                      color: textColor,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                  trailing: i == audio.mainBgmIndex
-                      ? const Icon(Icons.check, color: Color(0xFFED613D))
-                      : null,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    audio.setMainBgm(i);
-                  },
-                ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final audio = AudioManager.instance;
-    final dark = ThemeModeScope.of(context);
-    return ListenableBuilder(
-      listenable: audio,
-      builder: (context, _) {
-        final values = [
-          audio.isAllSoundEnabled,
-          audio.isSoundEnabled,
-          audio.isBgmEnabled,
-        ];
-        final callbacks = <ValueChanged<bool>>[
-          (value) {
-            audio.setAllSoundEnabled(value);
-          },
-          (value) {
-            audio.setSoundEnabled(value);
-          },
-          (value) {
-            audio.setBgmEnabled(value);
-          },
-        ];
-        const keys = [
-          'settings_sound_all',
-          'settings_sound_effects',
-          'settings_bgm',
-        ];
-        return Column(
-          children: [
-            for (var index = 0; index < keys.length; index++) ...[
-              if (index > 0) const _RowDivider(),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 64),
-                child: Padding(
-                  padding: EdgeInsets.only(left: index == 0 ? 0 : 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: index == 2
-                            ? InkWell(
-                                onTap: () => _showBgmPicker(context),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 14,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      WordText(
-                                        i18n.t(keys[index]),
-                                        style: _labelStyle(dark),
-                                      ),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        color: dark
-                                            ? Colors.white38
-                                            : Colors.black45,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            : WordText(
-                                i18n.t(keys[index]),
-                                style: _labelStyle(dark),
-                              ),
-                      ),
-                      Switch.adaptive(
-                        value: values[index],
-                        onChanged:
-                            audio.canChangePreferences &&
-                                (index == 0 || audio.isAllSoundEnabled)
-                            ? callbacks[index]
-                            : null,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        );
-      },
-    );
   }
 }
 

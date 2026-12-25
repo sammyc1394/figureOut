@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
+import 'package:figureout/src/services/achievement_service.dart';
 
 class HowToPlayOverlay extends StatefulWidget {
   const HowToPlayOverlay({super.key, required this.onContinue});
@@ -25,6 +27,14 @@ class _HowToPlayOverlayState extends State<HowToPlayOverlay> {
   ];
 
   bool _dontShowAgain = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(AchievementService.completeTutorial());
+    });
+  }
 
   void _toggleDontShowAgain() {
     setState(() => _dontShowAgain = !_dontShowAgain);

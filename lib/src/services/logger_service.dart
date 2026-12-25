@@ -5,13 +5,13 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-enum LogLevel { debug, info, warn, error }
+enum LogLevel { debug, info }
 
 class LoggerService {
   LoggerService._internal();
   static final LoggerService instance = LoggerService._internal();
 
-  final String sessionId = DateTime.now().millisecondsSinceEpoch.toString();
+  final String _sessionId = DateTime.now().millisecondsSinceEpoch.toString();
 
   String _deviceName = 'unknown-device';
 
@@ -63,7 +63,7 @@ class LoggerService {
           [
             DateTime.now().toIso8601String(),
             _deviceName,
-            sessionId,
+            _sessionId,
             tag,
             message,
           ],

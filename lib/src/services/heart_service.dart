@@ -27,9 +27,8 @@ class HeartService {
   static Future<HeartState> refresh() => _update();
 
   /// 광고 보상은 자연 충전 한도까지만 지급하고 기존 초과분은 보존한다.
-  static Future<void> addHeart({int amount = 1}) async {
-    RangeError.checkNotNegative(amount, 'amount');
-    await _update(refill: amount);
+  static Future<void> refillFromAd() async {
+    await _update(refill: true);
   }
 
   /// 추가 보상은 자연 충전 한도를 넘어 누적된다.
@@ -46,7 +45,7 @@ class HeartService {
   }
 
   static Future<HeartState> _update({
-    int refill = 0,
+    bool refill = false,
     int bonus = 0,
     String? achievementId,
     bool consume = false,
@@ -83,7 +82,7 @@ class HeartService {
         count = math.min(maxHearts, count + earned);
         next = count == maxHearts ? null : next + earned * interval;
       }
-      if (count < maxHearts) count += math.min(refill, maxHearts - count);
+      if (refill) count = math.max(count, maxHearts);
       if (achievementId == null || claimed.add(achievementId)) count += bonus;
       if (consume && count > 0) count--;
 

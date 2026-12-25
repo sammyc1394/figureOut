@@ -2,7 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import 'package:figureout/src/services/sheet_service.dart';
+import 'package:figureout/src/services/sheet_store.dart';
 import 'package:figureout/main.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,32 +20,19 @@ class MainMenuScreen extends StatefulWidget {
 class _MainMenuScreenState extends State<MainMenuScreen> {
   bool _isLoading = false;
 
-  final SheetService sheetService = SheetService();
-
   Future<void> _refreshData() async {
     setState(() => _isLoading = true);
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      final allSheetNames = await sheetService.fetchSheetNames().timeout(
-        const Duration(seconds: 8),
-      );
-      final stageNames = allSheetNames
-          .where((n) => n.toLowerCase().contains('stage'))
-          .toList();
-      cachedStageSheetNames = stageNames.isNotEmpty
-          ? stageNames
-          : allSheetNames;
-      cachedStages = await sheetService
-          .fetchData(preloadedSheetNames: allSheetNames)
-          .timeout(const Duration(seconds: 8));
-
-      debugPrint("${cachedStages.length}개의 StageData 불러옴!");
+      await SheetStore.instance.refresh();
+      if (!mounted) return;
       messenger.showSnackBar(
         const SnackBar(content: WordText("데이터가 새로고침되었습니다.")),
       );
     } catch (e) {
       debugPrint("데이터 불러오기 실패: $e");
+      if (!mounted) return;
       messenger.showSnackBar(
         const SnackBar(content: WordText("데이터 불러오기에 실패했습니다.")),
       );

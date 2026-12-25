@@ -80,13 +80,15 @@ assets/
 | `audio/` | 재생되는 모든 사운드. BGM은 `bgm_*`, 효과음은 도형/동작 이름 접두사 | `bgm_main_1.mp3`, `pop_circle.mp3`, `pop_hexagon_loop.mp3` |
 | `fonts/` | 폰트 파일. `pubspec.yaml`의 `fonts:`에 family로 등록 | `Gaegu-Regular.ttf` |
 | `shapes/` | 게임 월드에 그려지는 도형 이미지 | `Circle_3x.png`, `Pentagon_3x.png` |
-| `menu/common/` | 여러 화면에서 함께 쓰는 UI 요소 | `Heart_full.svg`, `Result_exit.svg`, `Pause_button_blue.svg` |
+| `menu/common/` | 여러 화면에서 함께 쓰는 UI 요소 | `Main_heart.svg`, `Result_exit.svg`, `Pause_button_blue.svg` |
 | `menu/mission/` | 미션 선택 화면 전용 | `grid_vertical_left.svg`, `Star_gold_left.svg`, `mini_game_label.svg` |
 | `menu/stage/` | 스테이지 선택 화면용 그래픽 | `stage_1.webp`, `stage_2_locked.webp` |
 | `source/` | 보관용 원본. `pubspec.yaml`에 등록하지 않는다. | `noise_texture.png`, `tutorial_hand.png` |
-| 루트 | 기존에 루트에 있던 UI 이미지, 텍스처. **새 에셋은 루트에 추가하지 않는다** | `HeartBox_outline.png` |
+| 루트 | 기존에 루트에 있던 UI 이미지, 텍스처. **새 에셋은 루트에 추가하지 않는다** | `Back_button_beige.png` |
 
-스테이지 상단의 하트와 아이콘은 `menu/common/Main_*.svg`를 사용한다. 미션 별은 채워진 금색이 `Star_gold_*.svg`, 금색 윤곽선이 `Star_blue_*.svg`다. 파일명은 런타임에 조합한다. 하트와 도형 숫자는 `Gaegu-Header.ttf`를 `GaeguHeader`로 등록해 사용한다.
+스테이지와 미션 상단의 하트와 아이콘은 `menu/common/Main_*.svg`를 사용한다. 미션과 업적 화면의 `MissionStar`는 `Star_gold_*.svg`의 금색 윤곽선을 공유한다. 내부 경로의 `currentColor`만 금색 또는 투명으로 지정한다. 이전 상단 바 이미지와 별 윤곽선, 하트 충전 팝업 원본은 번들에서 제외한 `assets/source/retired_menu/`에 보관한다. 하트와 도형 숫자는 `Gaegu-Header.ttf`를 `GaeguHeader`로 등록해 사용한다.
+
+PNG 10개는 Node.js 24.22.2의 zlib 1.3.2.1에서 압축 수준 7~9, 메모리 수준 8·9, 기본·필터·RLE 전략을 비교해 기존보다 작은 IDAT만 적용했다. 해제한 스캔라인, 해상도, RGBA 픽셀과 IDAT 외 청크가 동일하다. 별 SVG 통합과 이전 메뉴 리소스 제외를 합쳐 패키징 대상 원본이 296,402바이트 줄었다. APK와 스토어 다운로드 크기는 별도 측정이 필요하다.
 
 ### 에셋 규칙
 
@@ -124,10 +126,17 @@ assets/
   같은 폴더 안의 가까운 파일끼리는 상대 경로를 쓰는 경우도 있다(`behaviors/` 내부 등).
 - import는 Dart/Flutter/외부 패키지, 프로젝트 파일 순서로 묶는다.
 
+### 게임·화면 모듈 경계
+
+- `game_modes/one_second_game.dart`에 게임 상태와 Flame 콜백을 둔다. 같은 게임 인스턴스에 접근하는 미션 진행, 생성, 시간, 제스처, 일시정지, 결과, 튜토리얼 안내 구현은 라이브러리 내부의 `part`로 나눈다. 재정의하는 메서드는 게임 클래스에 유지한다.
+- `game_modes/endless_game.dart`에서 무한 모드 게임을 실행한다. `routes/endless_game_screen.dart`에서 화면 생명주기를 관리하며, 결과 화면은 `endless_result_overlay.dart`, 순위표와 닉네임 편집은 각각 `leaderboard_dialog.dart`, `nickname_dialog.dart`에서 관리한다.
+- `routes/tutorial_demos.dart`가 애니메이션 컨트롤러와 페이지 순서를 관리한다. `routes/tutorial/`의 각 시연은 같은 재생 시간과 그리기 도구를 사용한다.
+- `SheetService`는 열 이름과 미션 구성을 읽고 `sheet_commands.dart`에 기존 랜덤 컨텍스트를 전달한다. 오디오 설정 UI는 `settings_sound_options.dart`, 배경음 전환과 효과음 재생은 각각 `bgm_transition.dart`, `effect_players.dart`에서 다룬다. 플레이어와 앱 생명주기는 기존 `AudioManager`가 관리한다.
+
 ### 서비스 작성
 
 - 전역 단일 인스턴스가 필요한 서비스는 `Service.instance` 싱글톤으로 작성한다 (`LoggerService`, `AnalyticsService`).
-- `AchievementService`는 앱 시작·복귀 시 기기 현지 날짜를 중복 없이 기록하고 설정 튜토리얼 마지막 시연에서 완료일을 저장한다. `/achievements`에서 방문일과 튜토리얼을 합친 7개 업적의 진행률과 수령 여부를 표시한다.
+- `AchievementService`는 앱 시작·복귀 시 기기 현지 날짜를 중복 없이 기록한다. 미션 시작 전 `HowToPlayOverlay`의 첫 프레임이 표시되거나 설정 튜토리얼의 마지막 시연을 마치면 동일한 튜토리얼 업적에 최초 완료일을 한 번만 저장한다. `/achievements`에서 방문일과 튜토리얼을 합친 7개 업적의 진행률과 수령 여부를 표시한다.
 - `HeartService`는 충전·소모·보상 처리를 직렬화한다. 기존 잔액과 충전 시각을 이어받고, 이후 변경 시 잔액·다음 충전 시각·수령한 업적 ID를 하나의 JSON 값으로 저장한다. 자연 충전과 광고 보상은 최대 5개까지 채우며 업적 보상은 5개를 초과할 수 있다.
 - `SharedPreferences` 키는 문자열 상수로 관리하고, 같은 키를 여러 곳에서 문자열 리터럴로 반복하지 않는다.
 
@@ -141,7 +150,9 @@ assets/
 ### 로그
 
 - 디버그 로그는 `LoggerService`를 사용한다.
-- 분석 이벤트는 `AnalyticsService.instance.logEvent(...)`로 보낸다.
+- Android와 iOS의 분석 이벤트는 `AnalyticsService.instance.logEvent(...)`로 Firebase Analytics에 보낸다. Firebase 초기화 직후 프로세스당 한 번 `app_launched`를 요청한다. 광고 요청 가능 여부를 분석 동의로 사용하지 않는다.
+- `AnalyticsService`에서 이벤트마다 `build_type`을 추가한다. QA APK를 제외한 릴리스는 `production`, 나머지는 `qa`로 기록한다. `AdManager`는 보상형 광고 요청, 로드 성공, 실패, 보상 획득을 각각 기록한다.
+- 무한 모드 개인 기록은 기기에 보관한다. 온라인 리더보드용 Firestore 생성과 보안 규칙 배포는 보류 중이다. 설치 UUID는 플레이어 인증 수단으로 사용하지 않는다.
 
 ### 주석
 
@@ -168,6 +179,12 @@ assets/
 - 브랜치 이름은 작업 성격이 드러나게 짓는다 (`feat/...`, `fix/...`, `chore/...`).
 - PR 제목과 본문은 영어로 작성한다.
 - 커밋과 PR에 AI 도구 표시(footer, co-author 등)를 넣지 않는다.
+
+### Google Sheets 데이터와 오프라인 실행
+
+실제 시트의 첫 행을 확인했다. 스테이지 탭은 같은 행에 `Stage 숫자`와 열 이름이 있다. `SheetService`는 각 탭의 A:I 범위에서 첫 줄의 앞뒤 공백과 설명 줄을 제외하고 `Missions`, `도형 (Shapes)`, `공격 (Attack)`, `이동 (Move)`, `최초 위치 (Initial X, Initial Y)`, `타임`을 찾는다. 제목만 있는 미션은 별도 플레이 항목으로 만들지 않는다. Special Stage는 기존 무한 모드 진입 방식을 유지한다. `Translations`의 A:H 범위에서 `Key`, `한국어`, `English`, `日本語`, `简体中文`, `繁體中文`, `Français`, `Español`을 사용한다.
+
+`scripts/sync_sheet.py`는 빌드용 원본을 `assets/figureout_sheet.json`에 저장한다. `SheetStore`는 `FigureOutVersion` 탭의 `UpdatedAtUtc`로 버전을 비교한다. 원본 행과 UTC 시각은 하나의 기기 저장 항목으로 관리한다. 다운로드 전후 버전이 다르거나 파싱이 실패하면 기존 데이터가 유지된다. 시트 동기화와 빌드 연결 작업 중 빌드 및 기기 실행은 확인하지 않았다.
 
 ## 5. 앱 버전 관리와 TestFlight 업로드
 

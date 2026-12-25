@@ -24,7 +24,7 @@ const List<_OssPackage> _ossPackages = [
   _OssPackage('firebase_core', '3.15.2'),
   _OssPackage('cloud_firestore', '5.6.12'),
   _OssPackage('audioplayers', '6.7.1'),
-  _OssPackage('amplitude_flutter', '4.6.2'),
+  _OssPackage('firebase_analytics', '11.6.0'),
   _OssPackage('google_mobile_ads', '5.3.1'),
   _OssPackage('url_launcher', '6.3.2'),
   _OssPackage('package_info_plus', '8.3.1'),

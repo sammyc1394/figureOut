@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:figureout/src/services/sheet_service.dart';
-import 'package:figureout/main.dart';
+import 'package:figureout/src/services/sheet_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -10,10 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:figureout/src/config/config.dart';
 import '../services/ad_manager.dart';
-import '../services/codex_reward_preview.dart';
 import '../services/heart_service.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
 import 'package:figureout/src/components/menu_app_bar.dart';
+import 'mission_star.dart';
 import 'route_args.dart';
 import 'no_hearts_overlay.dart';
 
@@ -84,42 +84,41 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
         normalized.contains('무한');
   }
 
-  void _showNoHearts() {
-    var previewRewardAccepted = false;
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.transparent,
-      transitionDuration: Duration.zero,
-      pageBuilder: (ctx, _, __) => Material(
-        color: Colors.transparent,
-        child: NoHeartsOverlay(
-          onClose: () => Navigator.of(ctx).pop(),
-          onWatchAd: () {
-            if (codexRewardPreview) {
-              if (previewRewardAccepted) return;
-              previewRewardAccepted = true;
+  Future<void> _showNoHearts() async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    bool isCurrent() => mounted && ModalRoute.of(context)?.isCurrent == true;
+
+    while (isCurrent() && navigator.mounted) {
+      Future<void>? presentation;
+      late final RawDialogRoute<void> dialog;
+      dialog = RawDialogRoute<void>(
+        barrierDismissible: false,
+        barrierColor: const Color(0x59000000),
+        transitionDuration: const Duration(milliseconds: 180),
+        pageBuilder: (ctx, _, __) => NoHeartsOverlay(
+          onClose: () {
+            if (dialog.isCurrent && presentation == null) {
               Navigator.of(ctx).pop();
-              WidgetsBinding.instance.scheduleFrameCallback((_) {
-                if (!mounted) return;
-                AdManager.instance.showRewardedAd(
-                  onUserEarnedReward: () => unawaited(HeartService.addHeart()),
-                );
-              });
-              return;
             }
-            AdManager.instance.showRewardedAd(
-              onUserEarnedReward: () {
-                unawaited(HeartService.addHeart());
-              },
-              onAdClosed: () async {
-                if (ctx.mounted) Navigator.of(ctx).pop();
-              },
+          },
+          onWatchAd: () {
+            if (!dialog.isCurrent || presentation != null) return;
+            presentation = AdManager.instance.reserveForDialog(
+              dismissed: dialog.completed,
+              ownerIsCurrent: isCurrent,
+              onEarned: () => unawaited(HeartService.refillFromAd()),
             );
+            if (presentation != null) Navigator.of(ctx).pop();
           },
         ),
-      ),
-    );
+      );
+      await navigator.push(dialog);
+      final attempt = presentation;
+      if (attempt == null) return;
+      await attempt;
+      // A dismissed ad without a reward requires a new explicit choice.
+      if (!isCurrent() || (await HeartService.refresh()).count > 0) return;
+    }
   }
 
   Future<void> _openMission({required bool endless, int? missionNo}) async {
@@ -128,38 +127,25 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
     late final Future<Object?> route;
     try {
       final hearts = (await HeartService.refresh()).count;
-      if (!mounted) return;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (hearts == 0) {
-        _showNoHearts();
+        await _showNoHearts();
         return;
       }
       if (endless) {
         route = context.push('/endless');
       } else {
-        List<StageData> freshStages = widget.stages;
-        if (widget.stageIndex < cachedStageSheetNames.length) {
-          try {
-            final sheetName = cachedStageSheetNames[widget.stageIndex];
-            final freshStage = await SheetService()
-                .fetchSingleStage(sheetName)
-                .timeout(const Duration(seconds: 5));
-            if (freshStage != null) {
-              freshStages = List.of(widget.stages)
-                ..[widget.stageIndex] = freshStage;
-              cachedStages = freshStages;
-            }
-          } catch (e) {
-            debugPrint('[Sheet] Stage re-fetch failed, using cached: $e');
-          }
-        }
-        await Future.delayed(const Duration(milliseconds: 300));
-        if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        final freshStages = SheetStore.instance.forMission(
+          widget.stages,
+          widget.stageIndex,
+          missionNo!,
+        );
         route = context.push(
           '/game',
           extra: GameRouteArgs(
             stages: freshStages,
             stageIndex: widget.stageIndex,
-            missionIndex: missionNo! - 1,
+            missionIndex: missionNo - 1,
           ),
         );
       }
@@ -194,13 +180,15 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
         ? stage.name
         : '${i18n.t('stage')} $stageNumber';
     final screen = MediaQuery.sizeOf(context);
-    final bodyTop = MediaQuery.paddingOf(context).top + 75;
+    final menuBar = MenuAppBar.fromContext(context);
+    final bodyTop =
+        MediaQuery.paddingOf(context).top + menuBar.preferredSize.height;
     final gridTop = math.max(82.0, screen.height * 275 / 812 - bodyTop);
     final bottom = screen.height * 43 / 812;
 
     return Scaffold(
       backgroundColor: background,
-      appBar: Menuappbar(lightSettingsIcon: dark),
+      appBar: menuBar,
       body: SafeArea(
         top: false,
         minimum: EdgeInsets.only(bottom: bottom),
@@ -507,13 +495,8 @@ class _MissionStars extends StatelessWidget {
 
   const _MissionStars({required this.filled});
 
-  static const _dir = 'assets/menu/mission/';
-
   @override
   Widget build(BuildContext context) {
-    // The outline assets retain their original filenames.
-    final variant = filled ? 'gold' : 'blue';
-
     return SizedBox(
       width: 80,
       height: 30,
@@ -531,20 +514,26 @@ class _MissionStars extends StatelessWidget {
                 top: 9.125,
                 child: Transform.rotate(
                   angle: -8.8 * math.pi / 180,
-                  child: SvgPicture.asset('${_dir}Star_${variant}_left.svg'),
+                  child: MissionStar(
+                    filled: filled,
+                    position: StarPosition.left,
+                  ),
                 ),
               ),
               Positioned(
                 left: 24.73,
                 top: 0.36,
-                child: SvgPicture.asset('${_dir}Star_${variant}_center.svg'),
+                child: MissionStar(filled: filled),
               ),
               Positioned(
                 left: 52.91,
                 top: 7.345,
                 child: Transform.rotate(
                   angle: 29.93 * math.pi / 180,
-                  child: SvgPicture.asset('${_dir}Star_${variant}_right.svg'),
+                  child: MissionStar(
+                    filled: filled,
+                    position: StarPosition.right,
+                  ),
                 ),
               ),
             ],

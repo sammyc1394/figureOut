@@ -73,13 +73,4 @@ class StageLockService {
 
     return enabled;
   }
-
-  /// 개발용 스테이지 락 ON/OFF
-  static Future<void> setLockEnabled(bool enabled) async {
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setBool(_keyStageLockEnabled, enabled);
-
-    debugPrint('[StageLock] setLockEnabled: $enabled');
-  }
 }

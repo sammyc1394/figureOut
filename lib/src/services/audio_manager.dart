@@ -9,6 +9,9 @@ import 'package:flutter/widgets.dart';
 import 'package:ringer_mode/ringer_mode.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+part 'bgm_transition.dart';
+part 'effect_players.dart';
+
 /// Why BGM is held back. BGM is audible only while none of these is active.
 enum BgmSuspendReason { app, ad, pause, silent }
 
@@ -39,10 +42,6 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
   ];
   int _poolIndex = 0;
   static const int _poolSize = 5;
-
-  /// Intro plays once; a pre-crossfaded loop clip then sustains.
-  static const Duration _handoffWindow = Duration(milliseconds: 120);
-  static const int _crossfadeSteps = 8;
 
   static const _preferencesKey = 'figureout.audio-preferences.v1';
   bool _allEnabled = true;
@@ -309,15 +308,6 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
     await _switchBgm(mainBgmTracks[_mainBgmIndex]);
   }
 
-  Future<void> _switchBgm(String track) async {
-    if (track == _currentBgmTrack && _isBgmPlaying) return;
-    _currentBgmTrack = track;
-    _isBgmPlaying = false;
-    // Drop the old track now so resuming starts the new one, not the paused old one.
-    if (_bgmSuspended.isNotEmpty) await _bgmPlayer.stop();
-    await playBGM();
-  }
-
   /// Endless mode: the same loop rendered at three tempos. Tempo changes
   /// crossfade into the new file at the same musical position.
   static const _endlessTiers = [
@@ -341,67 +331,6 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
     if (tier == _endlessTier) return;
     _endlessTier = tier;
     unawaited(_syncEndlessTempo());
-  }
-
-  Future<void> _syncEndlessTempo() async {
-    if (_crossfading || !_endlessTiers.contains(_currentBgmTrack)) return;
-    _crossfading = true;
-    try {
-      // Re-check after each fade: the tier may have changed meanwhile.
-      while (_endlessTiers.contains(_currentBgmTrack) &&
-          _endlessTiers[_endlessTier] != _currentBgmTrack) {
-        await _crossfadeTo(_endlessTiers[_endlessTier]);
-      }
-    } finally {
-      _crossfading = false;
-    }
-  }
-
-  Future<void> _crossfadeTo(String track) async {
-    final level = isBgmEnabled ? 0.85 : 0.0;
-    if (!_isBgmPlaying || level == 0 || _bgmSuspended.isNotEmpty) {
-      await _switchBgm(track);
-      return;
-    }
-    final old = _bgmPlayer;
-    final next = _bgmSpare;
-    try {
-      final pos = await old.getCurrentPosition();
-      final oldDur = await old.getDuration();
-      await next.stop();
-      await next.setReleaseMode(ReleaseMode.loop);
-      await next.setVolume(0);
-      await next.setSource(AssetSource('audio/$track'));
-      final newDur = await next.getDuration();
-      if (pos != null &&
-          oldDur != null &&
-          newDur != null &&
-          oldDur > Duration.zero) {
-        await next.seek(newDur * (pos.inMilliseconds / oldDur.inMilliseconds));
-      }
-      await next.resume();
-      const steps = 8;
-      for (var i = 1; i <= steps; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 40));
-        await old.setVolume(level * (1 - i / steps));
-        await next.setVolume(level * i / steps);
-      }
-      if (!_endlessTiers.contains(_currentBgmTrack)) {
-        // Left endless mode during the fade: drop the incoming track.
-        await next.stop();
-        await old.setVolume(level);
-        return;
-      }
-      await old.stop();
-      _bgmPlayer = next;
-      _bgmSpare = old;
-      _currentBgmTrack = track;
-      // Suspended mid-fade: the incoming player was resumed after the pause call.
-      if (_bgmSuspended.isNotEmpty) await next.pause();
-    } catch (e) {
-      debugPrint('[Audio] BGM crossfade failed: $e');
-      await _switchBgm(track);
-    }
   }
 
   Future<void> playCirclePop() => playPopSound('pop_circle.mp3');
@@ -519,247 +448,11 @@ class AudioManager extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Toggle BGM ON/OFF
-  Future<void> toggleBGM() async {
-    await setBgmEnabled(!isBgmEnabled);
-  }
-
   /// Stop background music
   Future<void> stopBGM() async {
     try {
       await _bgmPlayer.stop();
       _isBgmPlaying = false;
     } catch (_) {}
-  }
-}
-
-/// Rotates through preloaded players for short effects that can overlap.
-class _PreparedEffect {
-  final players = <AudioPlayer>[];
-  final _pending = <AudioPlayer, Future<void>>{};
-  int _next = 0;
-
-  Future<void> play(bool Function() canPlay) async {
-    final player = players[_next];
-    _next = (_next + 1) % players.length;
-    final previous = _pending[player];
-    final work = () async {
-      if (previous != null) await previous;
-      if (!canPlay()) return;
-      await player.stop();
-      if (!canPlay()) return;
-      await player.resume();
-    }();
-    // A failed playback must not block later uses of this voice.
-    final settled = work.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace __) {},
-    );
-    _pending[player] = settled;
-    try {
-      await work;
-    } finally {
-      if (identical(_pending[player], settled)) _pending.remove(player);
-    }
-  }
-}
-
-/// Plays an intro and crossfades into a preprocessed sustain loop near its end.
-class _TailSustainPlayer {
-  _TailSustainPlayer({
-    required this.introAsset,
-    required this.loopAsset,
-    this.androidIntroDuration,
-  });
-
-  final String introAsset;
-  final String loopAsset;
-  final Duration? androidIntroDuration;
-
-  bool get _usesPreparedAudio =>
-      androidIntroDuration != null &&
-      !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android;
-
-  final AudioPlayer _intro = AudioPlayer();
-  final AudioPlayer _loop = AudioPlayer();
-
-  int _token = 0;
-  bool _playing = false;
-  bool _handedOff = false;
-  bool _handingOff = false;
-
-  StreamSubscription<Duration>? _posSub;
-  StreamSubscription<void>? _completeSub;
-  Timer? _handoffTimer;
-  Timer? _fadeTimer;
-
-  Future<void> init() async {
-    if (_usesPreparedAudio) {
-      _intro.positionUpdater = null;
-      _loop.positionUpdater = null;
-      await Future.wait([
-        _intro.setPlayerMode(PlayerMode.lowLatency),
-        _loop.setPlayerMode(PlayerMode.lowLatency),
-      ]);
-    }
-    await _intro.setReleaseMode(ReleaseMode.stop);
-    await _intro.setVolume(1.0);
-    await _loop.setReleaseMode(ReleaseMode.loop);
-    await _loop.setVolume(1.0);
-    if (_usesPreparedAudio) {
-      await Future.wait([
-        _intro.setSource(AssetSource(introAsset)),
-        _loop.setSource(AssetSource(loopAsset)),
-      ]);
-    }
-  }
-
-  Future<void> start() async {
-    if (_playing) return;
-    final token = ++_token;
-    await _detach();
-    _handedOff = false;
-    _handingOff = false;
-    try {
-      if (_usesPreparedAudio) {
-        if (token != _token) return;
-        await _intro.resume();
-        if (token != _token) return;
-        _playing = true;
-        // SoundPool does not report playback position.
-        _handoffTimer = Timer(
-          androidIntroDuration! - AudioManager._handoffWindow,
-          () => unawaited(_handoffToLoop(token)),
-        );
-        return;
-      }
-
-      await _intro.stop();
-      await _loop.stop();
-      if (token != _token) return;
-
-      await _intro.setReleaseMode(ReleaseMode.stop);
-      await _intro.setVolume(1.0);
-      await _loop.setReleaseMode(ReleaseMode.loop);
-      await _loop.setVolume(0.0);
-
-      _posSub = _intro.onPositionChanged.listen((pos) async {
-        if (token != _token || !_playing || _handedOff || _handingOff) return;
-        final dur = await _intro.getDuration();
-        if (dur == null || dur <= Duration.zero) return;
-        if (pos >= dur - AudioManager._handoffWindow) {
-          await _handoffToLoop(token);
-        }
-      });
-
-      _completeSub = _intro.onPlayerComplete.listen((_) async {
-        if (token != _token || !_playing || _handedOff) return;
-        await _handoffToLoop(token, force: true);
-      });
-
-      await _intro.play(AssetSource(introAsset));
-      if (token != _token) {
-        await _intro.stop();
-        return;
-      }
-      _playing = true;
-    } catch (_) {
-      if (token == _token) _playing = false;
-    }
-  }
-
-  Future<void> stop() async {
-    _token++;
-    _playing = false;
-    _handedOff = false;
-    _handingOff = false;
-    _handoffTimer?.cancel();
-    _handoffTimer = null;
-    _fadeTimer?.cancel();
-    _fadeTimer = null;
-    await _detach();
-    try {
-      await _intro.stop();
-      await _loop.stop();
-      await _intro.setVolume(1.0);
-      await _loop.setVolume(1.0);
-    } catch (_) {}
-  }
-
-  Future<void> _handoffToLoop(int token, {bool force = false}) async {
-    if (_handingOff || _handedOff) return;
-    if (token != _token || !_playing) return;
-    _handingOff = true;
-    try {
-      if (!_usesPreparedAudio) {
-        await _loop.stop();
-        if (token != _token || !_playing) return;
-        await _loop.setReleaseMode(ReleaseMode.loop);
-      }
-      await _loop.setVolume(force ? 1.0 : 0.0);
-      if (token != _token || !_playing) return;
-      if (_usesPreparedAudio) {
-        await _loop.resume();
-      } else {
-        await _loop.play(AssetSource(loopAsset));
-      }
-      if (token != _token || !_playing) {
-        await _loop.stop();
-        return;
-      }
-
-      if (force) {
-        await _intro.stop();
-        await _loop.setVolume(1.0);
-        _handedOff = true;
-        return;
-      }
-
-      // Equal-ish linear crossfade over the handoff window.
-      final stepMs = math.max(
-        16,
-        AudioManager._handoffWindow.inMilliseconds ~/
-            AudioManager._crossfadeSteps,
-      );
-      var step = 0;
-      final completer = Completer<void>();
-      _fadeTimer?.cancel();
-      _fadeTimer = Timer.periodic(Duration(milliseconds: stepMs), (
-        timer,
-      ) async {
-        if (token != _token || !_playing) {
-          timer.cancel();
-          if (!completer.isCompleted) completer.complete();
-          return;
-        }
-        step++;
-        final t = (step / AudioManager._crossfadeSteps).clamp(0.0, 1.0);
-        try {
-          await _intro.setVolume(1.0 - t);
-          await _loop.setVolume(t);
-        } catch (_) {}
-        if (step >= AudioManager._crossfadeSteps) {
-          timer.cancel();
-          try {
-            await _intro.stop();
-            await _loop.setVolume(1.0);
-          } catch (_) {}
-          _handedOff = true;
-          if (!completer.isCompleted) completer.complete();
-        }
-      });
-      await completer.future;
-    } catch (_) {
-    } finally {
-      _handingOff = false;
-    }
-  }
-
-  Future<void> _detach() async {
-    await _posSub?.cancel();
-    await _completeSub?.cancel();
-    _posSub = null;
-    _completeSub = null;
   }
 }

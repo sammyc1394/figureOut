@@ -5,9 +5,8 @@ import 'dart:ui';
 
 //localization
 import 'package:figureout/src/config/config.dart';
-import 'package:figureout/src/config/translation_data.dart';
-import 'package:figureout/src/services/localization_service.dart';
-import 'package:figureout/src/services/translation_sheet_service.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:figureout/src/services/sheet_store.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
 
 // common libraries
@@ -39,26 +38,17 @@ import 'package:figureout/src/services/audio_manager.dart';
 import 'package:figureout/src/services/ad_manager.dart';
 import 'package:figureout/src/services/analytics_service.dart';
 import 'package:figureout/src/services/logger_service.dart';
-import 'package:figureout/src/services/leaderboard_service.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final RouteObserver<ModalRoute<void>> routeObserver =
     RouteObserver<ModalRoute<void>>();
 
-List<StageData> cachedStages = [];
-List<String> cachedStageSheetNames = [];
+List<StageData> get cachedStages => SheetStore.instance.stages;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await dotenv.load(fileName: "assets/.env", isOptional: true);
-
-  await AnalyticsService.instance.init(apiKey: dotenv.env['AMPLITUDE_API']);
-
-  final userId = await LeaderboardService.getOrCreateUuid();
-  await AnalyticsService.instance.setUserId(userId);
-
-  AnalyticsService.instance.logEvent('app_open');
 
   final deviceLocale = PlatformDispatcher.instance.locale;
   final deviceLang = deviceLocale.languageCode;
@@ -108,55 +98,7 @@ void main() async {
     (prefs.getInt(userDataUseCountPrefsKey) ?? 0) + 1,
   );
 
-  // 로컬 데이터를 기본값으로 두고, 시트에 등록된 키만 덮어쓴다.
-  // (시트에 아직 키가 없는 항목도 로컬 폴백으로 항상 표시되도록)
-  final Map<String, Map<String, String>> translations = Map.of(translationData);
-
-  try {
-    // Google Sheet에서 번역 로드
-    final sheetTranslations = await TranslationSheetService()
-        .fetchTranslations()
-        .timeout(const Duration(seconds: 5));
-    if (sheetTranslations.isEmpty) {
-      throw Exception('Empty translation sheet');
-    }
-    // 언어별로 병합: 시트 값이 있으면 덮어쓰고, 없으면 로컬 폴백 값을 유지한다.
-    for (final entry in sheetTranslations.entries) {
-      translations[entry.key] = {...?translations[entry.key], ...entry.value};
-    }
-    debugPrint('[i18n] Loaded translations from Google Sheet');
-  } catch (e) {
-    // 실패 시 local Dart fallback만 사용
-    debugPrint('[i18n] Failed to load sheet, using local translations only');
-    debugPrint(e.toString());
-  }
-
-  // 조작 안내의 변경된 영어 문구는 시트의 기존 문구보다 우선한다.
-  for (final key in const ['howto_trap', 'howto_hold', 'howto_tap_to_play']) {
-    translations[key] = {
-      ...translations[key]!,
-      'en': translationData[key]!['en']!,
-    };
-  }
-  cachedTranslations = translations;
-  i18n = LocalizationService(locale, translations);
-
-  try {
-    final service = SheetService();
-    final allSheetNames = await service.fetchSheetNames().timeout(
-      const Duration(seconds: 8),
-    );
-    final stageNames = allSheetNames
-        .where((n) => n.startsWith('Stage') || n.startsWith('Stages'))
-        .toList();
-    cachedStageSheetNames = stageNames.isNotEmpty ? stageNames : allSheetNames;
-    cachedStages = await service
-        .fetchData(preloadedSheetNames: allSheetNames)
-        .timeout(const Duration(seconds: 8));
-    debugPrint('[Sheet] Loaded ${cachedStages.length} stages at startup');
-  } catch (e) {
-    debugPrint('[Sheet] Initial fetch failed: $e');
-  }
+  await SheetStore.instance.initialize(prefs, locale);
 
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -177,6 +119,7 @@ void main() async {
 
   try {
     await Firebase.initializeApp();
+    unawaited(AnalyticsService.instance.init());
   } catch (e) {
     debugPrint('[Firebase Init Error] $e');
   }
@@ -192,9 +135,10 @@ void main() async {
   }
 
   runApp(FigureoutMain());
-  WidgetsBinding.instance.addPostFrameCallback(
-    (_) => AdManager.instance.init(),
-  );
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    AdManager.instance.init();
+    unawaited(SheetStore.instance.refreshInBackground());
+  });
 }
 
 class FigureoutMain extends StatelessWidget {
@@ -217,24 +161,39 @@ class _FigureoutAppState extends State<_FigureoutApp>
     with WidgetsBindingObserver {
   static const _webPreviewSize = Size(375, 812);
   late final GoRouter _router;
+  StreamSubscription<List<ConnectivityResult>>? _network;
+  bool _offline = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _router = _buildRouter();
+    _network = Connectivity().onConnectivityChanged.listen((results) {
+      final offline = results.every(
+        (value) => value == ConnectivityResult.none,
+      );
+      if (_offline &&
+          !offline &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(SheetStore.instance.refreshInBackground());
+      }
+      _offline = offline;
+    }, onError: (Object error) => debugPrint('[Sheet] Connectivity: $error'));
     unawaited(AchievementService.recordVisit());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      unawaited(SheetStore.instance.refreshInBackground());
       unawaited(AchievementService.recordVisit());
     }
   }
 
   @override
   void dispose() {
+    _network?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

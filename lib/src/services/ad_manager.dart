@@ -1,4 +1,6 @@
+import '../config/admob.dart';
 import 'ad_network.dart';
+import 'analytics_service.dart';
 import 'audio_manager.dart';
 import 'codex_reward_preview.dart';
 import 'dart:async';
@@ -9,21 +11,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-/// 리워드(보상형) 광고의 로드/노출을 담당하는 싱글턴.
-/// 현재는 "하트 소진 시 광고 시청 -> 하트 1개 충전" 용도로만 사용한다.
+part 'settings_banner_placement.dart';
+
+enum RewardedStatus { preparing, ready, loadFailed, unavailable }
+
+/// 하트 충전과 미션 이어하기 광고, 설정 배너의 동의 및 SDK 초기화를 공유한다.
 class AdManager extends ChangeNotifier with WidgetsBindingObserver {
   static final AdManager _instance = AdManager._internal();
   static AdManager get instance => _instance;
 
   AdManager._internal();
 
-  // TODO(release): 정식 배포 전 AdMob 콘솔에서 발급받은 실제 리워드 광고 단위 ID로 교체할 것.
-  // 아래는 Google이 제공하는 테스트 전용 ID로, 실제 수익은 발생하지 않는다.
-  // https://developers.google.com/admob/flutter/test-ads
-  String get _rewardedAdUnitId {
-    if (Platform.isIOS) return 'ca-app-pub-3940256099942544/1712485313';
-    return 'ca-app-pub-3940256099942544/5224354917'; // Android
-  }
+  late final settingsBanner = SettingsBannerPlacement._(this);
+
+  String get _rewardedAdUnitId =>
+      Platform.isIOS ? AdMobConfig.iosRewarded : AdMobConfig.androidRewarded;
 
   static const _maxAge = Duration(hours: 1);
   static const _retryDelays = [Duration(seconds: 6), Duration(seconds: 12)];
@@ -39,6 +41,9 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
   bool _consentBusy = false;
   bool _privacyRequired = false;
   bool _adsAllowed = false;
+  bool _consentGranted = false;
+  int _initFailures = 0;
+  Duration? _initRetryAt;
   Future<InitializationStatus>? _sdkInitialization;
   bool _isLoading = false;
   bool _discardPendingLoad = false;
@@ -46,6 +51,8 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
   bool _expired = false;
   bool _preloadRequested = false;
   bool _popupExpiryPending = false;
+  Object? _reservation;
+  bool _loadFailed = false;
 
   bool get _foreground =>
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -54,7 +61,20 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
   bool get privacyOptionsRequired => _privacyRequired;
   bool get privacyOptionsAvailable =>
       _privacyRequired && !_consentBusy && !_showing && _foreground;
-  bool get isAdReady => codexRewardPreview
+  RewardedStatus get status {
+    if (isAdReady) return RewardedStatus.ready;
+    if (_consentBusy) return RewardedStatus.preparing;
+    if (_canLoad && !_showing && _reservation == null) {
+      if (_isLoading || _retryAt != null || _preloadRequested) {
+        return RewardedStatus.preparing;
+      }
+      if (_loadFailed) return RewardedStatus.loadFailed;
+    }
+    return RewardedStatus.unavailable;
+  }
+
+  bool get isAdReady => _reservation == null && _readyForPresentation;
+  bool get _readyForPresentation => codexRewardPreview
       ? _foreground && !_showing
       : _canLoad &&
             !_showing &&
@@ -93,6 +113,7 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
       _expireCachedAd();
       _resumePreparation();
     } else {
+      _reservation = null;
       _retryTimer?.cancel();
       _retryTimer = null;
     }
@@ -136,7 +157,10 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _resolveConsent(Future<void> Function() update) async {
+    _reservation = null;
+    _loadFailed = false;
     _consentBusy = true;
+    _consentGranted = false;
     _adsAllowed = false;
     _discardCachedAd();
     _expired = false;
@@ -156,17 +180,46 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
       _privacyRequired =
           await consent.getPrivacyOptionsRequirementStatus() ==
           PrivacyOptionsRequirementStatus.required;
-      if (await consent.canRequestAds()) {
-        await (_sdkInitialization ??= MobileAds.instance.initialize());
-        _adsAllowed = true;
-        _preloadRequested = true;
-      }
+      _consentGranted = await consent.canRequestAds();
+      if (_consentGranted) await _initializeSdk();
     } catch (error) {
       debugPrint('[AdManager] Consent or ads initialization failed: $error');
     } finally {
       _consentBusy = false;
       _resumePreparation();
       notifyListeners();
+    }
+  }
+
+  Future<void> _initializeSdk() async {
+    final active = _sdkInitialization;
+    if (active != null) {
+      // The original caller owns initialization failure accounting.
+      await active;
+      _adsAllowed = _consentGranted;
+      _preloadRequested = _adsAllowed;
+      return;
+    }
+    _initRetryAt = null;
+    try {
+      await (_sdkInitialization = MobileAds.instance.initialize());
+      _initFailures = 0;
+      if (_consentGranted) {
+        _adsAllowed = true;
+        _preloadRequested = true;
+      }
+    } catch (error) {
+      _sdkInitialization = null;
+      _initFailures++;
+      if (_initFailures <= _retryDelays.length) {
+        _initRetryAt = _clock.elapsed + _retryDelays[_initFailures - 1];
+      }
+      debugPrint('[AdManager] SDK initialization failed: $error');
+    } finally {
+      if (!_consentBusy) {
+        _resumePreparation();
+        notifyListeners();
+      }
     }
   }
 
@@ -184,6 +237,7 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
 
   void _networkChanged() {
     if (!AdNetwork.instance.allowed) {
+      _reservation = null;
       _retryTimer?.cancel();
       _retryTimer = null;
     } else {
@@ -215,6 +269,7 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _requestAd() async {
     if (!_canLoad || _isLoading || _rewardedAd != null) return;
     _isLoading = true;
+    _loadFailed = false;
     _popupExpiryPending = false;
     _attempts++;
     notifyListeners();
@@ -224,10 +279,15 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
       if (settled) return;
       settled = true;
       _isLoading = false;
+      if (!_discardPendingLoad && _adsAllowed) {
+        unawaited(AnalyticsService.instance.logEvent('rewarded_ad_failed'));
+      }
       if (_discardPendingLoad) {
         _discardPendingLoad = false;
       } else if (_attempts <= _retryDelays.length) {
         _retryAt = _clock.elapsed + _retryDelays[_attempts - 1];
+      } else {
+        _loadFailed = true;
       }
       debugPrint('[AdManager] Rewarded ad failed to load: $error');
       _resumePreparation();
@@ -235,14 +295,34 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     try {
+      unawaited(AnalyticsService.instance.logEvent('rewarded_ad_requested'));
       await RewardedAd.load(
         adUnitId: _rewardedAdUnitId,
         request: const AdRequest(),
         rewardedAdLoadCallback: RewardedAdLoadCallback(
-          onAdLoaded: (ad) {
+          onAdLoaded: (ad) async {
             if (settled) {
               ad.dispose();
               return;
+            }
+            if (!kIsWeb && Platform.isAndroid) {
+              try {
+                await ad.setImmersiveMode(true);
+              } catch (error) {
+                ad.dispose();
+                if (settled) return;
+                settled = true;
+                _isLoading = false;
+                _discardPendingLoad = false;
+                debugPrint('[AdManager] Immersive mode failed: $error');
+                _resumePreparation();
+                notifyListeners();
+                return;
+              }
+              if (settled) {
+                ad.dispose();
+                return;
+              }
             }
             settled = true;
             _isLoading = false;
@@ -252,6 +332,9 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
               _resumePreparation();
             } else {
               _rewardedAd = ad;
+              unawaited(
+                AnalyticsService.instance.logEvent('rewarded_ad_loaded'),
+              );
               _adAge = Stopwatch()..start();
               _validityTimer = Timer(_maxAge, _expireCachedAd);
             }
@@ -263,6 +346,44 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
     } catch (error) {
       failed(error);
     }
+  }
+
+  /// Reserve only the current ad. A new load must never inherit this tap.
+  Future<void>? reserveForDialog({
+    required Future<void> dismissed,
+    required bool Function() ownerIsCurrent,
+    required VoidCallback onEarned,
+  }) {
+    _expireCachedAd();
+    if (!isAdReady) return null;
+    final token = Object();
+    final ad = _rewardedAd;
+    _reservation = token;
+    final finished = Completer<void>();
+    void finish() {
+      if (!finished.isCompleted) finished.complete();
+    }
+
+    dismissed.then((_) {
+      WidgetsBinding.instance.scheduleFrameCallback((_) {
+        final reserved = identical(_reservation, token);
+        if (reserved) _reservation = null;
+        if (!reserved ||
+            !identical(ad, _rewardedAd) ||
+            !ownerIsCurrent() ||
+            !isAdReady) {
+          finish();
+          notifyListeners();
+          return;
+        }
+        showRewardedAd(
+          onUserEarnedReward: onEarned,
+          onAdClosed: finish,
+          onAdUnavailable: finish,
+        );
+      });
+    });
+    return finished.future;
   }
 
   /// 리워드 광고를 노출한다.
@@ -348,6 +469,9 @@ class AdManager extends ChangeNotifier with WidgetsBindingObserver {
             onUserEarnedReward: (callbackAd, reward) {
               if (!identical(callbackAd, ad) || earned || failed) return;
               earned = true;
+              unawaited(
+                AnalyticsService.instance.logEvent('rewarded_ad_earned'),
+              );
               onUserEarnedReward();
             },
           )

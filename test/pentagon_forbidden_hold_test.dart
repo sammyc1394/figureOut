@@ -236,6 +236,33 @@ void main() {
     );
   }
 
+  test('Reordered stage columns keep attack, position and wave commands', () {
+    final stage = SheetService().parseStage('Stage 1', [
+      [
+        '타임',
+        '이동 (Move)',
+        'Missions',
+        'Stage 1',
+        '최초 위치 (Initial X, Initial Y)',
+        '공격 (Attack)',
+        '도형 (Shapes)',
+      ],
+      ['45', '', 'M1'],
+      ['', 'Z(20,30,100)', '', '', 'Top_(10,20)', '(3,5)', 'Triangle4 (2)'],
+      ['', '', '', '', '', '', 'Wait 0'],
+    ]);
+    final wave = stage.missions[1]!;
+    expect(stage.missionTimeLimits[1], 45);
+    expect(wave, hasLength(2));
+    expect(wave.first.energy, 2);
+    expect(wave.first.position, '(10,20)');
+    expect(wave.first.zOrder, ShapeZOrder.top);
+    expect(wave.first.attackSeconds, 3);
+    expect(wave.first.attackDamage, 5);
+    expect(wave.first.movement, 'Z(20,30,100)');
+    expect(wave.last.command, 'wait');
+  });
+
   test('rectangle angle parsing resolves RD and RND and keeps health', () {
     dotenv.testLoad();
     final service = SheetService();
@@ -561,11 +588,39 @@ void main() {
         }
       }
 
+      // A fixed delay can catch the next wave mid-move on a busy host.
+      // Start each gesture only after every target reaches its Z endpoint.
+      Future<void> waitForWave(int count, double dx, double dy) async {
+        bool ready() {
+          final shapes = targets().toList();
+          if (shapes.length != count) return false;
+          return shapes.every((shape) {
+            final padding = shape.size.x / 2;
+            final center = game.toPlayArea(Vector2.zero(), padding);
+            final target = game.toPlayArea(
+              Vector2(
+                shape.x < center.x ? -dx : dx,
+                shape.y < center.y ? -dy : dy,
+              ),
+              padding,
+              clampInside: false,
+            );
+            return shape.position.distanceTo(target) < 0.01;
+          });
+        }
+
+        final elapsed = Stopwatch()..start();
+        while (!ready() && elapsed.elapsedMilliseconds < 5000) {
+          await advanceMission(32);
+        }
+        expect(ready(), isTrue, reason: 'Wave of $count at ($dx, $dy)');
+      }
+
       late Future<StageResult> result;
       await tester.runAsync(() async {
         result = game.runSingleMissions(mission, 3);
       });
-      await advanceMission(2450);
+      await waitForWave(2, 125, 0);
       final first = targets().toList();
       expect(first, hasLength(2));
       final firstObstacle = obstacle();
@@ -584,7 +639,7 @@ void main() {
       await advanceMission(1250);
       expect(targets(), isEmpty);
       expect(obstacle(), isNot(same(firstObstacle)));
-      await advanceMission(1900);
+      await waitForWave(2, 0, 125);
       final second = targets().toList();
       expect(second, hasLength(2));
       expect(
@@ -596,7 +651,7 @@ void main() {
       for (final shape in second) {
         await enclose(shape);
       }
-      await advanceMission(3300);
+      await waitForWave(4, 125, 125);
       final third = targets().toList();
       expect(third, hasLength(4));
       expect(obstacle(), isNot(same(secondObstacle)));

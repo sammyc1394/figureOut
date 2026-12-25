@@ -1,4 +1,51 @@
 final Map<String, Map<String, String>> translationData = {
+  'settings_banner_unavailable': {
+    'ko': '광고를 이용할 수 없습니다',
+    'en': 'Ad Unavailable',
+    'ja': '広告を利用できません',
+    'zh-Hans': '广告暂不可用',
+    'zh-Hant': '廣告暫時無法使用',
+    'fr': 'Publicité indisponible',
+    'es': 'Anuncio no disponible',
+  },
+  'ads_preparing_message': {
+    'en': 'Preparing an ad. Please wait a moment.',
+    'ko': '광고를 준비하고 있어요. 잠시만 기다려 주세요.',
+    'ja': '広告を準備しています。しばらくお待ちください。',
+    'fr': 'Préparation d’une publicité. Veuillez patienter un instant.',
+    'es': 'Preparando un anuncio. Espera un momento.',
+    'zh-Hans': '正在准备广告，请稍候。',
+    'zh-Hant': '正在準備廣告，請稍候。',
+  },
+  'ads_preparing_button': {
+    'en': 'Preparing ad…',
+    'ko': '광고 준비 중…',
+    'ja': '広告を準備中…',
+    'fr': 'Préparation de la publicité…',
+    'es': 'Preparando anuncio…',
+    'zh-Hans': '广告准备中…',
+    'zh-Hant': '廣告準備中…',
+  },
+  'ads_load_failed_message': {
+    'en': 'We couldn’t load the ad. Please try again later.',
+    'ko': '광고를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
+    'ja': '広告を読み込めませんでした。しばらくしてからもう一度お試しください。',
+    'fr': 'Impossible de charger la publicité. Veuillez réessayer plus tard.',
+    'es': 'No se pudo cargar el anuncio. Inténtalo de nuevo más tarde.',
+    'zh-Hans': '无法加载广告，请稍后重试。',
+    'zh-Hant': '無法載入廣告，請稍後再試。',
+  },
+  'hearts_ad_failed_message': {
+    'en': 'Ads are temporarily unavailable. Please try again later.',
+    'ko': '현재 광고를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    'ja': '現在、一時的に広告を表示できません。しばらくしてから再度お試しください。',
+    'fr':
+        'Vous ne pouvez pas visionner la publicité pour le moment. Veuillez réessayer plus tard.',
+    'es':
+        'No puedes ver ningún anuncio en este momento. Inténtalo de nuevo más tarde.',
+    'zh-Hans': '您目前无法查看广告。请稍后再试。',
+    'zh-Hant': '您目前無法查看廣告。請稍後再試。',
+  },
   'achievement_title': {
     'en': 'Achievements',
     'ko': '도전 과제',

@@ -1,13 +1,12 @@
-import '../services/heart_service.dart';
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:ui';
 
-import 'package:figureout/src/config/config.dart';
-import 'package:figureout/src/services/ad_manager.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+
 import '../../word_text.dart';
+import '../config/config.dart';
+import '../config/theme_mode_scope.dart';
+import '../services/ad_manager.dart';
+import '../services/heart_service.dart';
 
 class NoHeartsOverlay extends StatefulWidget {
   final VoidCallback onClose;
@@ -24,7 +23,7 @@ class NoHeartsOverlay extends StatefulWidget {
 }
 
 class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
-  int _secondsUntilFull = 0;
+  int? _secondsUntilFull;
   Timer? _timer;
 
   @override
@@ -53,10 +52,13 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
     final state = await HeartService.refresh();
     if (!mounted) return;
     final missing = maxHearts - state.count;
+    if (missing <= 0) {
+      widget.onClose();
+      return;
+    }
     setState(() {
-      _secondsUntilFull = missing <= 0
-          ? 0
-          : state.secondsUntilNext + (missing - 1) * heartRefillIntervalSec;
+      _secondsUntilFull =
+          state.secondsUntilNext + (missing - 1) * heartRefillIntervalSec;
     });
   }
 
@@ -73,183 +75,179 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  static const _dir = 'assets/menu/common/';
-  static const _w = 311.0;
-  static const _h = 301.065;
-  static const _beige = Color(0xFFE4E0D3);
-  static const _ink = Color(0xFF232323);
+  static const _pink = Color(0xFFE57373);
 
   @override
   Widget build(BuildContext context) {
-    final timerText = i18n
-        .t('hearts_full_recharge_timer')
-        .replaceFirst('AA:BB', _formatCountdown(_secondsUntilFull));
+    final dark = ThemeModeScope.of(context);
+    final status = AdManager.instance.status;
+    final body = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: minimumUiFontSize,
+      height: 1.375,
+      color: dark ? const Color(0xFFC1BDBC) : const Color(0xFF595757),
+    );
+    final timer = i18n.t('hearts_full_recharge_timer').split('AA:BB');
+    final seconds = _secondsUntilFull;
 
-    // Figma 프레임(375 x 812) 좌표 기준. 박스 원점 = (32, 245.47)
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 1.5, sigmaY: 1.5),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onClose, // 팝업 바깥을 누르면 닫힘
-        child: SizedBox.expand(
-          child: ColoredBox(
-            color: _ink.withValues(alpha: 0.8),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final scale = constraints.maxWidth / 375;
-                return Stack(
-                  children: [
-                    Center(
-                      child: SizedBox(
-                        width: _w * scale,
-                        child: FittedBox(
-                          fit: BoxFit.fitWidth,
-                          // 팝업 안쪽 터치는 닫히지 않게 막는다.
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {},
-                            child: SizedBox(
-                              width: _w,
-                              height: _h,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Positioned(
-                                    left: -2.36,
-                                    top: -2.32,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(20),
-                                      child: SvgPicture.asset(
-                                        '${_dir}NoHearts_card.svg',
-                                      ),
-                                    ),
-                                  ),
-                                  Positioned(
-                                    left: 118.18,
-                                    top: 32.29,
-                                    child: SvgPicture.asset(
-                                      '${_dir}NoHearts_heart.svg',
-                                    ),
-                                  ),
-                                  Positioned(
-                                    left: 23.5,
-                                    top: 108.11,
-                                    width: 265,
-                                    height: 48,
-                                    // 문구가 길어도 한 줄에 맞도록 글자 크기를 줄인다.
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        i18n.t('hearts_depleted_title'),
-                                        maxLines: 1,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontFamily: appFontFamily,
-                                          fontSize: 35,
-                                          color: _ink,
-                                          decoration: TextDecoration.none,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Positioned(
-                                    left: 3.5,
-                                    top: 152.4,
-                                    width: 305,
-                                    height: 48,
-                                    child: Center(
-                                      child: WordText(
-                                        '${i18n.t('hearts_recharge_question')}\n($timerText)',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontFamily: appFontFamily,
-                                          fontSize: minimumUiFontSize,
-                                          fontWeight: FontWeight.w700,
-                                          color: _ink,
-                                          decoration: TextDecoration.none,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Positioned(
-                                    left: 72.96,
-                                    top: 220.53,
-                                    width: 164.5,
-                                    height: 47.1,
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: AdManager.instance.isAdReady
-                                          ? widget.onWatchAd
-                                          : null,
-                                      child: Stack(
-                                        alignment: Alignment.center,
-                                        clipBehavior: Clip.none,
-                                        children: [
-                                          Positioned.fill(
-                                            child: Transform.rotate(
-                                              angle: math.pi,
-                                              child: Stack(
-                                                clipBehavior: Clip.none,
-                                                children: [
-                                                  Positioned(
-                                                    left: -0.89,
-                                                    top: -1.18,
-                                                    child: SvgPicture.asset(
-                                                      '${_dir}NoHearts_watch_pill.svg',
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                          WordText(
-                                            i18n.t('ad_button_confirm'),
-                                            style: TextStyle(
-                                              fontFamily: appFontFamily,
-                                              fontSize: 30,
-                                              color: _beige,
-                                              decoration: TextDecoration.none,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Tap to close
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: (728.03 - 17.5) * scale,
-                      height: 35 * scale,
-                      child: IgnorePointer(
-                        child: Center(
+    return SafeArea(
+      minimum: const EdgeInsets.symmetric(horizontal: 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Material(
+            color: dark ? const Color(0xFF1B1B3B) : const Color(0xFFF9F9F7),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(40)),
+            clipBehavior: Clip.antiAlias,
+            child: SingleChildScrollView(
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const ExcludeSemantics(
                           child: Text(
-                            'Tap to close',
-                            style: TextStyle(
-                              fontFamily: appFontFamily,
-                              fontSize: 30 * scale,
-                              letterSpacing: -0.32 * scale,
-                              color: _beige,
-                              decoration: TextDecoration.none,
-                            ),
+                            '💔',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 56, height: 64 / 56),
                           ),
                         ),
-                      ),
+                        const SizedBox(height: 12),
+                        WordText(
+                          i18n.t('hearts_depleted_title'),
+                          style: body.copyWith(
+                            color: _pink,
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 10),
+                        WordText(
+                          i18n.t('hearts_recharge_question'),
+                          style: body,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 14),
+                        Text.rich(
+                          TextSpan(
+                            style: body,
+                            children: [
+                              TextSpan(text: '(${timer.first}'),
+                              TextSpan(
+                                text: seconds == null
+                                    ? ''
+                                    : _formatCountdown(seconds),
+                                style: const TextStyle(color: _pink),
+                              ),
+                              TextSpan(text: '${timer.skip(1).join()})'),
+                            ],
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 28),
+                        _adControls(status, body),
+                      ],
                     ),
-                  ],
-                );
-              },
+                  ),
+                  Positioned(
+                    top: 11,
+                    right: 11,
+                    child: IconButton(
+                      onPressed: widget.onClose,
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
+                      icon: const Icon(Icons.close, size: 22),
+                      color: dark
+                          ? const Color(0xFFC1BDBC)
+                          : const Color(0xFF0C0B0B),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _adControls(RewardedStatus status, TextStyle body) {
+    final ready = status == RewardedStatus.ready;
+    const messages = {
+      RewardedStatus.preparing: 'ads_preparing_message',
+      RewardedStatus.loadFailed: 'ads_load_failed_message',
+      RewardedStatus.unavailable: 'hearts_ad_failed_message',
+    };
+    // Measure all localized states so readiness changes never move the button.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          constraints: const BoxConstraints(minHeight: 74),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Semantics(
+            liveRegion: true,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                for (final entry in messages.entries)
+                  Opacity(
+                    opacity: status == entry.key ? 1 : 0,
+                    child: WordText(
+                      i18n.t(entry.value),
+                      style: body,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Opacity(
+          opacity: status == RewardedStatus.unavailable
+              ? 0
+              : ready
+              ? 1
+              : 0.45,
+          child: TextButton(
+            onPressed: ready ? widget.onWatchAd : null,
+            style: TextButton.styleFrom(
+              backgroundColor: _pink,
+              disabledBackgroundColor: _pink,
+              foregroundColor: Colors.white,
+              disabledForegroundColor: Colors.white,
+              shape: const StadiumBorder(),
+              minimumSize: const Size(0, 50),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                for (final normal in [true, false])
+                  Opacity(
+                    opacity: ready == normal ? 1 : 0,
+                    child: WordText(
+                      i18n.t(
+                        normal ? 'ad_button_confirm' : 'ads_preparing_button',
+                      ),
+                      style: body.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

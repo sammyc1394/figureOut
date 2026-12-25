@@ -95,7 +95,8 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
     final screenHeight = size.height;
     final shortestSide = size.shortestSide;
 
-    final scale = math.min(size.width / 375, screenHeight / 812);
+    final menuBar = MenuAppBar.fromContext(context);
+    final scale = menuBar.scale;
     final lockInnerSize = 122 * scale;
     final titleFontSize = 32 * scale;
     final indicatorSize = 9 * scale;
@@ -104,11 +105,6 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
 
     final arrowSize = (shortestSide * 0.095).clamp(36.0, 52.0);
     final rightSpacerWidth = arrowSize;
-    final menuBar = Menuappbar(mainScale: scale);
-    final safeTop = MediaQuery.paddingOf(context).top;
-    final targetSize = Menuappbar.mainTargetSize(scale);
-    // Figma Main 기준 아이콘 중심은 y=92.7, 본문 시작 위치는 유지한다.
-    final menuTopGap = math.max(0.0, 92.7 * scale - targetSize / 2 - safeTop);
 
     return Stack(
       children: [
@@ -120,19 +116,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
 
         Scaffold(
           backgroundColor: Colors.transparent,
-          appBar: PreferredSize(
-            preferredSize: Size.fromHeight(
-              math.max(
-                menuBar.preferredSize.height +
-                    math.max(0.0, 74 * scale - safeTop),
-                menuTopGap + targetSize,
-              ),
-            ),
-            child: Padding(
-              padding: EdgeInsets.only(top: menuTopGap),
-              child: menuBar,
-            ),
-          ),
+          appBar: menuBar,
           body: LayoutBuilder(
             builder: (context, constraints) {
               final bodyTop = screenHeight - constraints.maxHeight;

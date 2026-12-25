@@ -1,6 +1,4 @@
-import 'package:amplitude_flutter/amplitude.dart';
-import 'package:amplitude_flutter/configuration.dart';
-import 'package:amplitude_flutter/events/base_event.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart';
 
 class AnalyticsService {
@@ -8,57 +6,51 @@ class AnalyticsService {
 
   static final AnalyticsService instance = AnalyticsService._();
 
-  Amplitude? _amplitude;
-  bool _initialized = false;
+  FirebaseAnalytics? _analytics;
 
-  Future<void> init({String? apiKey}) async {
-    if (_initialized) return;
-
-    if (apiKey == null || apiKey.isEmpty) {
-      debugPrint('[Analytics] mock mode initialized');
-      _initialized = true;
+  Future<void> init() async {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS) ||
+        _analytics != null) {
       return;
     }
 
-    _amplitude = Amplitude(Configuration(apiKey: apiKey));
-
-    _initialized = true;
-    debugPrint('[Analytics] Amplitude initialized');
+    try {
+      // Register once before the first await, independently of the ad flow.
+      _analytics = FirebaseAnalytics.instance;
+      await logEvent('app_launched');
+    } catch (e, stackTrace) {
+      debugPrint('[Analytics] initialization failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
   Future<void> logEvent(
     String eventName, {
     Map<String, Object>? properties,
   }) async {
-    if (!_initialized) {
-      debugPrint('[Analytics] init() not called');
-      return;
-    }
+    final analytics = _analytics;
+    if (analytics == null) return;
 
     if (kDebugMode) {
       debugPrint('[Analytics] event=$eventName properties=${properties ?? {}}');
     }
 
-    final amplitude = _amplitude;
-
-    if (amplitude == null) {
-      debugPrint('[Analytics] mock event: $eventName $properties');
-      return;
-    }
-
     try {
-      await amplitude.track(BaseEvent(eventName, eventProperties: properties));
+      await analytics.logEvent(
+        name: eventName,
+        parameters: {
+          ...?properties,
+          'build_type':
+              kReleaseMode && !const bool.fromEnvironment('FIGUREOUT_QA_APK')
+              ? 'production'
+              : 'qa',
+        },
+      );
     } catch (e, stackTrace) {
-      debugPrint('[Analytics] track failed: $e');
+      debugPrint('[Analytics] $eventName failed: $e');
       debugPrintStack(stackTrace: stackTrace);
     }
-  }
-
-  Future<void> setUserId(String? userId) async {
-    if (kDebugMode) {
-      debugPrint('[Analytics] userId=$userId');
-    }
-
-    _amplitude?.setUserId(userId);
   }
 }

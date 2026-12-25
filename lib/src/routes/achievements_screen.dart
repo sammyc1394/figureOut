@@ -6,6 +6,7 @@ import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
 import 'package:figureout/src/services/achievement_service.dart';
 import '../../word_text.dart';
+import 'mission_star.dart';
 
 class AchievementsScreen extends StatefulWidget {
   const AchievementsScreen({super.key});
@@ -15,6 +16,10 @@ class AchievementsScreen extends StatefulWidget {
 }
 
 class _AchievementsScreenState extends State<AchievementsScreen> {
+  static const _orange = Color(0xFFED613D);
+  static const _green = Color(0xFF398A63);
+  static const _blue = Color(0xFF7BA6C5);
+
   late Future<List<AchievementProgress>> _progress;
   Achievement? _claiming;
   Achievement? _failed;
@@ -75,6 +80,10 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
               child: Row(
                 children: [
                   IconButton(
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
                     tooltip: MaterialLocalizations.of(
                       context,
                     ).backButtonTooltip,
@@ -86,8 +95,11 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                       }
                     },
                     icon: Image.asset(
-                      'assets/Back_button_beige.png',
-                      width: 37,
+                      'assets/menu/common/icon_arrow_back_DT_xxhdpi.png',
+                      width: 28,
+                      height: 28,
+                      color: dark ? Colors.white : Colors.black,
+                      excludeFromSemantics: true,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -116,6 +128,9 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                   }
                   final earned = rows.where((row) => row.earnedDate != null);
                   final pending = rows.where((row) => row.earnedDate == null);
+                  int hearts(Iterable<AchievementProgress> items) => items
+                      .fold<int>(0, (sum, row) => sum + row.achievement.reward);
+                  final progress = '${earned.length} / ${rows.length}';
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
                     children: [
@@ -123,17 +138,28 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                         children: [
                           Expanded(
                             child: LinearProgressIndicator(
-                              value: earned.length / rows.length,
-                              color: const Color(0xFF398A63),
-                              backgroundColor: ink.withValues(alpha: 0.12),
+                              // Keep a small starting mark even at zero.
+                              value: earned.isEmpty
+                                  ? 0.04
+                                  : earned.length / rows.length,
+                              semanticsValue: progress,
+                              color: _green,
+                              backgroundColor: _blue.withValues(alpha: 0.32),
                               minHeight: 10,
                               borderRadius: BorderRadius.circular(6),
                             ),
                           ),
                           const SizedBox(width: 16),
+                          WordText(progress, style: style),
+                          const SizedBox(width: 16),
+                          SvgPicture.asset(
+                            'assets/menu/common/Main_heart.svg',
+                            width: 21,
+                          ),
+                          const SizedBox(width: 5),
                           WordText(
-                            '${earned.length} / ${rows.length}',
-                            style: style,
+                            '${hearts(earned)} / ${hearts(rows)}',
+                            style: style.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
@@ -169,18 +195,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          SvgPicture.asset(
-            earned
-                ? 'assets/menu/mission/Star_gold_center.svg'
-                : 'assets/menu/mission/Star_blue_center.svg',
-            width: 30,
-            colorFilter: earned
-                ? null
-                : ColorFilter.mode(
-                    style.color!.withValues(alpha: 0.45),
-                    BlendMode.srcIn,
-                  ),
-          ),
+          MissionStar(filled: earned, width: 30),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -201,7 +216,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
           if (row.claimed)
             const SizedBox(
               width: 78,
-              child: Icon(Icons.check, color: Color(0xFF398A63)),
+              child: Icon(Icons.check_circle, color: _green, size: 30),
             )
           else
             TextButton(
@@ -210,9 +225,18 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                   : null,
               style: TextButton.styleFrom(
                 minimumSize: const Size(78, 48),
-                backgroundColor: style.color!.withValues(alpha: 0.08),
-                foregroundColor: style.color,
-                disabledForegroundColor: style.color!.withValues(alpha: 0.55),
+                backgroundColor: _orange,
+                disabledBackgroundColor: earned
+                    ? _orange
+                    : pentagonColor.withValues(alpha: 0.22),
+                foregroundColor: appInkColor,
+                disabledForegroundColor: earned
+                    ? appInkColor
+                    : style.color!.withValues(alpha: 0.75),
+                side: BorderSide(
+                  color: _orange.withValues(alpha: earned ? 1.0 : 0.38),
+                  width: 1.5,
+                ),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
               ),
               child: Semantics(
@@ -227,12 +251,10 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                       SvgPicture.asset(
                         'assets/menu/common/Main_heart.svg',
                         width: 22,
-                        colorFilter: earned
-                            ? null
-                            : ColorFilter.mode(
-                                style.color!.withValues(alpha: 0.35),
-                                BlendMode.srcIn,
-                              ),
+                        colorFilter: ColorFilter.mode(
+                          earned ? const Color(bgColor) : _orange,
+                          BlendMode.srcIn,
+                        ),
                       ),
                     const SizedBox(width: 4),
                     Text(

@@ -1,6 +1,6 @@
-# FigureOut
+# Figure Out
 
-FigureOut is a Flutter mobile puzzle/action game where the player defeats
+Figure Out is a Flutter mobile puzzle/action game where the player defeats
 different shapes with gesture-specific attacks before the mission timer runs
 out.
 
@@ -17,6 +17,21 @@ project from the owner. Retain the three tracked platform files. Confirm the
 real identifiers, existing signing and intended ad profile first. Do not use
 a disposable QA application ID or generated debug signing for distribution.
 Use Node, Git and Python 3.9+ on the build host.
+
+Firebase project `figure-out-76b99` uses `com.sunnyinnolab.figureout` for both
+mobile apps and links to Sunny Innovation Lab GA4 property `571646469`.
+Keep the two configuration files local when restoring native projects.
+Android needs the Google Services Gradle plugin and `android/app/google-services.json`.
+Place `GoogleService-Info.plist` in `ios/Runner/` before running `pod install`.
+The Podfile adds the existing file to Runner's resources and checks for
+conflicting references. Verify the analytics consent setting in AdMob before QA.
+Both QA and production request `app_launched` once after Firebase initializes.
+Gameplay and settings events use Firebase Analytics without the leaderboard
+UUID. Web preview skips analytics. Verify delivery in Firebase DebugView.
+Events sent through `AnalyticsService` include `build_type`. Release builds
+without `FIGUREOUT_QA_APK=true` report `production`. Other builds report `qa`.
+Rewarded ads report `rewarded_ad_requested`, `rewarded_ad_loaded`,
+`rewarded_ad_failed` and `rewarded_ad_earned`.
 
 - Windows release builds use PowerShell with one requested target.
   `pwsh -File scripts/build-android.ps1 -Target apk` or
@@ -44,6 +59,8 @@ Use Node, Git and Python 3.9+ on the build host.
 - Flame
 - GoRouter
 - Google Sheets for stages, missions, translations, and remote logs
+- Firebase Analytics for mobile events and Cloud Firestore for Endless rankings
+- Google Mobile Ads and UMP for rewarded ads, the Settings banner and consent
 - PNG sprite gameplay shapes with Canvas paths for gestures and attack indicators
 - SVG menu artwork, lossless WebP stage and tutorial images, and solid screen backgrounds
 
@@ -55,12 +72,38 @@ files when setting up the rest of the native project. Web preview requires
 a local `web/` directory with an `index.html` that loads `flutter_bootstrap.js`.
 
 Create `assets/.env` with `GOOGLESHEETAPIKEY` and `GOOGLESHEETID` for
-stage, mission, and translation data. `AMPLITUDE_API` is optional and enables
-Amplitude event delivery. Keep `assets/.env` local and use preview credentials
-appropriate for client-side access.
+stage, mission, and translation data. This file is bundled with the app.
+Keep it out of Git and use credentials suitable for client-side access.
+
+### Offline game data
+
+The Android PowerShell build and the iOS Runner phase installed by CocoaPods
+run `scripts/sync_sheet.py` before Flutter packages assets. They require
+network access and stop if the current data cannot be retrieved or validated.
+Run `python -B scripts/sync_sheet.py` before a standalone Flutter preview or
+direct build to refresh `assets/figureout_sheet.json`. Run `pod install`
+after updating the Podfile.
+
+At startup the app uses the newer of the bundled data and the saved snapshot.
+After the first frame, on resume, on reconnection and on manual refresh, it
+reads `FigureOutVersion` first. Only a newer `UpdatedAtUtc` triggers a download
+of stage and translation rows. A failed update leaves the active data intact.
+Mission entry resolves random commands locally. An ongoing game keeps its data.
+
+The [Translations tab](https://docs.google.com/spreadsheets/d/1eKC52evyZhEPkNkCRaAINc94kCAqvzGRg3OZuIKI3Hc/edit#gid=1870868855)
+lists the seven runtime languages and German for reference. Entries marked
+as fixed text document the original wording. Editing those rows alone does
+not change hard-coded labels in the app.
+
+The spreadsheet-bound [Apps Script](scripts/figureout_version.gs) handles
+interactive edits. The installed `onFigureOutChange` spreadsheet change
+trigger handles structural edits. API and script writers must update the UTC
+stamp after publishing their edits. Formula recalculation alone does not
+invoke the edit trigger.
 
 ```powershell
 flutter pub get
+python -B scripts/sync_sheet.py
 flutter run
 ```
 
@@ -84,9 +127,11 @@ The tracked tests cover gameplay gestures, coordinate alignment, movement
 launches), rectangle angle parsing, slice sound selection, and the rewarded ad
 lifecycle. The ad test uses mocked native channels for consent, connectivity,
 presentation locking, duplicate callbacks, and preparing the next ad. The
-Endless mode tests cover
-spawn rate, triangle frequency, attack timers, and gimmick unlocks. The
-`test/` ignore rule applies to new, untracked tests.
+Endless mode tests cover spawn rate, triangle frequency, attack timers,
+gimmick unlocks and nickname edits. Sheet parsing tests include reordered
+headers. The tracked `test/tutorial_demos_test.dart` checks tutorial page
+order, translated captions and tap hint timing during playback and replay.
+The `test/` ignore rule still applies to new, untracked tests.
 
 The Stage 4 Mission 3 regression tests use local mission data to verify that
 clearing the normal triangles advances each `Wait 0` wave, including while an
@@ -101,7 +146,7 @@ around small triangles, short swipes, and contact with another shape.
 - Game play
 - Pause screen
 - Mission clear and failure overlays
-- Achievements (star icon on the stage selection screen)
+- Achievements (star icon on the stage and mission selection screens)
 - Endless mode and leaderboard
 - Settings, including audio, language, and animated gesture tutorials
 
@@ -118,6 +163,57 @@ can restore the selected stage from the web URL and loaded stage data.
 Opening a mission or game route without valid stage data returns to stage
 selection or the main menu.
 
+## Endless leaderboard
+
+The app keeps run history locally. A new personal best writes one document
+to `endless_personal_bests/{installationUuid}`. The UUID is local to the
+installation. Nickname changes appear locally and accompany the next record.
+The app does not read or migrate the former per-run collection or add sample
+players. The board orders by descending score and requests at most 50 records.
+Concurrent requests share a read, and successful results stay in memory
+for five minutes. For a personal best outside the top 50, the results screen
+counts up to 1,000 records ahead of the player using the same descending
+score and document ID order. The count is reused until the best changes or
+the list refreshes. Ranks through 1,000 display exactly, followed by `1000+`.
+If the query fails, the local best remains visible without a global rank.
+
+The Spark project had no default Firestore database on 2026-12-25.
+Online leaderboard activation is deferred. The client code is included,
+but database creation and security rule deployment are pending.
+The local UUID does not authenticate a player. Verify ownership and score
+write restrictions before enabling public access.
+
+## AdMob profiles
+
+AndroidManifest.xml and Info.plist identify the registered Figure Out apps
+for Google Mobile Ads and UMP in every profile. Both heart refills and mission
+continuations use the platform rewarded unit selected in
+`lib/src/config/admob.dart`. The same profile selects the Android or iOS
+anchored adaptive banner below the main Settings footer. The banner is
+outside the scrolling list and inside the safe area. It requires at least
+320 logical pixels of usable width. Web and desktop have no banner.
+
+`components/settings_banner.dart` attaches the view only on the current
+Settings route. `services/settings_banner_placement.dart` retains the
+request across navigation and shares the AdManager consent and SDK gates.
+Initial load failures retry after 6 and 12 seconds. Three failures show a
+localized message for 10 seconds. One extra cycle is due after another
+60 seconds. A successful banner uses SDK-managed refresh. Console refresh
+settings, native refresh behavior, banner impressions, and navigation on
+devices remain unverified. No banner-specific automated tests were run.
+
+- Android local QA uses `-LocalQaApk` with demo rewarded ads. The wrapper
+  rejects production ads for QA. First review uses `-AdProfile FirstReview`
+  (default). After Play approval use `-AdProfile Production`.
+- For iOS, set the Flutter Dart define `FIGUREOUT_PRODUCTION_ADS=false`
+  for first review (default). After Apple approval set it to `true` in
+  the Flutter build configuration used for the Runner archive. Only release
+  mode can select production units. Check the profile separately for each store.
+
+The IDs were supplied by the owner. The rewarded ad lifecycle test uses
+mocked channels. AdMob registration, built artifacts and on-device serving
+require separate verification.
+
 ## Hearts and achievements
 
 Hearts refill one at a time up to five. The normal interval is 30 minutes.
@@ -126,10 +222,19 @@ which shortens the interval to 30 seconds. The header shows a countdown
 below five hearts, `FULL` at five, and the surplus above five (e.g. `7 FULL+2`).
 Spending hearts reduces the surplus first.
 
+Selecting a playable mission or the Mini game with zero hearts opens the refill
+dialog. The player can close it or choose Watch Ad once an ad is ready.
+Only the earned reward refills hearts to five and clears the refill timer.
+Any existing surplus is preserved. The player stays on the mission list
+and can select a mission after the refill. Closing an ad without earning a
+reward leaves the choice available if the balance is still zero.
+
 The star opens seven achievements. Tap an earned reward to claim it once.
 Each reward adds one heart, except the 30-day reward, which adds two.
 
-- Complete the last demo of the final tab in Settings → Tutorial.
+- The tutorial achievement unlocks when the mission-start gesture guide
+  first appears or when the last demo in Settings → Tutorial is completed.
+  Both paths share one reward.
 - Visit on 2, 3, 5, 7, 14 and 30 distinct local calendar days. Launching
   and resuming the app on the same day count as one visit. Days need
   not be consecutive.
@@ -357,8 +462,9 @@ Disappear(3)
   from the Figma layout. The stage name sits below the artwork. Each loaded
   stage has one selectable dot, with a filled dot for the current stage.
   The seven artwork pairs repeat for later stages. Adjacent previews use
-  half scale and 30% opacity. The header has a heart counter, a podium
-  icon reserved for the leaderboard, the achievements star and settings.
+  half scale and 30% opacity. The shared stage and mission header has a heart
+  counter, a podium icon reserved for the leaderboard, the achievements
+  star and settings.
 - Mission selection uses a three-column grid with Figma's hand-drawn dividers.
   Red cells mark boss missions. Filled and outlined gold stars show progress.
   The grid lists the missions available in the configured sheet. The
@@ -395,9 +501,20 @@ Disappear(3)
 
 ## Gameplay code layout
 
-- `game_modes/one_second_game.dart` owns mission progression, game state, and
-  gesture input. `game_modes/mission_rewind.dart` records mission frames and
-  the shape and movement state needed by Continue.
+- `game_modes/one_second_game.dart` owns game state, Flame callbacks and
+  overridable methods. Its private Dart parts share the same game instance.
+  `mission_controller.dart` coordinates waves, `enemy_spawner.dart` prepares
+  shapes and `mission_timer.dart` advances the countdown. `gesture_controller.dart`
+  handles drag paths and `hexagon_gesture.dart` handles stretching.
+  `game_pause.dart` manages suspension and `game_overlays.dart` coordinates
+  introductions. `mission_result.dart` restores Continue state from the
+  frames recorded by `mission_rewind.dart`.
+- `game_modes/endless_game.dart` owns Endless mode gameplay. The route in
+  `routes/endless_game_screen.dart` manages the screen lifecycle. The result
+  overlay, leaderboard and nickname editor are separate widgets or dialogs.
+- `routes/tutorial_demos.dart` owns the animation controller and page order.
+  Its parts under `routes/tutorial/` define individual scenes, shared motion,
+  artwork and painters. Settings audio controls live in `settings_sound_options.dart`.
 - `behaviors/movement_command_parser.dart` converts movement cells into
   behaviors shared by stage and endless mode. The individual commands live
   alongside it.
@@ -408,9 +525,14 @@ Disappear(3)
   and update color filters when their blink opacity changes.
 - `components/game_timer_component.dart` reuses the timer outline until its
   dimensions change.
-- `services/sheet_service.dart` fetches and parses stage data.
+- `services/sheet_store.dart` manages downloads and offline snapshots.
+  `services/sheet_service.dart` resolves headers and groups missions.
+  `services/sheet_commands.dart` parses commands using the wave's random context.
   `services/random_context.dart` tracks unique random values within a wave.
-- `services/audio_manager.dart` plays one-shot effects without per-frame
+- `services/audio_manager.dart` owns the players, preferences and lifecycle.
+  `bgm_transition.dart` handles track changes and tempo crossfades.
+  `effect_players.dart` handles overlapping effects and sustained loops.
+  The manager plays one-shot effects without per-frame
   position queries. Android preloads the circle and triangle effects, the
   rectangle slice sounds, and both parts of the pentagon hold sound through
   SoundPool. The pentagon's 5-second intro
@@ -453,6 +575,35 @@ blend mode without a constructor override.
 - Use normal privileges. Request scoped elevation only when an authorized
   command needs access outside the workspace, such as the shared Flutter SDK.
 - Do not run compilation, linting, Git commit/push, diff checks, tests, or deployment unless the user explicitly requests them.
+
+## Maintenance check for 2026-12-25
+
+The Stage 4 Mission 3 tests now wait for each wave to reach its intended
+positions before drawing loops. Both variants passed in the full suite.
+Flutter analysis reported no issues, all 91 Dart files passed the format
+check and all 24 tests passed. This check did not include a mobile build,
+device testing or live Firestore, Analytics or ad delivery.
+
+### Modularization checks on 2026-12-25
+
+Work started on `main` at `0061392` with existing local edits. After each
+stage, Flutter analysis and the Dart formatting check passed. The full local
+suite passed at each step.
+
+| Extraction | Dart files checked | Tests passed |
+| --- | ---: | ---: |
+| Game engine | 99 | 24 |
+| Tutorial scenes and painters | 112 | 26 |
+| Endless gameplay, results and dialogs | 116 | 27 |
+| Audio, sound settings and sheet commands | 120 | 28 |
+
+These earlier checks covered the working tree at the time, including both
+tutorial tests. Visual comparisons on devices and native builds remain unverified.
+
+## Historical notes
+
+The dated entries below record the state at each review. Follow the sections
+above for current setup, behavior and verification commands.
 
 ## Conversation delivery scope: 2026-10-31
 
@@ -655,7 +806,7 @@ Reward presentation now reserves one immutable ad instance, ignores duplicate te
 ## Dependency and resource maintenance for 2026-12-03
 
 - Removed twelve unused keys from the bundled translation
-  map and two unused Amplitude service methods, `flush` and `reset`.
+  map and two unused analytics service methods, `flush` and `reset`.
 - Synchronized the lockfile with the existing `ringer_mode` declaration.
   `flutter pub get --offline` resolved version 1.0.2 and kept the other
   dependency versions.

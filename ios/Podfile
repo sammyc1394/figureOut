@@ -63,3 +63,36 @@ post_install do |installer|
     end
   end
 end
+
+# The asset must exist before xcode_backend.sh assembles flutter_assets.
+post_integrate do |installer|
+  project = installer.aggregate_targets.map(&:user_project).compact.find do |p|
+    p.targets.any? { |t| t.name == 'Runner' }
+  end
+  runner = project&.targets&.find { |t| t.name == 'Runner' }
+  flutter = runner&.shell_script_build_phases&.find do |phase|
+    phase.shell_script.to_s.match?(/xcode_backend\.sh["']?\s+build\b/)
+  end
+  raise 'Cannot locate Runner Flutter build phase for sheet sync' unless flutter
+
+  # Include the local Firebase configuration when the owner restores Runner.
+  config = project.path.dirname.join('Runner', 'GoogleService-Info.plist')
+  raise "Missing Firebase configuration: #{config}" unless config.file?
+  resources = runner.resources_build_phase
+  existing = resources.files_references.compact.select { |ref| ref.real_path.basename == config.basename }
+  if existing.empty?
+    ref = project.files.find { |file| file.real_path == config }
+    ref ||= project.main_group.new_file('Runner/GoogleService-Info.plist')
+    resources.add_file_reference(ref, true)
+  elsif existing.size != 1 || existing.first.real_path.expand_path != config.expand_path
+    raise 'Check conflicting GoogleService-Info.plist references in Runner resources'
+  end
+
+  sync = runner.shell_script_build_phases.find { |p| p.name == 'Sync Figure Out Sheet' }
+  sync ||= runner.new_shell_script_build_phase('Sync Figure Out Sheet')
+  sync.shell_script = 'set -e' + "\n" + 'python3 -B "$SRCROOT/../scripts/sync_sheet.py"'
+  sync.always_out_of_date = '1'
+  runner.build_phases.delete(sync)
+  runner.build_phases.insert(runner.build_phases.index(flutter), sync)
+  project.save
+end

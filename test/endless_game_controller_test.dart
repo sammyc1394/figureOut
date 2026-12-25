@@ -1,9 +1,55 @@
 import 'dart:math' as math;
 
 import 'package:figureout/src/game_modes/endless_game_controller.dart';
+import 'package:figureout/src/routes/nickname_dialog.dart';
+import 'package:figureout/src/services/leaderboard_service.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('Nickname edits only persist on save and do not add scores', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await LeaderboardService.updateNickname('Original');
+    final saved = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) =>
+                    NicknameDialog(nickname: 'Original', onSaved: saved.add),
+              ),
+              child: const Text('Edit'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.casino));
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(saved, isEmpty);
+    expect(await LeaderboardService.getOrCreateNickname(), 'Original');
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '  Player  ');
+    await tester.tap(find.text('저장'));
+    await tester.pumpAndSettle();
+    expect(saved, ['Player']);
+    expect(await LeaderboardService.getOrCreateNickname(), 'Player');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey('user_scores_history_json'), isFalse);
+    expect(find.byType(NicknameDialog), findsNothing);
+  });
+
   test('spawn rate follows the ~1/s at 60s, ~3.5/s at 180s curve', () {
     final c = EndlessGameController(random: math.Random(1));
     expect(c.spawnRate(0), closeTo(0.5, 0.01));

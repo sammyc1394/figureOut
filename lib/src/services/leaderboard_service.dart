@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
@@ -9,23 +10,19 @@ class LeaderboardEntry {
   final String uuid;
   final String nickname;
   final double score; // 버틴 시간 (초)
-  final DateTime date;
 
-  LeaderboardEntry({
+  const LeaderboardEntry({
     required this.uuid,
     required this.nickname,
     required this.score,
-    required this.date,
   });
-
-  factory LeaderboardEntry.fromJson(Map<String, dynamic> json) =>
-      LeaderboardEntry(
-        uuid: json['uuid'] ?? '',
-        nickname: json['nickname'] ?? '익명',
-        score: (json['score'] as num?)?.toDouble() ?? 0.0,
-        date: DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(),
-      );
 }
+
+typedef LeaderboardSnapshot = ({
+  List<LeaderboardEntry> entries,
+  int? rank,
+  bool hasStandings,
+});
 
 class LeaderboardService {
   static const String _keyUuid = 'user_unique_uuid';
@@ -63,13 +60,14 @@ class LeaderboardService {
     '판다',
   ];
 
-  /// 사용자 고유 UUID 및 닉네임 가져오기 (없으면 무작위 생성)
+  /// 저장된 닉네임을 읽고 없으면 무작위로 생성한다.
   static Future<String> getOrCreateNickname() async {
     final prefs = await SharedPreferences.getInstance();
     String? nickname = prefs.getString(_keyNickname);
 
     if (nickname == null || nickname.isEmpty) {
-      nickname = await generateRandomNickname();
+      nickname = generateRandomNickname();
+      await prefs.setString(_keyNickname, nickname);
     }
     return nickname;
   }
@@ -80,20 +78,17 @@ class LeaderboardService {
     await prefs.setString(_keyNickname, newNickname.trim());
   }
 
-  /// 무작위 새로운 닉네임 생성 및 저장
-  static Future<String> generateRandomNickname() async {
+  /// 편집창에서 미리 보기만 하고 저장할 때만 닉네임을 변경한다.
+  static String generateRandomNickname() {
     final rand = math.Random();
     final food = _foods[rand.nextInt(_foods.length)];
     final animal = _animals[rand.nextInt(_animals.length)];
     final num = rand.nextInt(9000) + 1000;
-    final nickname = '$food먹는 $animal$num';
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyNickname, nickname);
-    return nickname;
+    return '$food먹는 $animal$num';
   }
 
   /// 고유 UUID 생성/가져오기
-  static Future<String> getOrCreateUuid() async {
+  static Future<String> _getOrCreateUuid() async {
     final prefs = await SharedPreferences.getInstance();
     String? uuid = prefs.getString(_keyUuid);
 
@@ -122,7 +117,23 @@ class LeaderboardService {
     }
   }
 
-  /// 게임 판마다 점수 누적 저장 (로컬 히스토리 + Cloud Firestore 기록 생성)
+  static const _topLimit = 50;
+  static const rankLimit = 1000;
+  static const _cacheDuration = Duration(minutes: 5);
+  static final _cacheAge = Stopwatch();
+  static List<LeaderboardEntry>? _cachedScores;
+  static Future<List<LeaderboardEntry>?>? _pendingRead;
+  static ({String uuid, double score, Future<int?> rank})? _rankLookup;
+
+  // 이전의 게임별 문서가 상위 50개를 중복 점유하지 않도록 분리한다.
+  static CollectionReference<Map<String, dynamic>> get _scores =>
+      FirebaseFirestore.instance.collection('endless_personal_bests');
+
+  static Query<Map<String, dynamic>> get _orderedScores => _scores
+      .orderBy('score', descending: true)
+      .orderBy(FieldPath.documentId, descending: true);
+
+  /// 모든 판은 로컬에 보관하고 개인 최고 기록만 서버에 쓴다.
   static Future<bool> saveScore(double score) async {
     final prefs = await SharedPreferences.getInstance();
     final currentHigh = prefs.getDouble(_keyHighScore) ?? 0.0;
@@ -131,14 +142,12 @@ class LeaderboardService {
     if (isNewHigh) {
       await prefs.setDouble(_keyHighScore, score);
     }
-    await prefs.setDouble('last_run_score', score);
-
-    final uuid = await getOrCreateUuid();
+    final uuid = await _getOrCreateUuid();
     final nickname = await getOrCreateNickname();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final entryId = '${uuid}_$timestamp';
 
-    // 1. 로컬 히스토리에 누적 저장
+    // 로컬 히스토리에 누적 저장
     final historyJsonStr = prefs.getString(_keyLocalHistory);
     List<dynamic> historyList = [];
     if (historyJsonStr != null && historyJsonStr.isNotEmpty) {
@@ -156,134 +165,131 @@ class LeaderboardService {
     historyList.add(newEntryMap);
     await prefs.setString(_keyLocalHistory, jsonEncode(historyList));
 
-    // 2. Cloud Firestore 온라인 랭킹 누적 저장
-    try {
-      if (await _ensureFirebaseInitialized()) {
-        FirebaseFirestore.instance
-            .collection('endless_leaderboard')
-            .doc(entryId)
-            .set({
-              'uuid': uuid,
-              'nickname': nickname,
-              'score': score,
-              'updatedAt': FieldValue.serverTimestamp(),
-            }, SetOptions(merge: true))
-            .catchError((e) {
-              debugPrint('[Firestore Sync Error] $e');
-            });
-      }
-    } catch (e) {
-      debugPrint('[Firestore Save Error] $e');
+    if (isNewHigh) {
+      unawaited(_saveBest(uuid, nickname, score));
     }
-
     return isNewHigh;
   }
 
-  /// 내 점수의 통합 순위 구하기 (명예의 전당과 100% 동일한 순위 산출)
-  static Future<int> getPlayerRank(double score) async {
+  static Future<void> _saveBest(
+    String uuid,
+    String nickname,
+    double score,
+  ) async {
     try {
-      final topScores = await fetchTopScores(limit: 100);
-      int higherCount = 0;
-      for (final entry in topScores) {
-        if (entry.score > score) {
-          higherCount++;
-        }
-      }
-      return higherCount + 1;
+      if (!await _ensureFirebaseInitialized()) return;
+      await _scores.doc(uuid).set({
+        'nickname': nickname,
+        'score': score,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     } catch (e) {
-      debugPrint('[Rank Fetch Error] $e');
-      return 1;
+      debugPrint('[Leaderboard Save Error] $e');
     }
   }
 
-  /// Top 50 리더보드 누적 순위 목록 가져오기
-  static Future<List<LeaderboardEntry>> fetchTopScores({int limit = 50}) async {
-    final prefs = await SharedPreferences.getInstance();
-    final historyJsonStr = prefs.getString(_keyLocalHistory);
-    final localEntries = <LeaderboardEntry>[];
-
-    if (historyJsonStr != null && historyJsonStr.isNotEmpty) {
-      try {
-        final List<dynamic> historyList = jsonDecode(historyJsonStr);
-        for (final item in historyList) {
-          localEntries.add(
-            LeaderboardEntry.fromJson(Map<String, dynamic>.from(item)),
-          );
-        }
-      } catch (e) {
-        debugPrint('[Local History Read Error] $e');
-      }
-    }
-
-    // 글로벌 플레이어 기본 가상 경쟁 상대 (초기 랭킹용)
-    final globalSampleEntries = [
-      LeaderboardEntry(
-        uuid: 'sample_1',
-        nickname: '초밥먹는 사자1042',
-        score: 110.5,
-        date: DateTime.now(),
-      ),
-      LeaderboardEntry(
-        uuid: 'sample_2',
-        nickname: '라면먹는 토끼8821',
-        score: 95.2,
-        date: DateTime.now(),
-      ),
-      LeaderboardEntry(
-        uuid: 'sample_3',
-        nickname: '피자먹는 곰4491',
-        score: 82.0,
-        date: DateTime.now(),
-      ),
-      LeaderboardEntry(
-        uuid: 'sample_4',
-        nickname: '치킨먹는 여우5512',
-        score: 68.4,
-        date: DateTime.now(),
-      ),
-    ];
-
+  static Future<List<LeaderboardEntry>?> _readTopScores() async {
     try {
-      if (await _ensureFirebaseInitialized()) {
-        final snapshot = await FirebaseFirestore.instance
-            .collection('endless_leaderboard')
-            .get()
-            .timeout(const Duration(seconds: 4));
-
-        final docs = snapshot.docs.map((doc) {
-          final data = doc.data();
-          return LeaderboardEntry(
-            uuid: data['uuid'] ?? doc.id,
-            nickname: data['nickname'] ?? '익명',
-            score: (data['score'] as num?)?.toDouble() ?? 0.0,
-            date: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-          );
-        }).toList();
-
-        final combined = <LeaderboardEntry>[...docs];
-        for (final loc in localEntries) {
-          if (!combined.any((e) => e.uuid == loc.uuid)) {
-            combined.add(loc);
-          }
-        }
-        for (final sample in globalSampleEntries) {
-          if (!combined.any((e) => e.nickname == sample.nickname)) {
-            combined.add(sample);
-          }
-        }
-
-        combined.sort((a, b) => b.score.compareTo(a.score));
-        return combined.take(limit).toList();
-      }
+      if (!await _ensureFirebaseInitialized()) return null;
+      final snapshot = await _orderedScores
+          .limit(_topLimit)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 4));
+      final entries = snapshot.docs.map((doc) {
+        final data = doc.data();
+        return LeaderboardEntry(
+          uuid: doc.id,
+          nickname: data['nickname'] as String,
+          score: (data['score'] as num).toDouble(),
+        );
+      }).toList();
+      _cachedScores = entries;
+      _rankLookup = null;
+      _cacheAge
+        ..reset()
+        ..start();
+      return entries;
     } catch (e) {
       debugPrint('[Leaderboard Fetch Error] $e');
+      return null;
     }
+  }
 
-    final combinedLocal = <LeaderboardEntry>[
-      ...localEntries,
-      ...globalSampleEntries,
-    ];
-    combinedLocal.sort((a, b) => b.score.compareTo(a.score));
-    return combinedLocal.take(limit).toList();
+  static Future<List<LeaderboardEntry>?> _remoteScores() {
+    if (_cacheAge.isRunning && _cacheAge.elapsed < _cacheDuration) {
+      return Future.value(_cachedScores);
+    }
+    return _pendingRead ??= _readTopScores().whenComplete(() {
+      _pendingRead = null;
+    });
+  }
+
+  // 동점은 목록과 동일하게 문서 ID 역순으로 정렬한다.
+  static Future<int?> _countRank(String uuid, double score) async {
+    try {
+      final result = await _orderedScores
+          .endBefore([score, uuid])
+          .limit(rankLimit)
+          .count()
+          .get()
+          .timeout(const Duration(seconds: 4));
+      final ahead = result.count;
+      return ahead == null ? null : ahead + 1;
+    } catch (e) {
+      debugPrint('[Leaderboard Rank Error] $e');
+      return null;
+    }
+  }
+
+  static Future<int?> _rankOutsideTop(String uuid, double score) async {
+    final cached = _rankLookup;
+    if (cached != null && cached.uuid == uuid && cached.score == score) {
+      return cached.rank;
+    }
+    final request = _countRank(uuid, score);
+    _rankLookup = (uuid: uuid, score: score, rank: request);
+    final rank = await request;
+    if (rank == null && identical(_rankLookup?.rank, request)) {
+      _rankLookup = null;
+    }
+    return rank;
+  }
+
+  static Future<LeaderboardSnapshot> fetchTopScores({
+    bool includePlayerRank = true,
+  }) async {
+    final remote = await _remoteScores();
+    final prefs = await SharedPreferences.getInstance();
+    final uuid = await _getOrCreateUuid();
+    final nickname = await getOrCreateNickname();
+    final localBest = prefs.getDouble(_keyHighScore) ?? 0.0;
+    final entries = <LeaderboardEntry>[];
+    var best = localBest;
+    for (final entry in remote ?? const <LeaderboardEntry>[]) {
+      if (entry.uuid == uuid) {
+        best = math.max(best, entry.score);
+      } else {
+        entries.add(entry);
+      }
+    }
+    if (best > 0) {
+      entries.add(
+        LeaderboardEntry(uuid: uuid, nickname: nickname, score: best),
+      );
+    }
+    entries.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      return byScore != 0 ? byScore : b.uuid.compareTo(a.uuid);
+    });
+    int? rank;
+    if (includePlayerRank && remote != null && best > 0) {
+      final index = entries.indexWhere((entry) => entry.uuid == uuid);
+      rank = index < _topLimit ? index + 1 : await _rankOutsideTop(uuid, best);
+    }
+    return (
+      entries: entries.take(_topLimit).toList(),
+      rank: rank,
+      hasStandings: remote != null,
+    );
   }
 }
