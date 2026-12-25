@@ -178,7 +178,10 @@ function verify(root, qa) {
     verifyPrices(root, config, file);
   } catch (error) {
     if (!qa || error.message.startsWith('Invalid relative path:')) throw error;
-    console.warn('[Shop] QA APK only - price check failed or unverified:', error.message);
+    console.warn(
+      '[Shop] QA APK only - price check failed or unverified:',
+      error.message,
+    );
     return 'unverified';
   }
   return 'passed';
@@ -224,8 +227,14 @@ try {
   const args = process.argv.slice(2);
   const qa = ['--qa-apk', '--qa-apk-gradle'].includes(args[0]) && args.shift();
   const [option, dir, ...extra] = args;
-  check(!qa || ((!option || option === '--root') && !process.env.EAS_BUILD_ID &&
-    !process.env.EAS_BUILD_PLATFORM && !process.env.GITHUB_ACTIONS), 'Local QA APK only');
+  check(
+    !qa ||
+      ((!option || option === '--root') &&
+        !process.env.EAS_BUILD_ID &&
+        !process.env.EAS_BUILD_PLATFORM &&
+        !process.env.GITHUB_ACTIONS),
+    'Local QA APK only',
+  );
   check(
     !extra.length &&
       (!option || (['--root', '--install'].includes(option) && dir)),
@@ -271,7 +280,10 @@ try {
   if (qa === '--qa-apk-gradle') {
     const folder = path.join(root, 'android', '.gradle', 'sunny-android');
     fs.mkdirSync(folder, { recursive: true });
-    fs.writeFileSync(path.join(folder, 'qa-shop.json'), JSON.stringify({result}));
+    fs.writeFileSync(
+      path.join(folder, 'qa-shop.json'),
+      JSON.stringify({ result }),
+    );
   }
 } catch (error) {
   console.error(
