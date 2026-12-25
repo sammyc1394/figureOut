@@ -27,7 +27,7 @@ abstract class SunnyAndroidMetrics implements BuildService<SunnyAndroidMetrics.P
     private final Set<String> outputs = new LinkedHashSet<>()
     private Map<String, String> optimization = [:]
 
-    private void ledger(String action, String payload) {
+    protected void ledger(String action, String payload) {
         def tool = parameters.flow.get().asFile
         def python = System.getProperty('os.name').startsWith('Windows') ? 'python' : 'python3'
         def builder = new ProcessBuilder(python, '-B', tool.absolutePath, action, parameters.profile.get())
@@ -168,6 +168,12 @@ def configureSunnyChecks = {
         throw new GradleException('Do not exclude sunnyReleasePreflight from Android packaging.')
     }
     def targets = gradle.startParameter.taskNames.collect { it.tokenize(':').last() }.sort().join('-')
+    if (targets =~ /(?i)(assemble|bundle|package|install|build)/) {
+        if ((targets =~ /(?i)(^|-)clean/) || gradle.startParameter.rerunTasks ||
+                !gradle.startParameter.buildCacheEnabled) {
+            logger.warn('[release] Forced rebuild or cache disabled. Prefer a normal incremental invocation unless a specific invalidation was diagnosed.')
+        }
+    }
     // Never infer QA from a Release task, an ad ID, a filename or a stored property.
     def localQa = (gradle.startParameter.projectProperties['sunnyLocalQaApk'] == 'true' ||
         providers.environmentVariable('SUNNY_LOCAL_QA_APK').orNull == '1') &&

@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('apk','appbundle')][string]$Target, [switch]$LocalQaApk)
+param([ValidateSet('apk','appbundle')][string]$Target='appbundle', [switch]$LocalQaApk)
+if ($LocalQaApk -and !$PSBoundParameters.ContainsKey('Target')) { $Target='apk' }
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'android-optimizer.ps1')

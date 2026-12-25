@@ -170,9 +170,24 @@ def resolve(state, args):
     path, data = matches[0]
     require(data["status"] == "uncertain", "Finalized reservation")
     status = args.outcome
+    if status == "processing":
+        require(data["kind"] == "upload", "Processing applies only to an upload")
+        # Reconcile observed Apple state without releasing the duplicate guard.
+        data.setdefault("processingAt", int(time.time()))
+        data["processingEvidence"] = token(args.evidence)
+        put(path, data)
+        history(state, data)
+        print("[release] Processing observed. Check the same Apple build later; do not resubmit.")
+        return
+    require(not data.get("processingAt") or status == "registered",
+            "Processing already observed; reconcile the existing Apple build")
     require(status in (("registered", "not-received") if data["kind"] == "upload" else ("built", "failed")),
             "Outcome does not match reservation")
     data.update(status=status, evidence=token(args.evidence), elapsed=int(time.time()) - data["started"])
+    if data.get("processingAt"):
+        data["observedProcessingSeconds"] = int(time.time()) - data["processingAt"]
+    print("[release] Reservation to confirmation (s), including manual delays:", data["elapsed"],
+          "observed processing interval:", data.get("observedProcessingSeconds", "unknown"))
     history(state, data)
     if status in ("failed", "not-received"):
         put(path, data)
@@ -618,7 +633,7 @@ def inspect_android_artifact(path):
                 edgeToEdge=dict(platformMethods=sorted(inset_refs), layout="unverified"))
 
 
-def inspect_outputs(metrics):
+def inspect_outputs(metrics, prior=None):
     checks = []
     root = os.getenv("SUNNY_ANDROID_OUTPUT")
     if not root or metrics.get("failedTasks"):
@@ -641,13 +656,46 @@ def inspect_outputs(metrics):
                 targets = list(path.glob("*.aab"))
                 require(len(targets) == 1, "Ambiguous bundle output")
             for target in targets:
-                checks.append(inspect_android_artifact(target))
+                # Reuse only diagnostic findings, never signing or release approval.
+                kind_key = target.suffix.lower()
+                key = digest(encode([kind_key, file_hash(target), file_hash(Path(__file__)),
+                                     list(sys.version_info[:3])]))
+                previous = next((r for r in prior or [] if r.get("scanKey") == key
+                                 and not r.get("unverified") and "issues" in r), None)
+                if previous is not None:
+                    print("[sunny-check] Identical diagnostic scan; layout still unverified.",
+                          previous["issues"], previous["edgeToEdge"], file=sys.stderr)
+                    checks.append(dict(previous, reused=True))
+                else:
+                    checks.append(dict(inspect_android_artifact(target), scanKey=key, reused=False))
         except (OSError, ValueError, IndexError, KeyError, TypeError, zipfile.BadZipFile, RuntimeError) as exc:
             print("[sunny-check] WARNING: UNVERIFIED output", type(exc).__name__, file=sys.stderr)
             checks.append(dict(unverified=True))
     if not checks:
         print("[sunny-check] UNVERIFIED: no completed APK/AAB output reported", file=sys.stderr)
     return checks
+
+
+def previous_log(path):
+    # Wrappers and Gradle can review the same large log. Retain only counts.
+    cache = ROOT / "android/.gradle/sunny-android/last-complete-log.json"
+    log_hash = file_hash(path)
+    key = digest(encode([log_hash, file_hash(Path(__file__))]))
+    try:
+        row = load(cache)
+        if row["key"] == key and isinstance(row["counts"], dict) and all(
+                isinstance(n, int) and n > 0 for n in row["counts"].values()):
+            return row["counts"], True
+    except (OSError, KeyError, TypeError, ValueError):
+        pass
+    counts, complete = scan_android_log(path)
+    if complete and file_hash(path) == log_hash:
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            put(cache, dict(key=key, counts=counts))
+        except OSError:
+            print("[sunny-check] Log memo unavailable; next review will rescan.", file=sys.stderr)
+    return counts, complete
 
 
 def android_warnings(previous, log=None):
@@ -729,7 +777,7 @@ def android_warnings(previous, log=None):
         logs = [log]
     for candidate in logs:
         try:
-            counts, complete = scan_android_log(candidate)
+            counts, complete = previous_log(candidate) if automatic else scan_android_log(candidate)
         except OSError:
             if not automatic:
                 raise
@@ -800,6 +848,37 @@ def qa_completion(entry):
         print("[QA APK]", item, file=sys.stderr)
 
 
+def preparation(changed, comparable):
+    if not comparable:
+        return "No comparable input record; verify installed dependencies and native outputs first"
+    if "dependencies" in changed or "context" in changed:
+        return "Recheck lockfile, SDK and dependency receipt before native preparation"
+    if "native" in changed or "assets" in changed:
+        return "Check native/plugin inputs and generated outputs; retain verified dependencies"
+    return "Prefer incremental tasks; reuse preparation only with valid project receipts"
+
+
+def compare_run(before, entry):
+    metrics, old = entry["metrics"], before["metrics"]
+    phases = {"gradle": metrics["elapsedMs"] - old["elapsedMs"]}
+    for name in ("scanMs", "warningScanMs", "artifactScanMs"):
+        if name in before and name in entry:
+            phases[name] = entry[name] - before[name]
+    growth = metrics.get("executed", 0) - old.get("executed", 0)
+    flags = []
+    if growth >= 30 and growth >= old.get("executed", 0):
+        flags.append("task expansion: inspect clean, workspace, generated inputs and toolchain")
+    if phases["gradle"] >= max(30000, old["elapsedMs"] * .25):
+        flags.append("Gradle slowdown: compare slow tasks and cache hits")
+    for stage in ("scanMs", "warningScanMs", "artifactScanMs"):
+        if phases.get(stage, 0) >= max(5000, before.get(stage, 0) * .5):
+            flags.append("inspect " + stage)
+    report = dict(deltaMs=phases, executedDelta=growth, review=flags,
+                  changed=entry.get("changedGroups", []))
+    print("[release] Same-profile comparison (overlapping intervals):", report, file=sys.stderr)
+    return report
+
+
 def android(state, args):
     profile = token(args.profile)
     active = state / ("active-" + profile + ".json")
@@ -832,6 +911,7 @@ def android(state, args):
         else:
             reason = "incremental candidate; validate profile and generated inputs: " + ",".join(changed)
         print("[release]", profile, reason, file=sys.stderr)
+        print("[release]", preparation(changed, bool(old and current)), file=sys.stderr)
         if current and current == old and previous.get("verified"):
             print("[release] Previous verified output. Check resume", previous["id"], file=sys.stderr)
             expected = ({".apk"} if "assemble" in profile.lower() else set()) | (
@@ -842,6 +922,7 @@ def android(state, args):
                 require(os.getenv("SUNNY_REBUILD_RUN") == previous["id"],
                         "Matching retained output. Review receipt before intentional rebuild")
         entry = dict(id=uuid.uuid4().hex, profile=profile, inputs=current, scanMs=scan_ms, started=time.time())
+        entry["changedGroups"] = changed if old and current else ["unknown"]
         entry["workspace"] = workspace
         entry["warningReview"] = review
         entry["warningScanMs"] = warning_ms
@@ -854,7 +935,16 @@ def android(state, args):
     metrics = json.loads(args.metrics or sys.stdin.read())
     entry.update(metrics=metrics, duration=round(time.time() - entry["started"], 2))
     check_start = time.monotonic()
-    entry["playChecks"] = inspect_outputs(metrics)
+    old = load(last) if last.exists() else {}
+    entry["playChecks"] = inspect_outputs(metrics, old.get("playChecks"))
+    if not metrics["failedTasks"] and any(
+            re.fullmatch(r"bundle:[a-zA-Z0-9_-]*release", output, re.I)
+            for output in metrics.get("outputs", [])):
+        entry["playApkVerification"] = "pending"
+        print("[release] Play APK verification pending. After device QA and AAB checks, "
+              "the user uploads the AAB manually. Download the signed universal APK "
+              "for that versionCode and verify the Play signer and device behavior "
+              "before review.", file=sys.stderr)
     if profile.startswith("gradle-qa-apk-"):
         qa_completion(entry)
     entry["artifactScanMs"] = round((time.monotonic() - check_start) * 1000)
@@ -864,8 +954,7 @@ def android(state, args):
         print("[release] slowest executed tasks (ms):", metrics["slowTasks"], file=sys.stderr)
     if metrics["failedTasks"]:
         print("[release] inspect failed Gradle tasks before incremental retry", file=sys.stderr)
-    if last.exists():
-        old = load(last)
+    if old:
         before = old["metrics"]
         if not before["failedTasks"] and not metrics["failedTasks"] and old["inputs"] and entry["inputs"]:
             delta = metrics["elapsedMs"] - before["elapsedMs"]
@@ -877,9 +966,7 @@ def android(state, args):
                 growth = metrics["executed"] - before["executed"]
                 print("[release] executed task delta", growth, "up-to-date delta",
                       metrics["upToDate"] - before["upToDate"], file=sys.stderr)
-                if growth >= 30 and metrics["executed"] >= 2 * before["executed"]:
-                    print("[release] Check changed inputs, output retention and cache misses before retrying.",
-                          file=sys.stderr)
+            entry["comparison"] = compare_run(old, entry)
     put(state / (entry["id"] + ".json"), entry)
     put(last, entry)
     history(state, entry)
@@ -937,7 +1024,11 @@ def main():
             sub.add_argument("--also", nargs=3, action="append", default=[], metavar=("FILE", "SHA256", "EVIDENCE"))
         if name != "resume":
             sub.add_argument("evidence")
-    commands.add_parser("upload").add_argument("ipa")
+    for name in ("upload", "check-upload"):
+        upload = commands.add_parser(name)
+        upload.add_argument("ipa")
+        if name == "upload":
+            upload.add_argument("--expected-sha256")
     commands.add_parser("status")
     commands.add_parser("workflow")
     args = p.parse_args()
@@ -958,22 +1049,34 @@ def main():
         android(state, args)
     elif args.action in ("record", "resume"):
         verified(state, args)
-    elif args.action == "upload":
+    elif args.action in ("upload", "check-upload"):
         path = Path(args.ipa).resolve(strict=True)
         key = ipa_id(path)
         record = state / ("upload-" + key + ".json")
         if record.exists():
             duplicate(record, "upload")
+        if args.action == "check-upload":
+            return
         # A competing request can still win while hashing. Keep exclusive creation.
-        reserve(state, "upload", key, dict(sha256=file_hash(path)))
+        fingerprint = file_hash(path)
+        if args.expected_sha256 is not None:
+            require(fingerprint == args.expected_sha256.lower(), "IPA differs from verification record")
+        reserve(state, "upload", key, dict(sha256=fingerprint))
+        print("[release] Track the submission ID separately. Wait for Apple registration before version updates.",
+              file=sys.stderr)
     elif args.action == "resolve":
         resolve(state, args)
     elif args.action == "status":
         for f in sorted(state.glob("*.json")):
             if f.name.startswith(("cloud-", "upload-", "previous-")):
                 row = load(f)
-                print(f.name, row.get("ref", row.get("id")), row.get("status", "inspect verification"),
+                status = row.get("status", "inspect verification")
+                if status == "uncertain" and row.get("processingAt"):
+                    status = "processing (observed); check Apple, do not retry"
+                print(f.name, row.get("ref", row.get("id")), status,
                       row.get("profile", ""), row.get("evidence", ""))
+                if row.get("comparison"):
+                    print(row["comparison"])
     else:
         profile = token(args.profile)
         if args.action == "precheck":

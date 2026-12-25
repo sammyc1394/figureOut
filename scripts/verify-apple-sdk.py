@@ -324,6 +324,8 @@ def main():
     ipa = Path(args.target).resolve(strict=True)
     if not ipa.is_file() or ipa.suffix.lower() != ".ipa" or not re.fullmatch(r"[\w.-]+", args.profile):
         parser.error("expected an existing IPA and EAS submit profile")
+    ledger = [sys.executable, "-B", str(ROOT / "scripts/release_flow.py")]
+    subprocess.run([*ledger, "check-upload", str(ipa)], cwd=ROOT, check=True)
     if gate("artifact", ipa):
         return 1
     # Use the selected, installed CLI. Never submit by latest build or change credentials.
@@ -332,11 +334,13 @@ def main():
         parser.error("EAS CLI unavailable")
     if os.name == "nt" and re.search(r'[%!^&|<>"]', str(ipa)):
         parser.error("unsupported Windows IPA path for EAS command")
-    subprocess.run([sys.executable, "-B", str(ROOT / "scripts/release_flow.py"), "upload", str(ipa)],
-                   cwd=ROOT, check=True)
-    return subprocess.call([cli, "submit", "--platform", "ios", "--profile", args.profile,
-                            "--path", str(ipa), "--non-interactive", "--no-auto-testflight-setup"],
-                           cwd=ROOT)
+    subprocess.run([*ledger, "upload", str(ipa)], cwd=ROOT, check=True)
+    result = subprocess.call([cli, "submit", "--platform", "ios", "--profile", args.profile,
+                              "--path", str(ipa), "--non-interactive", "--no-auto-testflight-setup",
+                              "--no-wait"], cwd=ROOT)
+    if result == 0:
+        print("[TestFlight] Submission dispatched only. Track the EAS ID and exact Apple build; registration is pending.")
+    return result
 
 
 if __name__ == "__main__":
