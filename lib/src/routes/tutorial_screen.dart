@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,6 +7,7 @@ import 'package:figureout/main.dart' show cachedStages;
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/config/theme_mode_scope.dart';
 import 'package:figureout/src/routes/tutorial_demos.dart';
+import 'package:figureout/src/services/achievement_service.dart';
 import '../../word_text.dart';
 
 const _accent = Color(0xFFED613D);
@@ -131,6 +134,7 @@ class _DemoPagerState extends State<_DemoPager> {
     _resetHints();
     // End of the last tab: go play stage 1.
     if (onLast && widget.isLastTab) {
+      unawaited(AchievementService.completeTutorial());
       if (cachedStages.isEmpty) return;
       context.go('/stages', extra: cachedStages);
       return;

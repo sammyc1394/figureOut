@@ -10,7 +10,6 @@ import 'package:figureout/src/routes/paused_screen.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/services/analytics_service.dart';
@@ -123,28 +122,8 @@ class _MainGameScreenState extends State<MainGameScreen>
   }
 
   Future<void> _decreaseHeartOnStart() async {
-    final prefs = await SharedPreferences.getInstance();
-    int currentHearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts)
-        .clamp(0, maxHearts);
-
-    if (currentHearts > 0) {
-      currentHearts -= 1;
-      await prefs.setInt(HeartService.heartsKey, currentHearts);
-
-      // 하트 타이머가 없으면 시작
-      if (currentHearts < maxHearts) {
-        final nextHeartTime = prefs.getInt(HeartService.nextHeartKey);
-        if (nextHeartTime == null) {
-          await prefs.setInt(
-            HeartService.nextHeartKey,
-            DateTime.now().millisecondsSinceEpoch +
-                heartRefillIntervalSec * 1000,
-          );
-        }
-      }
-    }
-
-    setState(() => _initialized = true);
+    await HeartService.consumeHeart();
+    if (mounted) setState(() => _initialized = true);
   }
 
   @override
@@ -211,6 +190,7 @@ class _MainGameScreenState extends State<MainGameScreen>
                       starCount: g.currentAftermathStars,
                       stgIndex: g.currentAftermathStgIndex,
                       msnIndex: g.currentAftermathMsnIndex,
+                      isBoss: g.currentAftermathIsBoss,
                       onContinue: () => _continueAfterAd(g),
                       onRetry: g.handleAftermathRetry,
                       onPlay: g.handleAftermathPlay,

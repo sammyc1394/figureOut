@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:figureout/src/components/user_removable.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
+import 'package:figureout/src/components/shape_order_badge.dart';
 import 'package:figureout/src/config/config.dart';
 import 'dart:math' as math;
 
@@ -29,6 +30,7 @@ class HexagonShape extends PositionComponent
   double dragScale = 1.0;
 
   int energy = 0;
+  ShapeOrderBadge? _orderBadge;
   TextComponent? _hpTextComponent;
 
   final bool isDark;
@@ -37,7 +39,6 @@ class HexagonShape extends PositionComponent
   final double? attackTime;
   final VoidCallback? onExplode;
   final int? order;
-  final BlendMode blendMode;
 
   bool _attackDone = false;
   bool _penaltyFired = false;
@@ -48,6 +49,8 @@ class HexagonShape extends PositionComponent
 
   final Paint _attackPaint = Paint()
     ..style = PaintingStyle.stroke
+    ..strokeWidth = shapeTimerWidth
+    ..strokeJoin = StrokeJoin.round
     ..color = const Color(0xFF398A63);
 
   final Color dangerColor = const Color(0xFFEE0505);
@@ -73,10 +76,9 @@ class HexagonShape extends PositionComponent
   }
 
   double _finalScale = 1.0;
-  double _opacity = 1.0;
 
   static const double _hexAngleOffset = 0.0;
-  static const double extraDisappearScale = 1.25;
+  static const double extraDisappearScale = 1.15;
 
   // ============================
   // BLINKING
@@ -88,10 +90,10 @@ class HexagonShape extends PositionComponent
   @override
   void setBlinkAlpha(double alpha) {
     _blinkAlpha = alpha.clamp(0.0, 1.0);
-
+    _orderBadge?.setAlpha(_blinkAlpha);
     _hpTextComponent?.textRenderer = TextPaint(
       style: shapeNumberStyle.copyWith(
-        color: Colors.black.withValues(alpha: _blinkAlpha),
+        color: const Color(bgColor).withValues(alpha: _blinkAlpha),
       ),
     );
   }
@@ -105,7 +107,6 @@ class HexagonShape extends PositionComponent
     this.onExplode,
     Vector2? customSize,
     this.order,
-    this.blendMode = BlendMode.srcOver,
   }) : super(
          position: position,
          size: customSize ?? Vector2.all(100),
@@ -118,11 +119,20 @@ class HexagonShape extends PositionComponent
     await super.onLoad();
 
     _sprite = await Sprite.load('shapes/Hexagon_3x.png', images: _images);
+    if (!isDark && order != null) {
+      final badge = ShapeOrderBadge(
+        order!,
+        const Color(0xFF398A63),
+        const Offset(0.25, 0.04),
+      )..setAlpha(_blinkAlpha);
+      _orderBadge = badge;
+      add(badge);
+    }
     _rebuildGeometry();
 
     _currentHp = energy;
 
-    if (!isDark && energy >= 1) {
+    if (!isDark && order == null && energy >= 1) {
       _hpTextComponent = TextComponent(
         text: energy.toString(),
         anchor: Anchor.center,
@@ -151,42 +161,27 @@ class HexagonShape extends PositionComponent
 
   // Values derived from size; cached instead of recomputed every frame.
   void _rebuildGeometry() {
+    _orderBadge?.layoutFor(size);
     _outlinePath = _buildHexagonPath(size.toSize());
     _outlineLength = _outlinePath.computeMetrics().fold(
       0.0,
       (s, m) => s + m.length,
     );
-    _attackPaint.strokeWidth = size.x * 0.06;
     _hpTextComponent?.position = size / 2;
   }
 
   Path _buildHexagonPath(Size s) {
-    final center = Offset(s.width / 2, s.height / 2);
-
-    final inset = -(s.width * 0.02);
-
-    final radius = (s.width / 2) - inset;
-
-    final path = Path();
-
-    for (int i = 0; i < 6; i++) {
-      final angle = (math.pi / 3) * i + _hexAngleOffset;
-
-      final p = Offset(
-        center.dx + radius * math.cos(angle),
-        center.dy + radius * math.sin(angle),
-      );
-
-      if (i == 0) {
-        path.moveTo(p.dx, p.dy);
-      } else {
-        path.lineTo(p.dx, p.dy);
-      }
-    }
-
-    path.close();
-
-    return path;
+    final w = s.width;
+    final h = s.height;
+    return Path()
+      ..moveTo(w / 2, 0)
+      ..lineTo(w * 0.25, 0)
+      ..lineTo(0, h / 2)
+      ..lineTo(w * 0.25, h)
+      ..lineTo(w * 0.75, h)
+      ..lineTo(w, h / 2)
+      ..lineTo(w * 0.75, 0)
+      ..close();
   }
 
   @override
@@ -290,15 +285,6 @@ class HexagonShape extends PositionComponent
     if (!waitingForInitialMovement && (attackTime ?? 0) > 0 && !_attackDone) {
       attackElapsed += dt;
 
-      final ratio = ((attackTime! - attackElapsed) / attackTime!).clamp(
-        0.0,
-        1.0,
-      );
-
-      final isDanger = ratio <= 0.2;
-
-      _attackPaint.color = isDanger ? dangerColor : baseColor;
-
       if (attackElapsed >= attackTime!) {
         _attackDone = true;
 
@@ -365,14 +351,10 @@ class HexagonShape extends PositionComponent
 
       final t = _disappearT.clamp(0.0, 1.0);
 
-      final extraT = (t / 0.25).clamp(0.0, 1.0);
-
-      final extraScale =
-          Curves.easeOut.transform(extraT) * (extraDisappearScale - 1.0);
+      // Keep the stretched shape solid until the six strokes replace it.
+      final extraScale = t * (extraDisappearScale - 1.0);
 
       scale = Vector2.all(_finalScale * (1.0 + extraScale));
-
-      _opacity = 1.0 - Curves.easeIn.transform(t);
 
       if (_disappearT >= 1.0) {
         // 일반 제거: 육각형 꼭짓점 방향으로 6갈래 파티클 버스트
@@ -421,17 +403,15 @@ class HexagonShape extends PositionComponent
     return count.isOdd;
   }
 
-  static const double _borderHalo = 0.05;
-
   @override
   void render(Canvas canvas) {
-    final alpha = (_blinkAlpha * _opacity).clamp(0.0, 1.0);
+    final alpha = _blinkAlpha;
 
     if ((attackTime ?? 0) <= 0 || _attackDone) {
       _sprite.render(
         canvas,
-        position: Vector2(-size.x * _borderHalo / 2, -size.y * _borderHalo / 2),
-        size: size * (1 + _borderHalo),
+        position: Vector2.all(-shapeOutlineWidth),
+        size: size + Vector2.all(2 * shapeOutlineWidth),
         overridePaint: Paint()
           ..colorFilter = ColorFilter.mode(
             Color.fromARGB((alpha * 255).round(), 0xE4, 0xE0, 0xD3),
@@ -445,7 +425,6 @@ class HexagonShape extends PositionComponent
       size: size,
       overridePaint: isDark
           ? (Paint()
-              ..blendMode = blendMode
               ..colorFilter = ColorFilter.matrix([
                 0.33,
                 0.33,
@@ -469,7 +448,6 @@ class HexagonShape extends PositionComponent
                 0,
               ]))
           : (Paint()
-              ..blendMode = blendMode
               ..colorFilter = ColorFilter.mode(
                 Color.fromARGB((alpha * 255).round(), 255, 255, 255),
                 BlendMode.modulate,
@@ -485,6 +463,9 @@ class HexagonShape extends PositionComponent
       );
 
       final drawLen = _outlineLength * ratio;
+      _attackPaint.color = (ratio <= 0.2 ? dangerColor : baseColor).withValues(
+        alpha: alpha,
+      );
 
       final partial = ShapePathUtils.extractPartial(_outlinePath, drawLen);
 

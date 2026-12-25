@@ -28,6 +28,8 @@ import 'package:figureout/src/routes/stage_select.dart';
 import 'package:figureout/src/routes/endless_game_screen.dart';
 import 'package:figureout/src/routes/credits_screen.dart';
 import 'package:figureout/src/routes/open_source_info_screen.dart';
+import 'package:figureout/src/services/achievement_service.dart';
+import 'package:figureout/src/routes/achievements_screen.dart';
 import 'package:figureout/src/routes/settings_screen.dart';
 import 'package:figureout/src/routes/sunny_games_screen.dart';
 import 'package:figureout/src/routes/user_data_screen.dart';
@@ -129,6 +131,13 @@ void main() async {
     debugPrint(e.toString());
   }
 
+  // 조작 안내의 변경된 영어 문구는 시트의 기존 문구보다 우선한다.
+  for (final key in const ['howto_trap', 'howto_hold', 'howto_tap_to_play']) {
+    translations[key] = {
+      ...translations[key]!,
+      'en': translationData[key]!['en']!,
+    };
+  }
   cachedTranslations = translations;
   i18n = LocalizationService(locale, translations);
 
@@ -214,6 +223,14 @@ class _FigureoutAppState extends State<_FigureoutApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _router = _buildRouter();
+    unawaited(AchievementService.recordVisit());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(AchievementService.recordVisit());
+    }
   }
 
   @override
@@ -254,6 +271,10 @@ class _FigureoutAppState extends State<_FigureoutApp>
       observers: [routeObserver],
       routes: [
         GoRoute(path: '/', builder: (context, state) => const MainMenuScreen()),
+        GoRoute(
+          path: '/achievements',
+          builder: (context, state) => const AchievementsScreen(),
+        ),
         GoRoute(
           path: '/settings',
           builder: (context, state) => const SettingsScreen(),

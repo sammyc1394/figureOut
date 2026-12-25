@@ -28,10 +28,15 @@ const minimumUiFontSize = 16.0;
 
 // Game Font
 String appFontFamily = 'Gaegu';
+const shapeOutlineWidth = 2.0;
+const shapeTimerWidth = 6.5;
+const pentagonColor = Color(0xFFF6B4B9);
 const shapeNumberStyle = TextStyle(
-  fontSize: 20,
+  fontFamily: 'GaeguHeader',
+  fontSize: 27,
+  height: 1,
   fontWeight: FontWeight.w700,
-  color: appInkColor,
+  color: Color(bgColor),
 );
 
 const bgColor = 0xFFE4E0D3;
@@ -107,5 +112,7 @@ const String userDataPlayTimeSecondsPrefsKey = 'user_data_play_time_seconds';
 Map<String, Map<String, String>> cachedTranslations = {};
 
 const int maxHearts = 5;
-// 테스트: 30초, 실서비스: 1800 (30분)
-const int heartRefillIntervalSec = 5;
+// 로컬 테스트 APK에서만 충전 주기를 단축한다.
+const int heartRefillIntervalSec = bool.fromEnvironment('FIGUREOUT_QA_APK')
+    ? 30
+    : 30 * 60;

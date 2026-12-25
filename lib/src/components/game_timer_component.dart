@@ -170,9 +170,12 @@ class GameTimerComponent extends PositionComponent {
     final ratio = totalTime > 0
         ? (currentTime / totalTime).clamp(0.0, 1.0)
         : 0.0;
-    final fillColor = _flashPenaltyRemaining > 0
-        ? const Color(0xFFED613D)
-        : const Color(0xFF78B263);
+    final fillColor = switch (ratio) {
+      _ when _flashPenaltyRemaining > 0 => const Color(0xFFED613D),
+      <= 0.2 => const Color(0xFFED613D),
+      <= 0.6 => const Color(0xFFF0C400),
+      _ => const Color(0xFF78B263),
+    };
 
     if (ratio > 0) {
       canvas.save();

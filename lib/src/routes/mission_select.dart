@@ -127,11 +127,7 @@ class _MissionSelectScreenState extends State<MissionSelectScreen> {
     _isNavigating = true;
     late final Future<Object?> route;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final hearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(
-        0,
-        maxHearts,
-      );
+      final hearts = (await HeartService.refresh()).count;
       if (!mounted) return;
       if (hearts == 0) {
         _showNoHearts();
@@ -505,7 +501,7 @@ class _MiniGameButton extends StatelessWidget {
 }
 
 /// Three hand-drawn stars laid out as in the Figma design (center star larger,
-/// side stars rotated). [filled] picks the gold or the blue set.
+/// side stars rotated). Both states use gold, with outlines for uncleared missions.
 class _MissionStars extends StatelessWidget {
   final bool filled;
 
@@ -515,7 +511,8 @@ class _MissionStars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = filled ? 'gold' : 'blue';
+    // The outline assets retain their original filenames.
+    final variant = filled ? 'gold' : 'blue';
 
     return SizedBox(
       width: 80,
@@ -534,20 +531,20 @@ class _MissionStars extends StatelessWidget {
                 top: 9.125,
                 child: Transform.rotate(
                   angle: -8.8 * math.pi / 180,
-                  child: SvgPicture.asset('${_dir}Star_${color}_left.svg'),
+                  child: SvgPicture.asset('${_dir}Star_${variant}_left.svg'),
                 ),
               ),
               Positioned(
                 left: 24.73,
                 top: 0.36,
-                child: SvgPicture.asset('${_dir}Star_${color}_center.svg'),
+                child: SvgPicture.asset('${_dir}Star_${variant}_center.svg'),
               ),
               Positioned(
                 left: 52.91,
                 top: 7.345,
                 child: Transform.rotate(
                   angle: 29.93 * math.pi / 180,
-                  child: SvgPicture.asset('${_dir}Star_${color}_right.svg'),
+                  child: SvgPicture.asset('${_dir}Star_${variant}_right.svg'),
                 ),
               ),
             ],

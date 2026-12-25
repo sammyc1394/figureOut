@@ -5,11 +5,11 @@ import 'package:flutter/material.dart' show Curves;
 import '../services/audio_manager.dart';
 
 class EncircleSliceEffect extends PositionComponent {
-  final Path basePath;
+  final Sprite sprite;
   final Color color;
 
-  static const double _totalDuration = 0.70; // ~1.5x longer so fragments linger
-  static const double _t1 = 0.67; // Phase 1 ends at ~67% (~313ms)
+  static const double _totalDuration = 0.70;
+  static const double _t1 = 0.5;
 
   // Pill flight directions (180° flip from previous):
   //   -pi/2   → UP          (fragment 1, vertical pill)
@@ -24,22 +24,16 @@ class EncircleSliceEffect extends PositionComponent {
   late final double _cx, _cy, _shapeR;
 
   EncircleSliceEffect({
-    required this.basePath,
+    required this.sprite,
     required this.color,
     required Vector2 position,
     required Vector2 size,
-    Offset? pivot,
+    required Offset pivot,
     double initialAngle = 0.0,
   }) : _initialAngle = initialAngle,
        super(size: size) {
-    if (pivot != null) {
-      _cx = pivot.dx;
-      _cy = pivot.dy;
-    } else {
-      final b = basePath.getBounds();
-      _cx = (b.left + b.right) / 2;
-      _cy = (b.top + b.bottom) / 2;
-    }
+    _cx = pivot.dx;
+    _cy = pivot.dy;
     _shapeR = (size.x + size.y) / 4;
     this.position = Vector2(position.x - _cx, position.y - _cy);
   }
@@ -56,7 +50,7 @@ class EncircleSliceEffect extends PositionComponent {
     final effectSize = size.clone();
     return () =>
         EncircleSliceEffect(
-            basePath: basePath,
+            sprite: sprite,
             color: color,
             position: at.clone(),
             size: effectSize.clone(),
@@ -83,33 +77,32 @@ class EncircleSliceEffect extends PositionComponent {
       ..color = color;
 
     if (t <= _t1) {
-      // Phase 1: basePath rotates 90° (ease-out) + minimal scale reduction
-      final localT = (t / _t1).clamp(0.0, 1.0);
-      final progress = Curves.easeOut.transform(localT);
-      final angle = _initialAngle + (pi / 2) * progress;
-      final sc = lerpDouble(1.0, 0.85, progress)!;
+      // Triangle 0–4: a quarter turn per pose, shrinking to the tiny tip.
+      final progress = t / _t1;
+      final angle = _initialAngle + 2 * pi * progress;
+      final sc = lerpDouble(1.0, 0.17, progress)!;
 
       canvas.save();
       canvas.translate(_cx, _cy);
       canvas.rotate(angle);
       canvas.scale(sc, sc);
       canvas.translate(-_cx, -_cy);
-      canvas.drawPath(basePath, paint);
+      sprite.render(canvas, size: size);
       canvas.restore();
     } else {
       // Phase 2: 3 short dash fragments fly outward from a tight, clearly-
       // separated cluster (reference: Triangle 5→8). Start as short dots with
       // visible gaps between them; length AND spread grow together to a peak;
       // past the peak, only the length shrinks back to its starting size
-      // (spread keeps drifting outward, never retreats) and only then fades.
+      // while the spread holds steady, and only then fades.
       final localT = ((t - _t1) / (1.0 - _t1)).clamp(0.0, 1.0);
 
       const double growEnd = 0.55; // growth phase ends here, then shrink begins
 
       // Fixed thickness (short axis) — kept thin so the fragment always reads
       // as a dash, never a fat blob.
-      final pillHalfH = _shapeR * 0.07;
-      final pillHalfWMax = _shapeR * 0.45;
+      final pillHalfH = _shapeR * 0.055;
+      final pillHalfWMax = _shapeR * 0.20;
 
       // Start/end half-length is derived from pillHalfH (not a magic fraction
       // of pillHalfWMax) so the fragment always starts as a near-round blob:
@@ -134,12 +127,9 @@ class EncircleSliceEffect extends PositionComponent {
       }
       final pillHalfW = pillHalfWMax * lengthFactor;
 
-      // Position: spread grows monotonically for the whole phase (never
-      // retreats back toward center, even while the length shrinks again).
-      // Min spread is well beyond the fragment's own size so the 3 fragments
-      // start clearly separated instead of overlapping at the center.
-      final spreadP = Curves.easeOut.transform(localT);
-      final spread = _shapeR * lerpDouble(0.44, 1.07, spreadP)!;
+      // Keep the tips separated as they leave the center.
+      final spreadP = (localT / growEnd).clamp(0.0, 1.0);
+      final spread = _shapeR * lerpDouble(0.20, 0.61, spreadP)!;
 
       // Opacity: holds full while growing/shrinking, only fades right at the
       // very end once the length is back down near its starting size.
@@ -151,8 +141,7 @@ class EncircleSliceEffect extends PositionComponent {
         opacity = 1.0 - Curves.easeIn.transform(fadeT);
       }
 
-      // ignore: deprecated_member_use
-      paint.color = color.withOpacity(opacity);
+      paint.color = color.withValues(alpha: opacity);
 
       final pillRRect = RRect.fromRectAndRadius(
         Rect.fromCenter(

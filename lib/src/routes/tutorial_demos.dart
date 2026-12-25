@@ -226,6 +226,8 @@ Widget _shape(
     width: w,
     height: h,
     fit: BoxFit.fill,
+    color: kind == _Kind.pentagon && !dark ? pentagonColor : null,
+    colorBlendMode: BlendMode.srcIn,
   );
   if (dark) {
     img = ColorFiltered(

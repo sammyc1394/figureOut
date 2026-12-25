@@ -21,6 +21,9 @@ Use Node, Git and Python 3.9+ on the build host.
 - Windows release builds use PowerShell with one requested target.
   `pwsh -File scripts/build-android.ps1 -Target apk` or
   `pwsh -File scripts/build-android.ps1 -Target appbundle`.
+  Use `pwsh -File scripts/build-android.ps1 -Target apk -LocalQaApk` for the local test
+  APK with a 30-second heart refill. Regular APK, AAB and iOS builds refill
+  one heart every 30 minutes.
   The wrapper locks preparation, checks prerequisites and the no-Shop
   declaration, then connects the shared optimizer before invoking Flutter.
   The Gradle hook and missing cache/worker defaults are installed in the local
@@ -97,13 +100,14 @@ around small triangles, short swipes, and contact with another shape.
 - Mission select
 - Game play
 - Pause screen
-- Mission clear popup
-- Mission failed popup
+- Mission clear and failure overlays
+- Achievements (star icon on the stage selection screen)
 - Endless mode and leaderboard
 - Settings, including audio, language, and animated gesture tutorials
 
-Stage selection shows locked stages in gray and refreshes their lock state
-when the player returns. Stage 7 is always selectable and uses its rocket
+Stage locking defaults to off. When enabled, locked stages appear in gray
+with a padlock. The screen refreshes their status when the player returns.
+Stage 7 is always selectable and uses its rocket
 artwork. An early Stage 7 clear leaves the prior unlock progress intact.
 Stage 1 has one-time introductions to forbidden shapes, ordered shapes, and
 the mission timer.
@@ -113,6 +117,27 @@ list. If it is empty, the app returns to the main menu. The mission route
 can restore the selected stage from the web URL and loaded stage data.
 Opening a mission or game route without valid stage data returns to stage
 selection or the main menu.
+
+## Hearts and achievements
+
+Hearts refill one at a time up to five. The normal interval is 30 minutes.
+The Android wrapper sets `FIGUREOUT_QA_APK=true` for `-LocalQaApk` only,
+which shortens the interval to 30 seconds. The header shows a countdown
+below five hearts, `FULL` at five, and the surplus above five (e.g. `7 FULL+2`).
+Spending hearts reduces the surplus first.
+
+The star opens seven achievements. Tap an earned reward to claim it once.
+Each reward adds one heart, except the 30-day reward, which adds two.
+
+- Complete the last demo of the final tab in Settings → Tutorial.
+- Visit on 2, 3, 5, 7, 14 and 30 distinct local calendar days. Launching
+  and resuming the app on the same day count as one visit. Days need
+  not be consecutive.
+
+Progress, completion dates and claims are stored locally. Visits before
+tracking began are not reconstructed. The balance and claimed IDs share a
+single saved record that reads the previous balance and refill deadline
+on first use.
 
 ## Gameplay Rules
 
@@ -142,8 +167,8 @@ restarts the mission. The rewind uses active gameplay time.
 For shapes launched with `P`, slice and enclosure checks use the shape's
 position at each drag sample. Circle taps also allow a small amount of
 movement from the previous frame. A pentagon pauses its trajectory when
-pressed and resumes it when released. Shape health and order numbers use
-bold digits, with white health digits inside blue rectangles.
+pressed and resumes it when released. Health counts appear inside the shapes.
+Ordered shapes show their sequence number in a badge near the upper left.
 
 Multiple matching shapes can be attacked at the same time when the gesture
 supports it. Touching a visible forbidden shape (`-1`) ends the run immediately.
@@ -325,37 +350,47 @@ Disappear(3)
 - Preserve smooth frame pacing and avoid unnecessary memory churn.
 - The start title uses Gaegu Light from a bundled title-only subset. The title,
   decorative shapes, and line artwork render at 105% of their reference size.
-  Body text uses Regular. Health and order digits, 16-unit popup text, and
-  existing Settings-family headers use Bold. The Gaegu license is included in
+  Body text uses Regular. The heart badge and shape numbers use the bundled
+  GaeguHeader Bold subset. The Gaegu license is included in
   `assets/fonts/Gaegu-OFL.txt`.
 - Stage selection scales the header, artwork, stage name, and page indicators
-  from the Figma layout. The stage name sits above the artwork, and each
-  indicator selects its corresponding stage.
+  from the Figma layout. The stage name sits below the artwork. Each loaded
+  stage has one selectable dot, with a filled dot for the current stage.
+  The seven artwork pairs repeat for later stages. Adjacent previews use
+  half scale and 30% opacity. The header has a heart counter, a podium
+  icon reserved for the leaderboard, the achievements star and settings.
 - Mission selection uses a three-column grid with Figma's hand-drawn dividers.
-  Red cells mark boss missions and stars show completion. The grid lists the
-  missions available in the configured sheet. The bottom-right Mini game button
-  opens Endless mode. Pause, result, and no-hearts panels have a 20-unit corner
-  radius.
-- Mission result popups use a parchment panel, shared blue ribbon, and blue
-  action pill buttons. Failure explanations wrap and the AD badge grows to
-  fit its label. The panel expands for longer translations and scrolls when
-  the available height is too small.
-- The mission-start tutorial displays the five artist-supplied gesture images
-  and a session-only “Don't show again” checkbox. The animated demos use
+  Red cells mark boss missions. Filled and outlined gold stars show progress.
+  The grid lists the missions available in the configured sheet. The
+  bottom-right Mini game button opens Endless mode.
+- Mission clears use a light background with a blue ribbon and action button
+  for regular missions and orange for bosses. Pause and failure screens dim
+  and blur the game. All three share exit, primary action and retry controls.
+- The mission-start tutorial pairs the five gesture images with Tap, Encircle,
+  Slice, Press & Hold and Stretch. The English start prompt is “Touch anywhere
+  to play!” The “Don't show again” checkbox applies to the current session.
+  The animated demos use
   `assets/menu/common/tutorial_hand.svg`.
-- The gameplay timer uses a thin green bar and briefly flashes red for a time
-  penalty. The top-right counter shows the remaining shape types and counts.
+- The timer bar starts green, turns yellow at 60% remaining and orange-red at
+  20% remaining. A time penalty briefly overrides the color with orange-red.
+  The top-right counter shows the remaining shape types and counts.
   Stage missions show the mission ID above the center of the bar, such as
   `S1-M1`.
 - Triangle sizing follows the artwork's aspect ratio. Rectangle artwork keeps
   the corners proportional when stretched to match the authored dimensions.
+- The five existing shapes retain their gameplay sizes. Timed attacks use
+  a darker stroke along the contour. On removal, circles burst into radial
+  strokes, triangles spin and shrink before bursting, stretched hexagons
+  expand briefly, and held pentagons shake before bursting. Rectangles
+  retain their slice animation.
 
 ## Development Notes
 
 - Keep gameplay values in constants instead of magic numbers.
 - Preserve existing game logic unless a bug fix requires changing it.
 - Use Google Sheet data as the source of truth for stage and mission behavior.
-- Gameplay shapes use PNG sprites and Canvas geometry; preserve referenced UI/menu SVG assets.
+- Gameplay shapes use PNG sprites and Canvas geometry. Preserve referenced
+  UI and menu SVG assets, including names assembled at runtime.
 - Do not delete unused code without explicit approval.
 
 ## Gameplay code layout
@@ -403,9 +438,11 @@ WebP, with source PNGs archived under `assets/source/`. See the
 [asset conventions](docs/architecture-and-conventions.md#2-에셋-구조) for paths
 and size comparisons.
 
-The asset cleanup also removes retired BGM samples, an unused
-slice sound, and a duplicate result ribbon SVG. Gameplay cleanup removes unused
-helpers and overlap calculations whose result was never read.
+The stage label and dots are drawn in Flutter. Pause and mission results
+share `routes/result_actions.dart`. The old stage label outline, both carousel
+icons, pause box and result card are no longer bundled. The header no longer
+exposes an unused stage-lock callback, and shapes use the default paint
+blend mode without a constructor override.
 
 ## Agent Execution Rules
 

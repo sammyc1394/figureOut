@@ -91,6 +91,10 @@ flutter:
       fonts:
         - asset: assets/fonts/Gaegu-Title.ttf
           weight: 300
+    - family: GaeguHeader
+      fonts:
+        - asset: assets/fonts/Gaegu-Header.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

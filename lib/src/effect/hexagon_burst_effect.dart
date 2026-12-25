@@ -9,10 +9,15 @@ class HexagonBurstEffect extends PositionComponent {
   final double radius;
   final Color color;
 
-  static const int _segmentCount = 6;
-  // Aligns each fragment with a hexagon vertex direction (matches
-  // HexagonShape._buildHexagonPath's i * 60 degree layout, no offset).
-  static const double _angleOffset = 0.0;
+  // Two horizontal and four diagonal strokes in Hexagon 4–8.
+  static const _directions = [
+    0.0,
+    pi / 4,
+    3 * pi / 4,
+    pi,
+    5 * pi / 4,
+    7 * pi / 4,
+  ];
 
   static const double _totalDuration = 0.35;
   static const double _growEnd =
@@ -52,14 +57,11 @@ class HexagonBurstEffect extends PositionComponent {
 
     final t = (_elapsed / _totalDuration).clamp(0.0, 1.0);
 
-    final pillHalfH = radius * 0.035;
-    final pillHalfLMax = radius * 0.24;
+    final pillHalfH = radius * 0.025;
+    final pillHalfLMax = radius * 0.14;
 
-    // Short, near-round "bean" at spawn and right before the pop — note the
-    // round stroke caps already add pillHalfH of visible length past each
-    // path endpoint, so this only needs to be a small fraction of pillHalfH
-    // to read as short (reference: short frame vs. the elongated max frame).
-    final startHalfLen = pillHalfH * 0.3;
+    // The first and last visible strokes are short but still elongated.
+    final startHalfLen = radius * 0.045;
 
     // Shared growth curve: spread and length both start growing at t=0 and
     // both reach their peak at the exact same moment (_growEnd), since they
@@ -86,7 +88,7 @@ class HexagonBurstEffect extends PositionComponent {
     // (same growP curve, so it starts and peaks at the same moments), then
     // holds at its max — growP naturally stays at 1.0 past _growEnd — while
     // only the length shrinks back down and opacity fades.
-    final spread = radius * lerpDouble(0.44, 1.07, growP)!;
+    final spread = radius * lerpDouble(0.28, 0.70, growP)!;
 
     // Opacity holds full almost the whole time, then fades hard right at
     // the very end so the dashes visibly pop away (reference frame 8→9).
@@ -108,8 +110,7 @@ class HexagonBurstEffect extends PositionComponent {
 
     final dashPath = _buildDashPath(pillHalfL);
 
-    for (int i = 0; i < _segmentCount; i++) {
-      final angle = _angleOffset + (i / _segmentCount) * pi * 2;
+    for (final angle in _directions) {
       canvas.save();
       canvas.translate(cos(angle) * spread, sin(angle) * spread);
       canvas.rotate(angle);

@@ -27,7 +27,11 @@ try {
         $hook = if ($module[0].EndsWith('.kts')) { 'apply(from = rootProject.file("../scripts/android-optimizer.gradle"))' } else { 'apply from: rootProject.file("../scripts/android-optimizer.gradle")' }
         $lines = @(Get-Content -LiteralPath $module[0] | Where-Object { $_.Trim() -ceq $hook })
         if ($lines.Count -ne 1) { throw 'Review missing or duplicate Android optimizer hook.' }
-        & flutter build $Target --release
+        $flutterFlags = @()
+        if ($LocalQaApk -and $Target -eq 'apk') {
+            $flutterFlags += '--dart-define=FIGUREOUT_QA_APK=true'
+        }
+        & flutter build $Target --release @flutterFlags
         if ($LASTEXITCODE) { throw "Flutter build failed ($LASTEXITCODE)." }
     } finally {
         Stop-SunnyAndroidSession $session

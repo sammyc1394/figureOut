@@ -7,7 +7,6 @@ import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/services/ad_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../word_text.dart';
 
 class NoHeartsOverlay extends StatefulWidget {
@@ -51,29 +50,14 @@ class _NoHeartsOverlayState extends State<NoHeartsOverlay> {
   }
 
   Future<void> _refresh() async {
-    final prefs = await SharedPreferences.getInstance();
-    final now = DateTime.now().millisecondsSinceEpoch;
-
-    final hearts = (prefs.getInt(HeartService.heartsKey) ?? maxHearts).clamp(
-      0,
-      maxHearts,
-    );
-    final nextHeartTime = prefs.getInt(HeartService.nextHeartKey);
-
-    int secondsUntilFull = 0;
-    if (hearts < maxHearts && nextHeartTime != null) {
-      final secondsUntilNext = ((nextHeartTime - now) / 1000).ceil().clamp(
-        0,
-        heartRefillIntervalSec,
-      );
-      // 다음 하트 이후에도 채워야 할 하트 수만큼 추가 대기 시간을 더한다.
-      final remainingHeartsAfterNext = maxHearts - hearts - 1;
-      secondsUntilFull =
-          secondsUntilNext + remainingHeartsAfterNext * heartRefillIntervalSec;
-    }
-
+    final state = await HeartService.refresh();
     if (!mounted) return;
-    setState(() => _secondsUntilFull = secondsUntilFull);
+    final missing = maxHearts - state.count;
+    setState(() {
+      _secondsUntilFull = missing <= 0
+          ? 0
+          : state.secondsUntilNext + (missing - 1) * heartRefillIntervalSec;
+    });
   }
 
   // 최대 대기 시간이 1시간을 넘길 수 있어(하트 5개 * 재충전 주기) mm:ss만 쓰면

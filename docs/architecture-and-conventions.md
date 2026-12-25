@@ -69,7 +69,7 @@ assets/
 ├── menu/
 │   ├── common/            # 공통 UI 아이콘/카드 (하트, 설정, 결과 팝업, 시작 화면 등)
 │   ├── mission/           # 미션 선택 화면 (격자선, 별, 미니게임 버튼)
-│   └── stage/             # 스테이지 선택 화면 (색상별 탭/카드, 스테이지 이미지)
+│   └── stage/             # 일반·잠금 스테이지 이미지
 └── (루트)                 # 위 폴더에 정리되지 않은 기존 UI 이미지와 텍스처
 ```
 
@@ -80,11 +80,13 @@ assets/
 | `audio/` | 재생되는 모든 사운드. BGM은 `bgm_*`, 효과음은 도형/동작 이름 접두사 | `bgm_main_1.mp3`, `pop_circle.mp3`, `pop_hexagon_loop.mp3` |
 | `fonts/` | 폰트 파일. `pubspec.yaml`의 `fonts:`에 family로 등록 | `Gaegu-Regular.ttf` |
 | `shapes/` | 게임 월드에 그려지는 도형 이미지 | `Circle_3x.png`, `Pentagon_3x.png` |
-| `menu/common/` | 여러 화면에서 함께 쓰는 UI 요소 | `Heart_full.svg`, `Result_card.svg`, `Pause_button_blue.svg` |
+| `menu/common/` | 여러 화면에서 함께 쓰는 UI 요소 | `Heart_full.svg`, `Result_exit.svg`, `Pause_button_blue.svg` |
 | `menu/mission/` | 미션 선택 화면 전용 | `grid_vertical_left.svg`, `Star_gold_left.svg`, `mini_game_label.svg` |
-| `menu/stage/` | 스테이지 선택 화면 전용 | `stage_1.webp`, `stage_name_outline.png` |
+| `menu/stage/` | 스테이지 선택 화면용 그래픽 | `stage_1.webp`, `stage_2_locked.webp` |
 | `source/` | 보관용 원본. `pubspec.yaml`에 등록하지 않는다. | `noise_texture.png`, `tutorial_hand.png` |
 | 루트 | 기존에 루트에 있던 UI 이미지, 텍스처. **새 에셋은 루트에 추가하지 않는다** | `HeartBox_outline.png` |
+
+스테이지 상단의 하트와 아이콘은 `menu/common/Main_*.svg`를 사용한다. 미션 별은 채워진 금색이 `Star_gold_*.svg`, 금색 윤곽선이 `Star_blue_*.svg`다. 파일명은 런타임에 조합한다. 하트와 도형 숫자는 `Gaegu-Header.ttf`를 `GaeguHeader`로 등록해 사용한다.
 
 ### 에셋 규칙
 
@@ -125,13 +127,15 @@ assets/
 ### 서비스 작성
 
 - 전역 단일 인스턴스가 필요한 서비스는 `Service.instance` 싱글톤으로 작성한다 (`LoggerService`, `AnalyticsService`).
-- 상태 없이 정적 메서드만 필요한 헬퍼는 `static` 메서드로 작성한다 (`HeartService`).
+- `AchievementService`는 앱 시작·복귀 시 기기 현지 날짜를 중복 없이 기록하고 설정 튜토리얼 마지막 시연에서 완료일을 저장한다. `/achievements`에서 방문일과 튜토리얼을 합친 7개 업적의 진행률과 수령 여부를 표시한다.
+- `HeartService`는 충전·소모·보상 처리를 직렬화한다. 기존 잔액과 충전 시각을 이어받고, 이후 변경 시 잔액·다음 충전 시각·수령한 업적 ID를 하나의 JSON 값으로 저장한다. 자연 충전과 광고 보상은 최대 5개까지 채우며 업적 보상은 5개를 초과할 수 있다.
 - `SharedPreferences` 키는 문자열 상수로 관리하고, 같은 키를 여러 곳에서 문자열 리터럴로 반복하지 않는다.
 
 ### 상수와 설정
 
 - 게임/UI에서 공통으로 쓰는 값은 `config/config.dart`에 둔다 (게임 크기, 색, 폰트, 하트 개수 등).
 - 번역 문자열은 `config/translation_data.dart`와 Google Sheet 번역을 통해 관리하며, 화면에 직접 문자열을 하드코딩하지 않는다.
+- `main.dart`에서 시트 병합 후 `howto_trap`, `howto_hold`, `howto_tap_to_play`의 영어 문구만 로컬 값을 우선한다. 원본 이미지와 번역 키의 Trap·Hold 명칭은 유지한다.
 - 비밀 값(API 키 등)은 코드에 넣지 않고 `assets/.env`에서 읽는다.
 
 ### 로그
@@ -155,6 +159,8 @@ assets/
 - 도형은 `components/`에 두고, 공통 동작은 mixin/추상 클래스(`OrderableShape`, `ResizableShape`, `UserRemovable`, `BlinkAlphaTarget`)로 분리한다.
 - 도형에 적용되는 이동/크기 변경 같은 명령은 `behaviors/`에서 `ShapeBehavior`를 구현한다.
 - 도형이 사라질 때의 연출은 `effect/`에 두고, 도형 클래스 안에 직접 그리기 코드를 늘리지 않는다.
+- 일반 도형의 체력은 중앙에 표시한다. 순서 도형의 `ShapeOrderBadge`는 크기가 바뀌면 도형별 왼쪽 위 기준점을 따라 이동한다. 도형 외곽선과 공격 타이머의 두께는 `config.dart`에서 관리한다.
+- `OneSecondGame`은 일시정지와 재개 시 육각형·오각형 파열 효과도 함께 멈추고 재개한다. 미션 결과 화면에는 시트의 보스 여부를 전달한다.
 
 ## 4. 커밋과 PR 규칙
 

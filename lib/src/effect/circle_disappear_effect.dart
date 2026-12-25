@@ -14,10 +14,6 @@ class CircleDisappearEffect extends PositionComponent {
   static const double _growEnd =
       0.5; // peak dash length reached here, then shrink
 
-  // Spread reaches its final radius within this absolute time (independent
-  // of _totalDuration), then holds there while length/opacity keep animating.
-  static const double _spreadDuration = 0.075;
-
   // How far the S-bend's control points swing off the straight axis,
   // as a fraction of the dash's own half-length.
   static const double _curveAmpRatio = 0.42;
@@ -90,12 +86,9 @@ class CircleDisappearEffect extends PositionComponent {
       pillHalfL = lerpDouble(pillHalfLMax, startHalfLen, p)!;
     }
 
-    // Spread (distance from center) snaps out fast — full radius reached
-    // within _spreadDuration (linear, not eased, so it doesn't front-load
-    // into the very first frame) — then holds there for the remainder of
-    // the effect while only opacity/length keep animating.
-    final spreadT = (_elapsed / _spreadDuration).clamp(0.0, 1.0);
-    final spread = radius * lerpDouble(0.46, 0.95, spreadT)!;
+    // Circle 1–3: spread and length peak together. The tips stay out in 4.
+    final spreadT = (t / _growEnd).clamp(0.0, 1.0);
+    final spread = radius * lerpDouble(0.44, 0.95, spreadT)!;
 
     // Opacity holds full almost the whole time, then fades hard right at
     // the very end so the dashes visibly pop away (reference frame 4→5).

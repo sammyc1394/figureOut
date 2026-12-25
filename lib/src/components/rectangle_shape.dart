@@ -5,6 +5,7 @@ import 'package:figureout/src/effect/falling_clipped_piece.dart';
 import 'package:figureout/src/components/user_removable.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
+import 'package:figureout/src/components/shape_order_badge.dart';
 import 'package:flame/cache.dart';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
@@ -23,14 +24,11 @@ class RectangleShape extends PositionComponent
 
   int count = 0;
 
-  late PositionComponent _orderBadge;
-
   @override
   double get blinkAlpha => _blinkAlpha;
   double _blinkAlpha = 1.0;
 
-  CircleComponent? _orderBadgeBg;
-  TextComponent? _orderBadgeText;
+  ShapeOrderBadge? _orderBadge;
   TextComponent? _hpTextComponent;
 
   bool isSliced = false;
@@ -47,7 +45,6 @@ class RectangleShape extends PositionComponent
   final VoidCallback? onExplode;
   @override
   final int? order;
-  final BlendMode blendMode;
 
   bool _attackDone = false;
   bool _penaltyFired = false;
@@ -59,8 +56,8 @@ class RectangleShape extends PositionComponent
 
   final Paint _attackPaint = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 6
-    ..strokeCap = StrokeCap.round
+    ..strokeWidth = shapeTimerWidth
+    ..strokeCap = StrokeCap.butt
     ..strokeJoin = StrokeJoin.round
     ..color = const Color(0xFF7CA6FF);
 
@@ -79,7 +76,6 @@ class RectangleShape extends PositionComponent
     this.order,
     this.onRemoved,
     this.onInteracted,
-    this.blendMode = BlendMode.srcOver,
     double angle = 0.0,
   }) : super(
          position: position,
@@ -91,27 +87,12 @@ class RectangleShape extends PositionComponent
   @override
   void setBlinkAlpha(double alpha) {
     _blinkAlpha = alpha.clamp(0.0, 1.0);
-
-    if (_orderBadgeBg != null) {
-      _orderBadgeBg!.paint.color = const Color(
-        0xFF4680FF,
-      ).withValues(alpha: _blinkAlpha);
-    }
-
-    if (_orderBadgeText != null) {
-      _orderBadgeText!.textRenderer = TextPaint(
-        style: shapeNumberStyle.copyWith(
-          fontSize: _badgeFontSize,
-          fontFamily: appFontFamily,
-          color: Colors.black.withValues(alpha: _blinkAlpha),
-        ),
-      );
-    }
+    _orderBadge?.setAlpha(_blinkAlpha);
 
     if (_hpTextComponent != null) {
       _hpTextComponent!.textRenderer = TextPaint(
         style: shapeNumberStyle.copyWith(
-          color: Colors.white.withValues(alpha: _blinkAlpha),
+          color: const Color(bgColor).withValues(alpha: _blinkAlpha),
         ),
       );
     }
@@ -122,19 +103,23 @@ class RectangleShape extends PositionComponent
     // z-order(priority)는 스폰 시 생성 순서 기반으로 설정된다. (크기 무관)
     await super.onLoad();
 
-    if (order != null) {
-      _addOrderBadge(order!);
+    if (!isDark && order != null) {
+      final badge = ShapeOrderBadge(
+        order!,
+        const Color(0xFF345983),
+        const Offset(0.02, 0.05),
+      )..setAlpha(_blinkAlpha);
+      _orderBadge = badge;
+      add(badge);
     }
 
-    if (!isDark && count >= 1) {
+    if (!isDark && order == null && count >= 1) {
       _hpTextComponent = TextComponent(
         text: count.toString(),
         anchor: Anchor.center,
         position: size / 2,
         priority: 999,
-        textRenderer: TextPaint(
-          style: shapeNumberStyle.copyWith(color: Colors.white),
-        ),
+        textRenderer: TextPaint(style: shapeNumberStyle),
       );
       add(_hpTextComponent!);
     }
@@ -154,27 +139,30 @@ class RectangleShape extends PositionComponent
 
   // Values derived from size; cached instead of recomputed every frame.
   void _rebuildGeometry() {
+    _orderBadge?.layoutFor(size);
     _outlinePath = _buildRectPath(size.toSize());
     _outlineLength = _outlinePath.computeMetrics().fold(
       0.0,
       (sum, m) => sum + m.length,
     );
     _hpTextComponent?.position = size / 2;
-    if (order != null) _layoutOrderBadge();
   }
 
   Path _buildRectPath(Size s) {
-    final inset = (_attackPaint.strokeWidth / 2) - 1.0;
-    final rect = Rect.fromLTWH(
-      inset,
-      inset,
-      s.width - inset * 2,
-      s.height - inset * 2,
-    );
-    final shortestSide = s.width < s.height ? s.width : s.height;
-    final radius = Radius.circular((shortestSide * 0.08).clamp(4.0, 8.0));
-
-    return Path()..addRRect(RRect.fromRectAndRadius(rect, radius));
+    final w = s.width;
+    final h = s.height;
+    final r = math.min(s.shortestSide * 0.1, 6.0);
+    return Path()
+      ..moveTo(w / 2, 0)
+      ..lineTo(r, 0)
+      ..quadraticBezierTo(0, 0, 0, r)
+      ..lineTo(0, h - r)
+      ..quadraticBezierTo(0, h, r, h)
+      ..lineTo(w - r, h)
+      ..quadraticBezierTo(w, h, w, h - r)
+      ..lineTo(w, r)
+      ..quadraticBezierTo(w, 0, w - r, 0)
+      ..close();
   }
 
   @override
@@ -268,18 +256,12 @@ class RectangleShape extends PositionComponent
         point.y <= size.y - inset;
   }
 
-  static const double _borderHalo = 0.05;
-
   void _renderRectangleShape(Canvas canvas) {
     final rect = Offset.zero & size.toSize();
     if (rect.isEmpty) return;
     _drawArtwork(
       canvas,
-      Rect.fromCenter(
-        center: rect.center,
-        width: rect.width * (1 + _borderHalo),
-        height: rect.height * (1 + _borderHalo),
-      ),
+      rect.inflate(shapeOutlineWidth),
       Paint()
         ..colorFilter = ColorFilter.mode(
           Color.fromARGB((_blinkAlpha * 255).round(), 0xE4, 0xE0, 0xD3),
@@ -292,7 +274,6 @@ class RectangleShape extends PositionComponent
       rect,
       isDark
           ? (Paint()
-              ..blendMode = blendMode
               ..colorFilter = ColorFilter.matrix([
                 0.33,
                 0.33,
@@ -316,7 +297,6 @@ class RectangleShape extends PositionComponent
                 0,
               ]))
           : (Paint()
-              ..blendMode = blendMode
               ..colorFilter = ColorFilter.mode(
                 Color.fromARGB((_blinkAlpha * 255).round(), 255, 255, 255),
                 BlendMode.modulate,
@@ -734,56 +714,6 @@ class RectangleShape extends PositionComponent
     }
 
     return null;
-  }
-
-  static const double _badgeSizeRatio = 0.66;
-  static const double _badgeInsetRatio = 0.21;
-  static const double _badgeFontSize = 18;
-
-  void _addOrderBadge(int order) {
-    _orderBadge = PositionComponent(anchor: Anchor.center);
-
-    final bg = CircleComponent(
-      paint: Paint()..color = const Color(0xFF4680FF),
-      anchor: Anchor.center,
-    );
-
-    final text = TextComponent(
-      text: order.toString(),
-      anchor: Anchor.center,
-      textRenderer: TextPaint(
-        style: shapeNumberStyle.copyWith(
-          fontSize: _badgeFontSize,
-          fontFamily: appFontFamily,
-        ),
-      ),
-    );
-
-    _orderBadgeBg = bg;
-    _orderBadgeText = text;
-    _layoutOrderBadge();
-
-    _orderBadge.add(bg);
-    _orderBadge.add(text);
-    add(_orderBadge);
-  }
-
-  // Badge size/position tracks shape size (also called on size change).
-  void _layoutOrderBadge() {
-    final shortSide = math.min(size.x, size.y);
-    final badgeSize = shortSide * _badgeSizeRatio;
-    _orderBadge.size = Vector2.all(badgeSize);
-    _orderBadge.position = Vector2.all(shortSide * _badgeInsetRatio);
-
-    final center = _orderBadge.size / 2;
-    final bg = _orderBadgeBg;
-    if (bg != null) {
-      bg.radius = badgeSize / 2;
-      bg.position = center;
-    }
-    _orderBadgeText
-      ?..position = center
-      ..scale.setAll(badgeSize * 0.7 / _badgeFontSize);
   }
 
   void applyValidInteraction() {

@@ -1,6 +1,7 @@
 import 'package:figureout/src/components/user_removable.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
+import 'package:figureout/src/components/shape_order_badge.dart';
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/functions/gesture_geometry.dart'
     show isPointInPolygon;
@@ -22,18 +23,14 @@ class TriangleShape extends PositionComponent
   static final _images = Images(prefix: 'assets/');
 
   int energy = 0;
+  ShapeOrderBadge? _orderBadge;
   TextComponent? _hpTextComponent;
-  CircleComponent? _orderBadge;
-  TextComponent? _orderBadgeText;
-  static const _orderBadgeColor = Color(0xFFFFA94D);
-  static const double _badgeSizeRatio = 0.32;
 
   final bool isDark;
   final VoidCallback? onForbiddenTouch;
   final double? attackTime;
   final VoidCallback? onExplode;
   final int? order;
-  final BlendMode blendMode;
 
   bool _attackDone = false;
   bool _penaltyFired = false;
@@ -49,22 +46,13 @@ class TriangleShape extends PositionComponent
   void setBlinkAlpha(double alpha) {
     if (_isDisappearing) return;
     _blinkAlpha = alpha.clamp(0.0, 1.0);
+    _orderBadge?.setAlpha(_blinkAlpha);
     _hpTextComponent?.textRenderer = TextPaint(
       style: shapeNumberStyle.copyWith(
-        color: Colors.black.withValues(alpha: _blinkAlpha),
+        color: const Color(bgColor).withValues(alpha: _blinkAlpha),
       ),
     );
-    _orderBadge?.paint.color = _orderBadgeColor.withValues(alpha: _blinkAlpha);
-    _orderBadgeText?.textRenderer = _orderTextPaint();
   }
-
-  TextPaint _orderTextPaint() => TextPaint(
-    style: shapeNumberStyle.copyWith(
-      fontFamily: appFontFamily,
-      fontSize: 16,
-      color: Colors.black.withValues(alpha: _blinkAlpha),
-    ),
-  );
 
   static Vector2 get defaultSize => Vector2(70 * 284 / 251, 70);
 
@@ -75,9 +63,9 @@ class TriangleShape extends PositionComponent
 
   final Paint _attackPaint = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 6
+    ..strokeWidth = shapeTimerWidth
     ..strokeJoin = StrokeJoin.round
-    ..strokeCap = StrokeCap.round
+    ..strokeCap = StrokeCap.butt
     ..color = const Color(0xFFF2AC32);
 
   final Color baseColor = const Color(0xFFAE7F2D);
@@ -92,7 +80,6 @@ class TriangleShape extends PositionComponent
     this.onExplode,
     Vector2? customSize,
     this.order,
-    this.blendMode = BlendMode.srcOver,
   }) : super(
          position: position,
          size: customSize ?? defaultSize,
@@ -109,26 +96,18 @@ class TriangleShape extends PositionComponent
     await super.onLoad();
 
     _sprite = await Sprite.load('shapes/Triangle_3x.png', images: _images);
-    final order = this.order;
     if (!isDark && order != null) {
-      final badgeText = TextComponent(
-        text: order.toString(),
-        anchor: Anchor.center,
-        textRenderer: _orderTextPaint(),
-      );
-      final badge = CircleComponent(
-        anchor: Anchor.center,
-        paint: Paint()..color = _orderBadgeColor.withValues(alpha: _blinkAlpha),
-        priority: 999,
-        children: [badgeText],
-      );
+      final badge = ShapeOrderBadge(
+        order!,
+        const Color(0xFFF2AC32),
+        const Offset(0.27, 0.23),
+      )..setAlpha(_blinkAlpha);
       _orderBadge = badge;
-      _orderBadgeText = badgeText;
       add(badge);
     }
     _rebuildGeometry();
 
-    if (!isDark && energy >= 1) {
+    if (!isDark && order == null && energy >= 1) {
       _hpTextComponent = TextComponent(
         text: energy.toString(),
         anchor: Anchor.center,
@@ -151,6 +130,7 @@ class TriangleShape extends PositionComponent
 
   // Values derived from size; cached instead of recomputed every frame.
   void _rebuildGeometry() {
+    _orderBadge?.layoutFor(size);
     _outlinePath = _buildTrianglePath(size.toSize());
     _outlineLength = _outlinePath.computeMetrics().fold(
       0.0,
@@ -164,13 +144,6 @@ class TriangleShape extends PositionComponent
       size.x / 2,
       size.y * (3.5 + 78.5 * 2) / (86 * 3),
     );
-    final badge = _orderBadge;
-    if (badge != null) {
-      final badgeSize = size.x * _badgeSizeRatio;
-      badge.radius = badgeSize / 2;
-      badge.position = Vector2(size.x - badgeSize * 0.6, badgeSize * 0.6);
-      _orderBadgeText?.position = badge.size / 2;
-    }
   }
 
   // ==========================================================
@@ -205,9 +178,9 @@ class TriangleShape extends PositionComponent
 
     parent?.add(
       EncircleSliceEffect(
-        basePath: _buildExplosionTrianglePath(),
+        sprite: _sprite,
         color: const Color(0xFFF2AC32),
-        position: positionOf(Vector2(pivot.dx, pivot.dy)) - Vector2(2, 0),
+        position: positionOf(Vector2(pivot.dx, pivot.dy)),
         size: size.clone(),
         pivot: pivot,
         initialAngle: angle,
@@ -273,16 +246,14 @@ class TriangleShape extends PositionComponent
     return isPointInPolygon(point, pts);
   }
 
-  static const double _borderHalo = 0.05;
-
   @override
   void render(Canvas canvas) {
     final alpha = _blinkAlpha.clamp(0.0, 1.0);
 
     _sprite.render(
       canvas,
-      position: Vector2(-size.x * _borderHalo / 2, -size.y * _borderHalo / 2),
-      size: size * (1 + _borderHalo),
+      position: Vector2.all(-shapeOutlineWidth),
+      size: size + Vector2.all(2 * shapeOutlineWidth),
       overridePaint: Paint()
         ..colorFilter = ColorFilter.mode(
           Color.fromARGB((alpha * 255).round(), 0xE4, 0xE0, 0xD3),
@@ -295,7 +266,6 @@ class TriangleShape extends PositionComponent
       size: size,
       overridePaint: isDark
           ? (Paint()
-              ..blendMode = blendMode
               ..colorFilter = ColorFilter.matrix([
                 0.33,
                 0.33,
@@ -319,7 +289,6 @@ class TriangleShape extends PositionComponent
                 0,
               ]))
           : (Paint()
-              ..blendMode = blendMode
               ..colorFilter = ColorFilter.mode(
                 Color.fromARGB((alpha * 255).round(), 255, 255, 255),
                 BlendMode.modulate,
@@ -353,19 +322,10 @@ class TriangleShape extends PositionComponent
   }
 
   Path _buildTrianglePath(Size s) {
-    final inset = -3.0;
-    const double svgW = 96, svgH = 86;
-
-    final topX = s.width * (48.0 / svgW);
-    final topY = s.height * (3.5 / svgH) + inset;
-    final botY = s.height * (78.5 / svgH) - inset;
-    final leftX = s.width * (2.1 / svgW) + inset;
-    final rightX = s.width * (93.9 / svgW) - inset;
-
     return Path()
-      ..moveTo(topX, topY)
-      ..lineTo(leftX, botY)
-      ..lineTo(rightX, botY)
+      ..moveTo(s.width / 2, 0)
+      ..lineTo(0, s.height)
+      ..lineTo(s.width, s.height)
       ..close();
   }
 

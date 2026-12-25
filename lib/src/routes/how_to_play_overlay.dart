@@ -79,9 +79,10 @@ class _HowToPlayOverlayState extends State<HowToPlayOverlay> {
                           height: rowHeight,
                           child: Center(
                             child: Transform.translate(
-                              offset: Offset(28 * scale, 0),
+                              // Keep the artwork in place and extend the label to the right.
+                              offset: Offset(44 * scale, 0),
                               child: SizedBox(
-                                width: 228 * scale,
+                                width: 260 * scale,
                                 child: Row(
                                   children: [
                                     Image.asset(

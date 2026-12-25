@@ -56,8 +56,8 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
     _currentIndex = widget.initialStageIndex;
     _pageController = PageController(
       initialPage: widget.initialStageIndex,
-      // The next artwork is centered at approximately x=366 in frame 2214.
-      viewportFraction: 0.476,
+      // Stage 2 양옆 미리보기 중심 간격 (Figma 375px 기준).
+      viewportFraction: 207 / 375,
     );
 
     _loadStageLockState();
@@ -97,24 +97,18 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
 
     final scale = math.min(size.width / 375, screenHeight / 812);
     final lockInnerSize = 122 * scale;
-    final stageTitleWidth = 150 * scale;
-    final stageTitleHeight = 56 * scale;
-    final titleFontSize = 30 * scale;
-
-    final indicatorSize = (shortestSide * 0.028).clamp(10.0, 16.0);
-    final indicatorGap = shortestSide * 0.010;
+    final titleFontSize = 32 * scale;
+    final indicatorSize = 9 * scale;
+    final indicatorGap = 2.9 * scale;
+    final ink = isDarkMode ? Colors.white : appInkColor;
 
     final arrowSize = (shortestSide * 0.095).clamp(36.0, 52.0);
     final rightSpacerWidth = arrowSize;
-    final menuBar = Menuappbar(
-      onStageLockChanged: (enabled) {
-        setState(() => _stageLockEnabled = enabled);
-      },
-    );
-    final menuTopGap = math.max(
-      0.0,
-      74 * scale - MediaQuery.paddingOf(context).top,
-    );
+    final menuBar = Menuappbar(mainScale: scale);
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final targetSize = Menuappbar.mainTargetSize(scale);
+    // Figma Main 기준 아이콘 중심은 y=92.7, 본문 시작 위치는 유지한다.
+    final menuTopGap = math.max(0.0, 92.7 * scale - targetSize / 2 - safeTop);
 
     return Stack(
       children: [
@@ -128,7 +122,11 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
           backgroundColor: Colors.transparent,
           appBar: PreferredSize(
             preferredSize: Size.fromHeight(
-              menuBar.preferredSize.height + menuTopGap,
+              math.max(
+                menuBar.preferredSize.height +
+                    math.max(0.0, 74 * scale - safeTop),
+                menuTopGap + targetSize,
+              ),
             ),
             child: Padding(
               padding: EdgeInsets.only(top: menuTopGap),
@@ -140,7 +138,13 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
               final bodyTop = screenHeight - constraints.maxHeight;
               double atY(double y) => screenHeight * y / 812 - bodyTop;
               final carouselTop = math.max(0.0, atY(145));
-              final footerTop = atY(734) - arrowSize / 2;
+              final footerHeight = math.max(48.0, arrowSize);
+              final footerTop = math.min(
+                atY(754) - footerHeight / 2,
+                constraints.maxHeight -
+                    MediaQuery.paddingOf(context).bottom -
+                    footerHeight,
+              );
               return Stack(
                 children: [
                   Positioned(
@@ -170,6 +174,10 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                         final isSpecialStage = stageName.toLowerCase().contains(
                           'special',
                         );
+                        final useStageName =
+                            isSpecialStage ||
+                            (stageName.isNotEmpty &&
+                                !stageName.toLowerCase().startsWith('s'));
 
                         final isLocked =
                             !isSpecialStage &&
@@ -215,7 +223,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                           },
                           child: AnimatedOpacity(
                             duration: const Duration(milliseconds: 250),
-                            opacity: isSelected ? 1.0 : 0.4,
+                            opacity: isSelected ? 1.0 : 0.3,
                             child: Stack(
                               clipBehavior: Clip.none,
                               children: [
@@ -223,14 +231,8 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                                   child: _stageArtwork(
                                     index: index,
                                     selected: isSelected,
-                                    top:
-                                        atY(
-                                          isSelected ? _artCenterY(index) : 436,
-                                        ) -
-                                        carouselTop,
+                                    top: atY(_artCenterY(index)) - carouselTop,
                                     scale: scale,
-                                    minSelectedTop:
-                                        stageTitleHeight + 12 * scale,
                                     child: Stack(
                                       alignment: Alignment.center,
                                       children: [
@@ -254,77 +256,25 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                                   ),
                                 ),
                                 Positioned(
-                                  top: 0,
+                                  top: atY(590) - carouselTop - 22 * scale,
                                   left: 0,
                                   right: 0,
-                                  child: Center(
-                                    child: AnimatedOpacity(
-                                      duration: const Duration(
-                                        milliseconds: 200,
-                                      ),
-                                      opacity: isSelected ? 1.0 : 0.0,
-                                      child: SizedBox(
-                                        width: stageTitleWidth,
-                                        height: stageTitleHeight,
-                                        child: Stack(
-                                          alignment: Alignment.center,
-                                          children: [
-                                            isDarkMode
-                                                ? ColorFiltered(
-                                                    colorFilter:
-                                                        const ColorFilter.mode(
-                                                          Colors.white,
-                                                          BlendMode.srcIn,
-                                                        ),
-                                                    child: Image.asset(
-                                                      "assets/menu/stage/stage_name_outline.png",
-                                                      fit: BoxFit.contain,
-                                                    ),
-                                                  )
-                                                : Image.asset(
-                                                    "assets/menu/stage/stage_name_outline.png",
-                                                    fit: BoxFit.contain,
-                                                  ),
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 14.0,
-                                                  ),
-                                              child: FittedBox(
-                                                fit: BoxFit.scaleDown,
-                                                child: Text(
-                                                  (stages[index].name
-                                                              .toLowerCase()
-                                                              .contains(
-                                                                'special',
-                                                              ) ||
-                                                          (!stages[index].name
-                                                                  .startsWith(
-                                                                    's',
-                                                                  ) &&
-                                                              !stages[index]
-                                                                  .name
-                                                                  .startsWith(
-                                                                    'S',
-                                                                  ) &&
-                                                              stages[index]
-                                                                  .name
-                                                                  .isNotEmpty))
-                                                      ? stages[index].name
-                                                      : '${i18n.t('stage')} ${index + 1}',
-                                                  maxLines: 1,
-                                                  style: TextStyle(
-                                                    fontSize: titleFontSize,
-                                                    fontWeight: FontWeight.w400,
-                                                    fontFamily: appFontFamily,
-                                                    color: isDarkMode
-                                                        ? Colors.white
-                                                        : appInkColor,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
+                                  height: 44 * scale,
+                                  child: AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 200),
+                                    opacity: isSelected ? 1 : 0,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        useStageName
+                                            ? stageName
+                                            : '${i18n.t('stage')} $stageNumber',
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontSize: titleFontSize,
+                                          fontWeight: FontWeight.w400,
+                                          fontFamily: appFontFamily,
+                                          color: ink,
                                         ),
                                       ),
                                     ),
@@ -378,16 +328,24 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                                         curve: Curves.easeOutCubic,
                                       );
                                     },
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: indicatorGap,
-                                      ),
-                                      child: SvgPicture.asset(
-                                        _currentIndex == index
-                                            ? "assets/menu/stage/carousel_selected.svg"
-                                            : "assets/menu/stage/carousel_notSelected.svg",
-                                        width: indicatorSize,
-                                        height: indicatorSize,
+                                    child: SizedBox(
+                                      width: indicatorSize + 2 * indicatorGap,
+                                      height: footerHeight,
+                                      child: Center(
+                                        child: Container(
+                                          width: indicatorSize,
+                                          height: indicatorSize,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: _currentIndex == index
+                                                ? ink
+                                                : null,
+                                            border: Border.all(
+                                              color: ink,
+                                              width: 2.2 * scale,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   );
@@ -410,33 +368,51 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
     );
   }
 
-  // The three selected artwork placements in Figma frames 2214, 2212 and 2211.
-  static double _artCenterY(int index) => switch (index) {
-    0 => 368.1,
-    1 => 399.4,
-    2 => 350.3,
-    _ => 380,
-  };
+  // Figma 2214, 2212, 2211의 중앙 도형과 양옆 미리보기 중심.
+  double _artCenterY(int index) {
+    if (index != _currentIndex) {
+      return switch (index) {
+        0 => 428.3,
+        1 => 444.9,
+        2 => 423.4,
+        3 => 460.7,
+        _ => 436,
+      };
+    }
+    return switch (index) {
+      0 => 377.8,
+      1 => 408,
+      2 => 368.7,
+      _ => 393,
+    };
+  }
 
   Widget _stageArtwork({
     required int index,
     required bool selected,
     required double top,
     required double scale,
-    required double minSelectedTop,
     required Widget child,
   }) {
-    // These boxes include the transparent margins of the stage artwork.
     final size = switch (index) {
-      0 => const Size(233.5, 294.9),
-      1 => const Size(257.6, 227.0),
-      2 => const Size(253.0, 333.1),
+      0 => const Size(231.5, 289.8),
+      1 => const Size(253.94, 224.76),
+      2 => const Size(237, 310.2),
+      3 when !selected => const Size(264, 195),
       _ => const Size(220, 260),
     };
     final width = size.width * scale;
     final height = size.height * scale;
     final artworkTop = top - height / 2;
-    final offsetX = selected && index == 1 ? -8.5 * scale : 0.0;
+    final offsetX =
+        (switch ((_currentIndex, index)) {
+          (0, 1) => -10.9,
+          (1, 1) => -8.0,
+          (2, 1) => 27.0,
+          (2, 3) => -30.5,
+          _ => 0.0,
+        }) *
+        scale;
     return LayoutBuilder(
       builder: (context, constraints) => Stack(
         clipBehavior: Clip.none,
@@ -444,7 +420,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
           AnimatedPositioned(
             duration: const Duration(milliseconds: 250),
             left: (constraints.maxWidth - width) / 2 + offsetX,
-            top: selected ? math.max(artworkTop, minSelectedTop) : artworkTop,
+            top: artworkTop,
             width: width,
             height: height,
             child: AnimatedScale(

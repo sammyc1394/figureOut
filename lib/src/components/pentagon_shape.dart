@@ -5,6 +5,7 @@ import 'package:figureout/src/behaviors/blinking_behavior.dart';
 import 'package:figureout/src/behaviors/parabola_command.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
+import 'package:figureout/src/components/shape_order_badge.dart';
 import 'package:figureout/src/config/config.dart';
 import 'package:flame/cache.dart';
 import 'package:flame/components.dart';
@@ -31,6 +32,7 @@ class PentagonShape extends PositionComponent
   static final _images = Images(prefix: 'assets/');
 
   int energy;
+  ShapeOrderBadge? _orderBadge;
   TextComponent? _hpTextComponent;
   bool _isLongPressing = false;
   bool get isPressedForMovement => !isDark && _pressPointerId != null;
@@ -41,7 +43,6 @@ class PentagonShape extends PositionComponent
   final double? attackTime;
   final VoidCallback? onExplode;
   final int? order;
-  final BlendMode blendMode;
 
   bool _attackDone = false;
   bool _penaltyFired = false;
@@ -56,10 +57,11 @@ class PentagonShape extends PositionComponent
   @override
   void setBlinkAlpha(double alpha) {
     _blinkAlpha = alpha.clamp(0.0, 1.0);
+    _orderBadge?.setAlpha(_blinkAlpha);
 
     _hpTextComponent?.textRenderer = TextPaint(
       style: shapeNumberStyle.copyWith(
-        color: Colors.black.withValues(alpha: _blinkAlpha),
+        color: const Color(bgColor).withValues(alpha: _blinkAlpha),
       ),
     );
   }
@@ -103,7 +105,7 @@ class PentagonShape extends PositionComponent
 
   final Paint _circlePaint = Paint()
     ..style = PaintingStyle.fill
-    ..color = const Color(0xFFF6B4B9);
+    ..color = pentagonColor;
 
   // ===============================
   // ATTACK
@@ -111,8 +113,9 @@ class PentagonShape extends PositionComponent
 
   final Paint _attackPaint = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 6
-    ..color = const Color(0xFFF6B4B9);
+    ..strokeWidth = shapeTimerWidth
+    ..strokeJoin = StrokeJoin.round
+    ..color = pentagonColor;
 
   late Sprite _sprite;
 
@@ -132,7 +135,6 @@ class PentagonShape extends PositionComponent
     this.onExplode,
     Vector2? customSize,
     this.order,
-    this.blendMode = BlendMode.srcOver,
   }) : super(
          position: position,
          size: customSize ?? Vector2.all(100),
@@ -151,9 +153,18 @@ class PentagonShape extends PositionComponent
     await super.onLoad();
 
     _sprite = await Sprite.load('shapes/Pentagon_3x.png', images: _images);
+    if (!isDark && order != null) {
+      final badge = ShapeOrderBadge(
+        order!,
+        pentagonColor,
+        const Offset(0.21, 0.16),
+      )..setAlpha(_blinkAlpha);
+      _orderBadge = badge;
+      add(badge);
+    }
     _rebuildGeometry();
 
-    if (!isDark && energy >= 1) {
+    if (!isDark && order == null && energy >= 1) {
       _hpTextComponent = TextComponent(
         text: energy.toString(),
         anchor: Anchor.center,
@@ -182,10 +193,10 @@ class PentagonShape extends PositionComponent
 
   // Values derived from size; cached instead of recomputed every frame.
   void _rebuildGeometry() {
+    _orderBadge?.layoutFor(size);
     _baseRadius = size.x * 0.42;
 
-    final attackCenter = Offset(size.x / 2, size.y / 2 + size.y * 0.04);
-    _attackBorderPath = _buildPentagonPath(attackCenter, size.x * 0.50);
+    _attackBorderPath = _buildPentagonPath();
     _attackBorderPerimeter = _attackBorderPath.computeMetrics().fold(
       0.0,
       (s, m) => s + m.length,
@@ -285,7 +296,7 @@ class PentagonShape extends PositionComponent
             basePath: _buildExplosionPentagonPath(),
             position: position.clone(),
             size: size.clone(),
-            color: const Color(0xFFF3ACB1),
+            color: pentagonColor,
             maxScale: 6.0,
             ringSpacing: 0.45,
             maxRings: 9,
@@ -325,14 +336,12 @@ class PentagonShape extends PositionComponent
     );
   }
 
-  static const double _borderHalo = 0.05;
-
   @override
   void render(Canvas canvas) {
     _sprite.render(
       canvas,
-      position: Vector2(-size.x * _borderHalo / 2, -size.y * _borderHalo / 2),
-      size: size * (1 + _borderHalo),
+      position: Vector2.all(-shapeOutlineWidth),
+      size: size + Vector2.all(2 * shapeOutlineWidth),
       overridePaint: Paint()
         ..colorFilter = ColorFilter.mode(
           Color.fromARGB((_blinkAlpha * 255).round(), 0xE4, 0xE0, 0xD3),
@@ -345,7 +354,6 @@ class PentagonShape extends PositionComponent
       size: size,
       overridePaint: isDark
           ? (Paint()
-              ..blendMode = blendMode
               ..colorFilter = ColorFilter.matrix([
                 0.20,
                 0.20,
@@ -369,10 +377,9 @@ class PentagonShape extends PositionComponent
                 0,
               ]))
           : (Paint()
-              ..blendMode = blendMode
               ..colorFilter = ColorFilter.mode(
-                Color.fromARGB((_blinkAlpha * 255).round(), 255, 255, 255),
-                BlendMode.modulate,
+                pentagonColor.withValues(alpha: _blinkAlpha),
+                BlendMode.srcIn,
               )),
     );
 
@@ -413,24 +420,16 @@ class PentagonShape extends PositionComponent
   // GEOMETRY
   // ===============================
 
-  Path _buildPentagonPath(Offset c, double r) {
-    final path = Path();
-
-    for (int i = 0; i < 5; i++) {
-      final a = (-90 + i * 72) * pi / 180;
-
-      final p = Offset(c.dx + cos(a) * r, c.dy + sin(a) * r);
-
-      if (i == 0) {
-        path.moveTo(p.dx, p.dy);
-      } else {
-        path.lineTo(p.dx, p.dy);
-      }
-    }
-
-    path.close();
-
-    return path;
+  Path _buildPentagonPath() {
+    final w = size.x;
+    final h = size.y;
+    return Path()
+      ..moveTo(w / 2, 0)
+      ..lineTo(0, h * 0.38)
+      ..lineTo(w * 0.19, h)
+      ..lineTo(w * 0.81, h)
+      ..lineTo(w, h * 0.38)
+      ..close();
   }
 
   Path _buildHandDrawnCircle(Offset c, double r, int seed) {
@@ -463,7 +462,7 @@ class PentagonShape extends PositionComponent
     final tp = TextPainter(
       text: TextSpan(
         text: t,
-        style: shapeNumberStyle.copyWith(fontSize: s, height: 1),
+        style: shapeNumberStyle.copyWith(fontSize: s, color: appInkColor),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -511,7 +510,7 @@ class PentagonShape extends PositionComponent
     if (energy <= 0) {
       wasRemovedByUser = true;
       AudioManager.instance.stopPentagonHold(this);
-      _playRemoveEffect();
+      _playRemoveEffect(shakeFirst: true);
       removeFromParent();
       return;
     }
@@ -564,12 +563,14 @@ class PentagonShape extends PositionComponent
     return null;
   }
 
-  void _playRemoveEffect() {
+  void _playRemoveEffect({bool shakeFirst = false}) {
     parent?.add(
       PentagonBurstEffect(
         position: position.clone(),
         radius: _baseRadius,
-        color: const Color(0xFFF3ACB1),
+        color: pentagonColor,
+        shakeSprite: shakeFirst ? _sprite : null,
+        spriteSize: size.clone(),
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:figureout/src/components/user_removable.dart';
 import 'package:figureout/src/components/blink_alpha_target.dart';
 import 'package:figureout/src/components/attack_timer_gate.dart';
+import 'package:figureout/src/components/shape_order_badge.dart';
 import 'package:figureout/src/behaviors/parabola_command.dart';
 import 'package:figureout/src/config/config.dart';
 import 'package:figureout/src/components/orderable_shape.dart';
@@ -34,24 +35,20 @@ class CircleShape extends PositionComponent
   final bool Function(OrderableShape shape)? onInteracted;
   final void Function()? onRemoved;
 
-  final BlendMode blendMode;
-
   final double? attackTime;
   final VoidCallback? onExplode;
   @override
   final int? order;
 
-  late PositionComponent _orderBadge;
-  CircleComponent? _orderBadgeBg;
-  TextComponent? _orderBadgeText;
+  ShapeOrderBadge? _orderBadge;
   TextComponent? _hpTextComponent;
 
   late Sprite _sprite;
   late Path _wobblePath;
   final _haloPaint = Paint();
-  late final _spritePaint = Paint()..blendMode = blendMode;
+  final _spritePaint = Paint();
   final _dangerPaint = Paint()..blendMode = BlendMode.srcATop;
-  final _haloPosition = Vector2.zero();
+  final _haloPosition = Vector2.all(-shapeOutlineWidth);
   final _haloSize = Vector2.zero();
   double? _spritePaintAlpha;
 
@@ -61,7 +58,7 @@ class CircleShape extends PositionComponent
   final Paint _attackPaint = Paint()
     ..color = Colors.orangeAccent
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 6;
+    ..strokeWidth = shapeTimerWidth;
 
   final Color baseColor = const Color(0xFFA93A1E);
   final Color dangerColor = const Color(0xFFEE0505);
@@ -75,10 +72,11 @@ class CircleShape extends PositionComponent
   @override
   void setBlinkAlpha(double alpha) {
     _blinkAlpha = alpha.clamp(0.0, 1.0);
+    _orderBadge?.setAlpha(_blinkAlpha);
 
     _hpTextComponent?.textRenderer = TextPaint(
       style: shapeNumberStyle.copyWith(
-        color: Colors.black.withValues(alpha: _blinkAlpha),
+        color: const Color(bgColor).withValues(alpha: _blinkAlpha),
       ),
     );
   }
@@ -94,7 +92,6 @@ class CircleShape extends PositionComponent
     this.order,
     this.onInteracted,
     this.onRemoved,
-    this.blendMode = BlendMode.srcOver,
     Vector2? customSize,
   }) : super(
          position: position,
@@ -107,11 +104,17 @@ class CircleShape extends PositionComponent
     // z-order(priority)는 스폰 시 생성 순서 기반으로 설정된다. (크기 무관)
     await super.onLoad();
 
-    if (order != null) {
-      _addOrderBadge(order!);
+    if (!isDark && order != null) {
+      final badge = ShapeOrderBadge(
+        order!,
+        const Color(0xFFED613D),
+        const Offset(0.19, 0.16),
+      )..setAlpha(_blinkAlpha);
+      _orderBadge = badge;
+      add(badge);
     }
 
-    if (!isDark && count >= 1) {
+    if (!isDark && order == null && count >= 1) {
       _hpTextComponent = TextComponent(
         text: count.toString(),
         anchor: Anchor.center,
@@ -137,12 +140,16 @@ class CircleShape extends PositionComponent
 
   // Values derived from size; cached instead of recomputed every frame.
   void _rebuildGeometry() {
+    _orderBadge?.layoutFor(size);
+    _haloSize.setValues(
+      size.x + 2 * shapeOutlineWidth,
+      size.y + 2 * shapeOutlineWidth,
+    );
     _wobblePath = ShapePathUtils.wobble(
       _buildCirclePath(),
       amplitude: size.x * 0.009,
     );
     _hpTextComponent?.position = size / 2;
-    if (order != null) _layoutOrderBadge();
   }
 
   @override
@@ -223,8 +230,6 @@ class CircleShape extends PositionComponent
     return recent != null && recent.distanceTo(center) <= paintedRadius;
   }
 
-  static const double _borderHalo = 0.05;
-
   @override
   void render(Canvas canvas) {
     if (_spritePaintAlpha != _blinkAlpha) {
@@ -264,12 +269,6 @@ class CircleShape extends PositionComponent
       _dangerPaint.color = dangerColor.withValues(alpha: _blinkAlpha * 0.5);
     }
 
-    _haloPosition.setValues(
-      -size.x * _borderHalo / 2,
-      -size.y * _borderHalo / 2,
-    );
-    _haloSize.setFrom(size);
-    _haloSize.scale(1 + _borderHalo);
     _sprite.render(
       canvas,
       position: _haloPosition,
@@ -290,13 +289,13 @@ class CircleShape extends PositionComponent
         0.0,
         1.0,
       );
-      final sweep = 2 * pi * ratio;
+      final sweep = -2 * pi * ratio;
 
       _attackPaint.color = (_attackTimeCritical ? dangerColor : baseColor)
           .withValues(alpha: _blinkAlpha);
 
       final center = Offset(size.x / 2, size.y / 2);
-      final radius = size.x * 0.48;
+      final radius = size.x / 2;
 
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
@@ -368,50 +367,5 @@ class CircleShape extends PositionComponent
       onRemoved?.call();
       removeFromParent();
     }
-  }
-
-  static const double _badgeSizeRatio = 0.32;
-
-  void _addOrderBadge(int order) {
-    _orderBadge = PositionComponent(anchor: Anchor.center);
-
-    final bg = CircleComponent(
-      paint: Paint()..color = const Color(0xFFFFA94D),
-      anchor: Anchor.center,
-    );
-
-    final text = TextComponent(
-      text: order.toString(),
-      anchor: Anchor.center,
-      textRenderer: TextPaint(
-        style: shapeNumberStyle.copyWith(
-          fontSize: 16,
-          fontFamily: appFontFamily,
-        ),
-      ),
-    );
-
-    _orderBadgeBg = bg;
-    _orderBadgeText = text;
-    _layoutOrderBadge();
-
-    _orderBadge.add(bg);
-    _orderBadge.add(text);
-    add(_orderBadge);
-  }
-
-  // Badge size/position tracks shape size (also called on size change).
-  void _layoutOrderBadge() {
-    final badgeSize = size.x * _badgeSizeRatio;
-    _orderBadge.size = Vector2.all(badgeSize);
-    _orderBadge.position = Vector2(badgeSize * 0.6, badgeSize * 0.6);
-
-    final center = _orderBadge.size / 2;
-    final bg = _orderBadgeBg;
-    if (bg != null) {
-      bg.radius = badgeSize / 2;
-      bg.position = center;
-    }
-    _orderBadgeText?.position = center;
   }
 }

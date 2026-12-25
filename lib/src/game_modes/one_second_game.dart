@@ -232,6 +232,10 @@ class OneSecondGame extends FlameGame with DragCallbacks, CollisionCallbacks {
   int get currentAftermathStars => _currentAftermathStars;
   int get currentAftermathStgIndex => _currentAftermathStgIndex;
   int get currentAftermathMsnIndex => _currentAftermathMsnIndex;
+  bool get currentAftermathIsBoss =>
+      _allStages[_currentAftermathStgIndex]
+          .missionIsBoss[_currentAftermathMsnIndex] ==
+      true;
 
   late int _selectedStageIndex;
   late int _selectedMissionIndex;
@@ -2861,6 +2865,12 @@ class OneSecondGame extends FlameGame with DragCallbacks, CollisionCallbacks {
     for (final c in children.whereType<CircleDisappearEffect>()) {
       c.isPaused = true;
     }
+    for (final c in children.whereType<HexagonBurstEffect>()) {
+      c.isPaused = true;
+    }
+    for (final c in children.whereType<PentagonBurstEffect>()) {
+      c.isPaused = true;
+    }
     for (final c in children.whereType<FallingClippedPiece>()) {
       c.isPaused = true;
     }
@@ -2973,6 +2983,12 @@ class OneSecondGame extends FlameGame with DragCallbacks, CollisionCallbacks {
       c.isPaused = false;
     }
     for (final c in children.whereType<CircleDisappearEffect>()) {
+      c.isPaused = false;
+    }
+    for (final c in children.whereType<HexagonBurstEffect>()) {
+      c.isPaused = false;
+    }
+    for (final c in children.whereType<PentagonBurstEffect>()) {
       c.isPaused = false;
     }
     for (final c in children.whereType<FallingClippedPiece>()) {

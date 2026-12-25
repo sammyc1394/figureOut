@@ -8,6 +8,9 @@ import '../services/audio_manager.dart';
 class PentagonBurstEffect extends PositionComponent {
   final double radius;
   final Color color;
+  final Sprite? shakeSprite;
+  final Vector2 spriteSize;
+  static const _shakeDuration = 0.20;
 
   static const int _segmentCount = 5;
   // Aligns each fragment with a pentagon vertex direction (matches
@@ -22,26 +25,31 @@ class PentagonBurstEffect extends PositionComponent {
   // as a fraction of the dash's own half-length.
   static const double _curveAmpRatio = 0.42;
 
-  double _elapsed = 0.0;
+  double _elapsed;
   bool isPaused = false;
 
   PentagonBurstEffect({
     required Vector2 position,
     required this.radius,
     required this.color,
-  }) : super(position: position, anchor: Anchor.center);
+    required this.shakeSprite,
+    required this.spriteSize,
+  }) : _elapsed = shakeSprite == null ? 0.0 : -_shakeDuration,
+       super(position: position, anchor: Anchor.center);
 
   @override
   void onMount() {
     super.onMount();
-    AudioManager.instance.playPentagonBurst();
+    if (_elapsed >= 0) AudioManager.instance.playPentagonBurst();
   }
 
   @override
   void update(double dt) {
     super.update(dt);
     if (isPaused) return;
+    final shaking = _elapsed < 0;
     _elapsed += dt;
+    if (shaking && _elapsed >= 0) AudioManager.instance.playPentagonBurst();
     if (_elapsed >= _totalDuration) removeFromParent();
   }
 
@@ -49,10 +57,27 @@ class PentagonBurstEffect extends PositionComponent {
   void render(Canvas canvas) {
     super.render(canvas);
 
+    // A one-hit hold finishes before the live shape gets a shake frame.
+    // Animate only its artwork here, without keeping a target in play.
+    if (_elapsed < 0) {
+      final phase = 1 + _elapsed / _shakeDuration;
+      canvas.save();
+      canvas.rotate(sin(phase * 6 * pi) * 0.07);
+      shakeSprite!.render(
+        canvas,
+        size: spriteSize,
+        anchor: Anchor.center,
+        overridePaint: Paint()
+          ..colorFilter = ColorFilter.mode(color, BlendMode.srcIn),
+      );
+      canvas.restore();
+      return;
+    }
+
     final t = (_elapsed / _totalDuration).clamp(0.0, 1.0);
 
-    final pillHalfH = radius * 0.065;
-    final pillHalfLMax = radius * 0.16;
+    final pillHalfH = radius * 0.05;
+    final pillHalfLMax = radius * 0.24;
 
     // Short, near-round "bean" at spawn and right before the pop — note the
     // round stroke caps already add pillHalfH of visible length past each
@@ -74,11 +99,9 @@ class PentagonBurstEffect extends PositionComponent {
       pillHalfL = lerpDouble(pillHalfLMax, startHalfLen, p)!;
     }
 
-    // Spread (distance from center) grows monotonically and visibly for the
-    // whole effect, never retreating even while the dash shrinks back down —
-    // dashes start a bit apart and keep drifting further out as they animate.
-    final spreadP = Curves.easeOut.transform(t);
-    final spread = radius * lerpDouble(0.46, 0.95, spreadP)!;
+    // Pentagon 7–9 spread outward, then 10–11 shorten at the outer radius.
+    final spreadP = (t / _growEnd).clamp(0.0, 1.0);
+    final spread = radius * lerpDouble(0.46, 1.14, spreadP)!;
 
     // Opacity holds full almost the whole time, then fades hard right at
     // the very end so the dashes visibly pop away (reference frame 4→5).
