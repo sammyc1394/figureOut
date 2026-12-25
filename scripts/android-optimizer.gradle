@@ -161,9 +161,14 @@ if (plugins.hasPlugin('com.facebook.react') && !project.buildFile.getText('UTF-8
     }
 }
 
-if (gradle.startParameter.taskNames.any { it.tokenize(':').last() ==~ /(?i)(assemble|bundle|install|build|package).*/ }) {
+// Register independently of command spelling. Gradle can resolve aliases,
+// IDE requests and custom lifecycle tasks after this script is evaluated.
+def configureSunnyChecks = {
+    if (gradle.startParameter.excludedTaskNames.any { it.tokenize(':').last() == 'sunnyReleasePreflight' }) {
+        throw new GradleException('Do not exclude sunnyReleasePreflight from Android packaging.')
+    }
     def targets = gradle.startParameter.taskNames.collect { it.tokenize(':').last() }.sort().join('-')
-    def buildProfile = targets.replaceAll('[^A-Za-z0-9_-]', '_').take(88)
+    def buildProfile = targets.replaceAll('[^A-Za-z0-9_-]', '_').take(88) ?: 'default'
     def components = project.extensions.findByName('androidComponents')
     def versions = [gradle.gradleVersion, components?.pluginVersion ?: 'unknown',
                     System.getProperty('java.specification.version')].join('/')
@@ -175,16 +180,20 @@ if (gradle.startParameter.taskNames.any { it.tokenize(':').last() ==~ /(?i)(asse
         parameters.toolVersions.set(versions)
         parameters.profile.set('gradle-' + buildProfile)
     }
-    metricsProvider.get().acquire()
+    if (gradle.startParameter.taskNames.any { it.tokenize(':').last() ==~ /(?i)(assemble|bundle|install|build|package).*/ }) {
+        metricsProvider.get().acquire()
+    }
     objects.newInstance(SunnyAndroidEvents).registry.onTaskCompletion(metricsProvider)
     def releases = objects.listProperty(String).convention([])
     def integrated = providers.gradleProperty('android.r8.optimizedResourceShrinking').orElse('default')
     def full = providers.gradleProperty('android.enableR8.fullMode').orElse('default')
-    components?.onVariants(components.selector().withBuildType('release')) { variant ->
-        releases.add([variant.name, variant.isMinifyEnabled(), variant.getShrinkResources()].join(':'))
+    if (components != null) {
+        components.onVariants(components.selector().withBuildType('release')) { variant ->
+            releases.add([variant.name, variant.isMinifyEnabled(), variant.getShrinkResources()].join(':'))
+        }
     }
-    // Also acquire on configuration-cache replay before Android compilation.
-    tasks.matching { it.name == 'preBuild' }.configureEach {
+    // A shared dependency runs once even for combined APK+AAB requests.
+    def preflight = tasks.register('sunnyReleasePreflight') {
         usesService(metricsProvider)
         doFirst {
             metricsProvider.get().beginExecution([
@@ -194,4 +203,10 @@ if (gradle.startParameter.taskNames.any { it.tokenize(':').last() ==~ /(?i)(asse
             ])
         }
     }
+    tasks.matching { task ->
+        task.name == 'preBuild' || task.name ==~ /(?:package[A-Z].*|sign[A-Z].*Bundle)/
+    }.configureEach {
+        dependsOn(preflight)
+    }
 }
+configureSunnyChecks()

@@ -8,6 +8,43 @@ const defaults = {'org.gradle.caching':'true', 'org.gradle.workers.max':'2'};
 const line = kotlin => kotlin ? 'apply(from = rootProject.file("../scripts/android-optimizer.gradle"))'
   : 'apply from: rootProject.file("../scripts/android-optimizer.gradle")';
 
+// Serialized into each Expo plugin. Never depend on the global installation
+// being available on a Mac or an EAS worker.
+function withSunnyArchive(mod) {
+  const project = mod.modResults;
+  const objects = project.hash.project.objects;
+  const apps = Object.entries(objects.PBXNativeTarget).filter(([, target]) =>
+    String(target.productType).replace(/"/g, '') === 'com.apple.product-type.application');
+  if (apps.length !== 1) throw Error('Review Apple application targets');
+  const [id, target] = apps[0];
+  const title = 'Verify Apple SDK';
+  const existing = target.buildPhases.filter(ref => {
+    const cmd = objects.PBXShellScriptBuildPhase?.[ref.value]?.shellScript || '';
+    return ref.comment === title || cmd.includes('verify-apple-sdk.py');
+  });
+  if (existing.length) {
+    const phase = objects.PBXShellScriptBuildPhase?.[existing[0].value];
+    if (existing.length !== 1 || !/verify-apple-sdk\.py.{0,4}\s+runner\b/.test(phase?.shellScript || '')) {
+      throw Error('Review duplicate or incomplete Apple SDK checks');
+    }
+    return mod;
+  }
+  const script = [
+    'set -e',
+    'if [ "$ACTION" = install ] || { [ "$PLATFORM_NAME" = iphoneos ] && [ "$CONFIGURATION" = Release ]; }; then',
+    '  python3 -B "$SRCROOT/../scripts/verify-apple-sdk.py" runner',
+    'fi', '',
+  ].join('\\n');
+  project.addBuildPhase([], 'PBXShellScriptBuildPhase', title, id, {
+    shellPath: '/bin/sh', shellScript: script,
+    inputPaths: ['"$(SRCROOT)/../scripts/verify-apple-sdk.py"', '"$(SRCROOT)/../scripts/release_flow.py"'],
+  });
+  const ref = target.buildPhases.pop();
+  objects.PBXShellScriptBuildPhase[ref.value].alwaysOutOfDate = 1;
+  target.buildPhases.unshift(ref);
+  return mod;
+}
+
 function expoHook() {
   return [
     "const {withAppBuildGradle, withGradleProperties} = require('expo/config-plugins');",
@@ -75,7 +112,24 @@ function wire(root, preview = false) {
         put(file,next);
       }
     }
-    put(plugin,expoHook(),true);
+    const normalize = s => s.replace(/\r\n/g, '\n');
+    const old = exists(plugin) ? normalize(read(plugin)) : null;
+    let base = expoHook();
+    const combined = exists('plugins/withShopCurrency.cjs') &&
+      read(file).includes('withShopCurrency') &&
+      read('plugins/withShopCurrency.cjs').includes('verify-apple-sdk.py runner');
+    const archive = exists('scripts/verify-apple-sdk.py') && !combined;
+    const suffix = archive ? '\n' + normalize(withSunnyArchive.toString()) +
+      "\nconst androidMods = module.exports;\nmodule.exports = config => require('expo/config-plugins').withXcodeProject(androidMods(config), withSunnyArchive);\n" : '';
+    // Preserve the reviewed, formatted Android plugin in place.
+    const prior = old?.slice(0, old.indexOf('\nfunction withSunnyArchive(') < 0
+      ? old.length : old.indexOf('\nfunction withSunnyArchive('));
+    if (prior && require('node:crypto').createHash('sha256').update(prior).digest('hex') ===
+        '369d761f01ed857c1301611370dd84a4fbb2f94f5c717de2901c5d003122e054') base = prior;
+    if (old !== null && old !== base && old !== base + suffix) {
+      throw Error('Review custom optimizer: ' + plugin);
+    }
+    put(plugin,base + suffix);
   }
   for (const file of native) {
     const src = read(file);
