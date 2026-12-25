@@ -1,11 +1,11 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('apk','appbundle')][string]$Target)
+param([Parameter(Mandatory)][ValidateSet('apk','appbundle')][string]$Target, [switch]$LocalQaApk)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'android-optimizer.ps1')
 Push-Location -LiteralPath $root
 try {
-    $session = Start-SunnyAndroidSession
+    $session = Start-SunnyAndroidSession -QaApk:($LocalQaApk -and $Target -eq 'apk')
     try {
         $module = @('android/app/build.gradle','android/app/build.gradle.kts' | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
         $settings = @('android/settings.gradle','android/settings.gradle.kts' | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
@@ -18,7 +18,9 @@ try {
         }
         & python -B scripts/release_flow.py status
         if ($LASTEXITCODE) { throw 'Cannot inspect release records.' }
-        & node scripts/verify-shop-currency.cjs
+        $sunnyShopFlags = @()
+        if ($env:SUNNY_LOCAL_QA_APK -eq '1') { $sunnyShopFlags += '--qa-apk' }
+        & node scripts/verify-shop-currency.cjs @sunnyShopFlags
         if ($LASTEXITCODE) { throw 'Shop preflight blocked preparation.' }
         & node scripts/wire-android-optimizer.cjs $root
         if ($LASTEXITCODE) { throw 'Android optimizer wiring failed.' }

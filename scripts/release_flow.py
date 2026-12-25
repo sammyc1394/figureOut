@@ -770,7 +770,34 @@ def android_workspace(previous):
         print("[release] WARNING:", "; ".join(reasons),
               "- a full rebuild may be needed. Prefer the existing compatible workspace.",
               file=sys.stderr)
-    return dict(identity=identity, native=native.is_dir())
+    return dict(identity=identity, native=native.is_dir(), warnings=reasons)
+
+
+def qa_completion(entry):
+    findings = list(entry["warningReview"]["findings"])
+    findings.extend(entry["workspace"].get("warnings", []))
+    if not entry["inputs"]:
+        findings.append("UNVERIFIED source inventory")
+    if not entry["playChecks"]:
+        findings.append("UNVERIFIED APK output")
+    for output in entry["playChecks"]:
+        findings.extend(output.get("issues", []))
+        if output.get("unverified"):
+            findings.append("UNVERIFIED output inspection")
+        if output.get("edgeToEdge", {}).get("layout") == "unverified":
+            findings.append("UNVERIFIED device layout")
+    if (ROOT / "scripts/verify-shop-currency.cjs").is_file():
+        report = ROOT / "android/.gradle/sunny-android/qa-shop.json"
+        try:
+            status = load(report)["result"] if report.stat().st_mtime >= entry["started"] else None
+        except (OSError, KeyError, TypeError, ValueError):
+            status = None
+        if status not in ("passed", "not-applicable"):
+            findings.append("Shop currency failed or unverified (see Shop log)")
+    entry["qaFollowUp"] = list(dict.fromkeys(findings))
+    print("[QA APK] Follow-up items:", len(entry["qaFollowUp"]), file=sys.stderr)
+    for item in entry["qaFollowUp"]:
+        print("[QA APK]", item, file=sys.stderr)
 
 
 def android(state, args):
@@ -785,6 +812,9 @@ def android(state, args):
         review = android_warnings(previous)
         warning_ms = round((time.monotonic() - warning_start) * 1000)
         workspace = android_workspace(previous)
+        if profile.startswith("gradle-qa-apk-"):
+            if shutil.disk_usage(ROOT).free < 10 * 1024**3:
+                workspace.setdefault("warnings", []).append("Workspace below 10 GiB")
         scan_start = time.monotonic()
         current = inputs(profile)
         scan_ms = round((time.monotonic() - scan_start) * 1000)
@@ -825,6 +855,8 @@ def android(state, args):
     entry.update(metrics=metrics, duration=round(time.time() - entry["started"], 2))
     check_start = time.monotonic()
     entry["playChecks"] = inspect_outputs(metrics)
+    if profile.startswith("gradle-qa-apk-"):
+        qa_completion(entry)
     entry["artifactScanMs"] = round((time.monotonic() - check_start) * 1000)
     print("[release] warning / artifact scan (ms):", entry.get("warningScanMs", "unknown"),
           entry["artifactScanMs"], file=sys.stderr)

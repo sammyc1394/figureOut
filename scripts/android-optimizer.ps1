@@ -1,9 +1,11 @@
 # Dot-source before preparation. Do not forward user arguments or secrets.
 function Start-SunnyAndroidSession {
+    param([switch]$QaApk)
     $lock = [Threading.Mutex]::new($false, 'Local\SunnyAndroidPreparationV1')
     $owned = $false
     $previous = $env:CMAKE_BUILD_PARALLEL_LEVEL
     $opts = $env:GRADLE_OPTS
+    $previousQa = $env:SUNNY_LOCAL_QA_APK
     try {
         try { $owned = $lock.WaitOne(0) }
         catch [Threading.AbandonedMutexException] { $owned = $true }
@@ -34,8 +36,10 @@ function Start-SunnyAndroidSession {
         if (!$previous -or ($previous -match '^\d+$' -and [int]$previous -gt $workers)) {
             $env:CMAKE_BUILD_PARALLEL_LEVEL = "$workers"
         }
-        return @{ Lock=$lock; Previous=$previous; Options=$opts; Workers=$workers; Clock=[Diagnostics.Stopwatch]::StartNew() }
+        $env:SUNNY_LOCAL_QA_APK = if ($QaApk) { '1' } else { $null }
+        return @{ Lock=$lock; Previous=$previous; Options=$opts; Workers=$workers; PreviousQa=$previousQa; Clock=[Diagnostics.Stopwatch]::StartNew() }
     } catch {
+        $env:SUNNY_LOCAL_QA_APK = $previousQa
         $env:CMAKE_BUILD_PARALLEL_LEVEL = $previous
         $env:GRADLE_OPTS = $opts
         if ($owned) { $lock.ReleaseMutex() }
@@ -45,6 +49,7 @@ function Start-SunnyAndroidSession {
 }
 
 function Stop-SunnyAndroidSession($Session) {
+    $env:SUNNY_LOCAL_QA_APK = $Session.PreviousQa
     try {
         $env:CMAKE_BUILD_PARALLEL_LEVEL = $Session.Previous
         $env:GRADLE_OPTS = $Session.Options

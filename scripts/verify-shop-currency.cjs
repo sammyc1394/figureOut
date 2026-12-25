@@ -82,7 +82,7 @@ function run(root, runner, test) {
   );
 }
 
-function verify(root) {
+function verify(root, qa) {
   const file = rel => {
     check(
       typeof rel === 'string' &&
@@ -172,6 +172,19 @@ function verify(root) {
     console.log('[Shop] N/A: ' + config.reason);
     return;
   }
+  // Only price evidence is advisory. Keep installation, routing and unsafe
+  // paths fatal, even when the target is a local test APK.
+  try {
+    verifyPrices(root, config, file);
+  } catch (error) {
+    if (!qa || error.message.startsWith('Invalid relative path:')) throw error;
+    console.warn('[Shop] QA APK only - price check failed or unverified:', error.message);
+    return 'unverified';
+  }
+  return 'passed';
+}
+
+function verifyPrices(root, config, file) {
   const formatter = file(config.formatter);
   const suite = file(config.test);
   check(
@@ -208,7 +221,11 @@ function verify(root) {
 }
 
 try {
-  const [option, dir, ...extra] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const qa = ['--qa-apk', '--qa-apk-gradle'].includes(args[0]) && args.shift();
+  const [option, dir, ...extra] = args;
+  check(!qa || ((!option || option === '--root') && !process.env.EAS_BUILD_ID &&
+    !process.env.EAS_BUILD_PLATFORM && !process.env.GITHUB_ACTIONS), 'Local QA APK only');
   check(
     !extra.length &&
       (!option || (['--root', '--install'].includes(option) && dir)),
@@ -250,7 +267,12 @@ try {
       { flag: 'wx' },
     );
   }
-  verify(root);
+  const result = verify(root, qa) || 'not-applicable';
+  if (qa === '--qa-apk-gradle') {
+    const folder = path.join(root, 'android', '.gradle', 'sunny-android');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'qa-shop.json'), JSON.stringify({result}));
+  }
 } catch (error) {
   console.error(
     '[Shop] 경고: 통화 검증 실패 또는 미검증으로 빌드를 중단합니다.\n' +

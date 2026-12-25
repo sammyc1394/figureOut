@@ -168,7 +168,13 @@ def configureSunnyChecks = {
         throw new GradleException('Do not exclude sunnyReleasePreflight from Android packaging.')
     }
     def targets = gradle.startParameter.taskNames.collect { it.tokenize(':').last() }.sort().join('-')
-    def buildProfile = targets.replaceAll('[^A-Za-z0-9_-]', '_').take(88) ?: 'default'
+    // Never infer QA from a Release task, an ad ID, a filename or a stored property.
+    def localQa = (gradle.startParameter.projectProperties['sunnyLocalQaApk'] == 'true' ||
+        providers.environmentVariable('SUNNY_LOCAL_QA_APK').orNull == '1') &&
+        !['EAS_BUILD_ID', 'EAS_BUILD_PLATFORM', 'GITHUB_ACTIONS'].any { providers.environmentVariable(it).isPresent() } &&
+        targets ==~ /assemble[A-Z][A-Za-z0-9_]*/
+    def buildProfile = targets.replaceAll('[^A-Za-z0-9_-]', '_').take(localQa ? 80 : 88) ?: 'default'
+    if (localQa) buildProfile = 'qa-apk-' + buildProfile
     def components = project.extensions.findByName('androidComponents')
     def versions = [gradle.gradleVersion, components?.pluginVersion ?: 'unknown',
                     System.getProperty('java.specification.version')].join('/')
@@ -201,6 +207,17 @@ def configureSunnyChecks = {
                 SUNNY_R8_INTEGRATED: integrated.get(),
                 SUNNY_R8_FULL: full.get()
             ])
+        }
+    }
+    if (localQa) {
+        // Expo may register its Shop task on either side of this applied script.
+        afterEvaluate {
+            if (tasks.names.contains('verifyShopCurrency')) {
+                tasks.named('verifyShopCurrency', org.gradle.api.tasks.Exec).configure {
+                    dependsOn(preflight)
+                    args '--qa-apk-gradle'
+                }
+            }
         }
     }
     tasks.matching { task ->
