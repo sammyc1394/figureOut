@@ -698,7 +698,221 @@ def previous_log(path):
     return counts, complete
 
 
-def android_warnings(previous, log=None):
+# Android launcher source checks. No SDK, network or image library required.
+def blank_launcher_png(path):
+    """Fully transparent 8-bit GA/RGBA has zero alpha residuals under every PNG row filter."""
+    import zlib
+    with path.open("rb") as stream:
+        header = stream.read(33)
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or len(header) != 33:
+            raise ValueError("invalid icon PNG")
+        width, height, depth, color, _, _, interlaced = struct.unpack(">IIBBBBB", header[16:29])
+        channels = {4: 2, 6: 4}.get(color)
+        if not channels or depth != 8 or interlaced or width * height > 2048**2:
+            return False
+        stride = 1 + channels * width
+        decoder = zlib.decompressobj()
+        data = bytearray()
+        while not decoder.eof:
+            chunk = stream.read(8)
+            if len(chunk) != 8 or chunk[4:] == b"IEND":
+                raise ValueError("incomplete icon PNG")
+            size = int.from_bytes(chunk[:4], "big")
+            if chunk[4:] == b"IDAT":
+                if size > 20 * 1024**2:
+                    raise ValueError("invalid icon chunk")
+                data.extend(decoder.decompress(stream.read(size), stride * height + 1 - len(data)))
+                if len(data) > stride * height:
+                    raise ValueError("invalid icon dimensions")
+            else:
+                stream.seek(size, 1)
+            stream.seek(4, 1)
+    if len(data) != stride * height:
+        raise ValueError("incomplete icon rows")
+    return not any(any(data[y+channels:y+stride:channels]) for y in range(0, len(data), stride))
+
+
+def launcher_review(android, profile=""):
+    import xml.etree.ElementTree as ET
+    ns = "{http://schemas.android.com/apk/res/android}"
+    src = android / "app/src"
+    errors, notes = set(), set()
+    config = android.parent / "app.json"
+    if config.is_file() and not any(android.parent.glob("app.config.*")):
+        expo = json.loads(config.read_text(encoding="utf-8-sig")).get("expo")
+        if isinstance(expo, dict) and (android.parent / "plugins/withSunnyAndroidOptimizer.cjs").is_file():
+            settings = expo.get("android") or {}
+            adaptive = settings.get("adaptiveIcon") or {}
+            if not adaptive.get("foregroundImage"):
+                errors.add("missing Expo Android adaptive foreground")
+            for path in (settings.get("icon") or expo.get("icon"), adaptive.get("foregroundImage"),
+                         adaptive.get("backgroundImage"), adaptive.get("monochromeImage")):
+                if path and not path.startswith(("https:", "http:", "$")) and not (android.parent / path).is_file():
+                    errors.add("missing Expo launcher image")
+    # Explicit Gradle targets select the usual build type and flavor overlays.
+    variants = re.findall(r"(?:assemble|bundle|package|install)([A-Z]\w*?)(?=-|$)", profile)
+    layers = [src / "main"]
+    for suffix in ("Debug", "Profile", "Release"):
+        if not variants and suffix != "Release":
+            continue
+        if variants and not any(v.endswith(suffix) for v in variants):
+            continue
+        for v in variants:
+            if v.endswith(suffix) and v != suffix:
+                flavor = v[:-len(suffix)]
+                layers.append(src / (flavor[:1].lower() + flavor[1:]))
+        layers.append(src / suffix.lower())
+    layers.extend(src / (v[:1].lower() + v[1:]) for v in variants)
+    layers = list(dict.fromkeys(p for p in layers if p.is_dir()))
+    if not (src / "main/AndroidManifest.xml").is_file():
+        errors.add("missing Android app manifest (generate native project first)")
+        return sorted(errors), []
+    refs, colors, resources, aliases = {}, {}, {}, {}
+    for layer in layers:
+        mf = layer / "AndroidManifest.xml"
+        if mf.is_file():
+            app = ET.parse(mf).find("application")
+            if app is not None:
+                for node in [app, *app.findall("activity"), *app.findall("activity-alias")]:
+                    if node is not app and not any(
+                            c.get(ns + "name") == "android.intent.category.LAUNCHER"
+                            for c in node.findall("intent-filter/category")):
+                        continue
+                    for attr in ("icon", "roundIcon"):
+                        if node.get(ns + attr):
+                            refs[node.get(ns + "name", "") if node is not app else "", attr] = node.get(ns + attr)
+        for folder in (layer / "res").glob("*"):
+            if not folder.is_dir():
+                continue
+            kind = folder.name.split("-")[0]
+            if folder.name == "values":
+                for f in folder.glob("*.xml"):
+                    data = f.read_bytes()
+                    if b"<color" not in data and b"<item" not in data:
+                        continue
+                    for item in ET.fromstring(data):
+                        if item.tag == "color" and item.text:
+                            colors["@color/" + item.get("name", "")] = item.text.strip()
+                        if item.tag == "item" and item.get("type") in ("mipmap", "drawable") and item.text:
+                            aliases["@" + item.get("type") + "/" + item.get("name", "")] = item.text.strip()
+            if kind in ("drawable", "mipmap"):
+                for f in folder.glob("*.*"):
+                    if f.suffix.lower() in (".xml", ".png", ".webp", ".jpg", ".jpeg"):
+                        resources.setdefault("@" + kind + "/" + f.stem, {})[folder.name] = f
+    if ("", "icon") not in refs:
+        errors.add("missing application icon")
+
+    def api(f):
+        match = re.search(r"-v(\d+)(?:-|$)", f.parent.name)
+        return int(match[1]) if match else 0
+
+    def check(ref, role, seen=(), inset=False):
+        if ref in seen or len(seen) >= 16:
+            errors.add("cyclic launcher layer reference")
+            return
+        if ref in colors:
+            return check(colors[ref], role, seen + (ref,), inset)
+        if ref in aliases:
+            return check(aliases[ref], role, seen + (ref,), inset)
+        if ref.startswith("#") or ref.startswith("@android:color/"):
+            if ref.endswith("/transparent") or re.match(r"^#(?:0...|00......)$", ref):
+                errors.add("transparent " + role)
+            elif role == "background" and re.match(r"^#(?:[^fF]...|(?![fF]{2})........)$", ref):
+                errors.add("translucent background")
+            elif role == "foreground":
+                errors.add("solid color used as foreground")
+            return
+        paths = resources.get(ref, {})
+        if not paths:
+            errors.add("unresolved " + role + " " + ref)
+            return
+        for f in paths.values():
+            if f.suffix != ".xml":
+                if not f.stat().st_size:
+                    errors.add("empty " + role + " " + ref)
+                elif f.suffix == ".png" and blank_launcher_png(f):
+                    errors.add("transparent PNG " + role + " " + ref)
+                continue
+            data = f.read_bytes()
+            if role == "background" and b"#3DDC84" in data and b"#33FFFFFF" in data:
+                notes.add("possible Android Studio grid background " + ref)
+            walk(ET.fromstring(data), role, seen + (ref,), inset)
+
+    def walk(node, role, seen=(), inset=False):
+        if node.tag == "inset":
+            if inset:
+                notes.add("nested inset: check combined " + role + " padding")
+            inset = True
+            for key, value in node.attrib.items():
+                if key.startswith(ns + "inset") and value.endswith("%") and float(value[:-1]) >= 25:
+                    notes.add("large " + role + " inset: inspect masked artwork")
+        if node.tag == "adaptive-icon":
+            errors.add("nested adaptive icon in " + role)
+            return
+        for name in ("drawable", "src", "color", "startColor", "endColor", "centerColor"):
+            value = node.get(ns + name)
+            if value:
+                check(value, role, seen, inset)
+        if not len(node) and node.tag in ("foreground", "background", "monochrome", "inset", "bitmap") and not (
+                node.get(ns + "drawable") or node.get(ns + "src")):
+            errors.add("empty " + role + " layer")
+        for child in node:
+            walk(child, role, seen, inset)
+
+    for ref in set(refs.values()):
+        icons = list(resources.get(ref, {}).values())
+        legacy = [f for f in icons if not api(f)]
+        if not legacy and ref in aliases:
+            target = aliases[ref]
+            if target == ref or not any(not api(f) for f in resources.get(target, {}).values()):
+                errors.add("invalid legacy alias " + ref)
+        elif not legacy:
+            errors.add("missing legacy/default resource " + ref)
+        for f in legacy:
+            if f.parent.name.endswith("-mdpi") and file_hash(f) == (
+                    "c7c0c0189145e4e32a401c61c9bdc615754b0264e7afae24e834bb81049eaf81"):
+                errors.add("Flutter template launcher " + ref)
+            if f.suffix == ".xml":
+                walk(ET.parse(f).getroot(), "legacy", (ref,))
+        if not any(f.parent.name.endswith("-anydpi-v26") for f in icons):
+            errors.add("missing anydpi-v26 adaptive XML " + ref)
+        for f in icons:
+            if api(f) < 26:
+                continue
+            if f.suffix != ".xml":
+                errors.add("bitmap overrides adaptive icon " + ref)
+                continue
+            root = ET.parse(f).getroot()
+            if root.tag != "adaptive-icon":
+                errors.add("invalid adaptive XML " + ref)
+                continue
+            for role in ("background", "foreground", "monochrome"):
+                nodes = root.findall(role)
+                if not nodes and role == "monochrome":
+                    continue
+                if len(nodes) != 1:
+                    errors.add("missing or duplicate " + role + " " + ref)
+                    continue
+                walk(nodes[0], role, (ref,))
+            bg = root.find("background")
+            fg = root.find("foreground")
+            if bg is not None and fg is not None and bg.get(ns+"drawable") and (
+                    bg.get(ns+"drawable") == fg.get(ns+"drawable")):
+                errors.add("identical foreground and background " + ref)
+    return sorted(errors), sorted(notes)
+
+
+def launcher_findings(android, profile=""):
+    import xml.etree.ElementTree as ET
+    import zlib
+    try:
+        return launcher_review(android, profile)
+    except (ET.ParseError, OSError, ValueError, TypeError, AttributeError, zlib.error) as exc:
+        return ["cannot inspect launcher resources: " + type(exc).__name__], []
+
+
+
+def android_warnings(previous, log=None, profile=""):
     findings = {}
 
     def flag(label, count=1):
@@ -747,6 +961,10 @@ def android_warnings(previous, log=None):
     metrics = previous.get("metrics", {})
     play_settings(flag, versions)
     manifest_review(android, flag)
+    icon_errors, icon_notes = launcher_findings(android, profile)
+    for item in icon_errors + icon_notes:
+        flag("Launcher: " + item)
+    print("[launcher] source errors:", len(icon_errors), "advisories:", len(icon_notes), file=sys.stderr)
     for message, count in edge_sources(ROOT):
         flag(message, count)
     if metrics.get("failedTasks"):
@@ -795,7 +1013,7 @@ def android_warnings(previous, log=None):
     print("[sunny-check] Android warning review; cached or unobserved tasks remain unverified.", file=sys.stderr)
     for label, count in findings.items():
         print("[sunny-check] WARNING:", label, "x", count, file=sys.stderr)
-    return dict(tools=versions, findings=findings)
+    return dict(tools=versions, findings=findings, launcherErrors=icon_errors)
 
 
 def android_workspace(previous):
@@ -888,7 +1106,11 @@ def android(state, args):
             print("[release] WARNING: workspace free space below 10 GiB", file=sys.stderr)
         previous = load(last) if last.exists() else {}
         warning_start = time.monotonic()
-        review = android_warnings(previous)
+        review = android_warnings(previous, profile=profile)
+        # Other tasks such as Gradle lint may also depend on preBuild.
+        inspection = re.fullmatch(r"gradle-(?:lint|test|check)\w*", profile, re.I)
+        if not inspection and not profile.startswith("gradle-qa-apk-"):
+            require(not review["launcherErrors"], "Android launcher preflight failed; inspect Launcher findings")
         warning_ms = round((time.monotonic() - warning_start) * 1000)
         workspace = android_workspace(previous)
         if profile.startswith("gradle-qa-apk-"):
@@ -1007,6 +1229,7 @@ def main():
     p = argparse.ArgumentParser()
     commands = p.add_subparsers(dest="action", required=True)
     commands.add_parser("android-warnings").add_argument("--log", type=Path)
+    commands.add_parser("android-icons")
     commands.add_parser("android-artifact").add_argument("file", type=Path)
     for name in ("start", "finish", "precheck", "reserve", "eas"):
         sub = commands.add_parser(name)
@@ -1032,6 +1255,10 @@ def main():
     commands.add_parser("status")
     commands.add_parser("workflow")
     args = p.parse_args()
+    if args.action == "android-icons":
+        errors, notes = launcher_findings(ROOT / "android")
+        print(json.dumps(dict(errors=errors, advisories=notes)))
+        return int(bool(errors))
     if args.action == "android-artifact":
         print(json.dumps(inspect_android_artifact(args.file)))
         return
