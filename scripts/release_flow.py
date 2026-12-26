@@ -698,6 +698,228 @@ def previous_log(path):
     return counts, complete
 
 
+def android_resource_layers(src, profile):
+    # Explicit Gradle targets select the usual build type and flavor overlays.
+    variants = re.findall(r"(?:assemble|bundle|package|install)([A-Z]\w*?)(?=-|$)", profile)
+    layers = [src / "main"]
+    for suffix in ("Debug", "Profile", "Release"):
+        if not variants and suffix != "Release":
+            continue
+        if variants and not any(v.endswith(suffix) for v in variants):
+            continue
+        for v in variants:
+            if v.endswith(suffix) and v != suffix:
+                flavor = v[:-len(suffix)]
+                layers.append(src / (flavor[:1].lower() + flavor[1:]))
+        layers.append(src / suffix.lower())
+    layers.extend(src / (v[:1].lower() + v[1:]) for v in variants)
+    layers = list(dict.fromkeys(p for p in layers if p.is_dir()))
+    return layers
+
+
+def splash_dimensions(path):
+    """Read encoded dimensions without loading pixels or running project code."""
+    with path.open("rb") as f:
+        b = f.read(32)
+    if b.startswith(b"\x89PNG\r\n\x1a\n") and b[12:16] == b"IHDR" and len(b) >= 24:
+        return struct.unpack(">II", b[16:24])
+    if len(b) >= 30 and b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        if b[12:16] == b"VP8X":
+            return tuple(1 + int.from_bytes(b[n:n+3], "little") for n in (24, 27))
+        if b[12:16] == b"VP8L" and b[20] == 47:
+            bits = int.from_bytes(b[21:25], "little")
+            return (bits & 16383) + 1, ((bits >> 14) & 16383) + 1
+        if b[12:16] == b"VP8 " and b[23:26] == b"\x9d\x01\x2a":
+            return tuple(v & 16383 for v in struct.unpack("<HH", b[26:30]))
+    return None
+
+
+def splash_review(android, profile=""):
+    import xml.etree.ElementTree as ET
+    root = android.parent
+    ns = "{http://schemas.android.com/apk/res/android}"
+    errors, notes = set(), set()
+    ratios = {"ldpi": .75, "mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
+    expected_vectors = set()
+
+    def local(value):
+        return (isinstance(value, str) and not value.startswith(("https:", "http:", "$"))
+                and not Path(value).anchor and ".." not in Path(value).parts)
+
+    def parse(path):
+        try:
+            return ET.parse(path).getroot()
+        except ET.ParseError:
+            errors.add("invalid splash XML: " + path.relative_to(root).as_posix())
+            return None
+
+    def size(path):
+        label = path.relative_to(root).as_posix()
+        if not path.is_file() or not path.stat().st_size:
+            errors.add("missing or empty " + label)
+            return
+        dims = splash_dimensions(path)
+        if not dims or not min(dims):
+            target = errors if path.suffix.lower() in (".png", ".webp") else notes
+            target.add("unreadable or unsupported dimensions: " + label)
+            return
+        return dims
+
+    def expo_source(options):
+        android_options = {**options, **(options.get("android") or {})}
+        drawable = android_options.get("drawable") or {}
+        if drawable.get("icon"):
+            for key in ("icon", "darkIcon"):
+                if drawable.get(key):
+                    if not local(drawable[key]):
+                        notes.add("verify resolved Expo drawable")
+                        continue
+                    path = root / drawable[key]
+                    if not path.is_file():
+                        errors.add("missing Expo drawable " + drawable[key])
+                    else:
+                        xml = parse(path)
+                        if xml is not None and xml.tag in ("vector", "animated-vector"):
+                            expected_vectors.add(path.read_bytes().replace(b"\r\n", b"\n"))
+            return
+        for layer in (android_options, android_options.get("dark") or {}):
+            width = layer.get("imageWidth", android_options.get("imageWidth"))
+            for key in ("image", *ratios):
+                value = layer.get(key)
+                if not value or not isinstance(value, str):
+                    continue
+                if not local(value):
+                    notes.add("verify resolved splash input")
+                    continue
+                dims = size(root / value)
+                if dims and width and width > 1:
+                    # Contain fits the longest edge in a square. Do not count canvas padding as detail.
+                    target = round(width * ratios.get(key, max(
+                        (ratio for density, ratio in ratios.items() if not layer.get(density)), default=0)))
+                    if max(dims) < target:
+                        notes.add(f"{value} {dims[0]}x{dims[1]}px may upscale at {width}dp ({target}px); use matching master")
+                if layer.get("resizeMode", android_options.get("resizeMode")) == "cover":
+                    notes.add("verify tablet crop for " + value)
+
+    config = root / "app.json"
+    if config.exists():
+        expo = json.loads(config.read_text("utf-8-sig")).get("expo") or {}
+        for plugin in expo.get("plugins", []):
+            if isinstance(plugin, list) and len(plugin) > 1 and plugin[0] in (
+                    "expo-splash-screen", "./plugins/withAndroidSplashRetention"):
+                expo_source(plugin[1])
+    # Inspect simple literals in dynamic Expo projects without evaluating JS or loading secrets.
+    for cfg in root.glob("app.config.*"):
+        if cfg.suffix not in (".js", ".ts", ".cjs", ".mjs"):
+            continue
+        source = cfg.read_text("utf-8-sig")
+        for block in re.findall(r"""\[\s*['"]expo-splash-screen['"]\s*,\s*(\{[^\]]+\})\s*\]""", source):
+            section = re.search(r"\bandroid\s*:\s*\{([^{}]*)\}", block)
+            image = re.search(r"""\bimage\s*:\s*['"](\./[^'"]+)['"]""", section[1] if section else block)
+            width = re.search(r"\bimageWidth\s*:\s*(\d+)", block)
+            if image and width:
+                expo_source(dict(image=image[1], imageWidth=int(width[1])))
+    src = android / "app/src"
+    if not (src / "main/AndroidManifest.xml").exists():
+        notes.add("native resources not generated; repeat after generation")
+        return sorted(errors), sorted(notes)
+    if not any((android / "app" / name).is_file() for name in ("build.gradle", "build.gradle.kts")):
+        notes.add("Android app module missing; recheck after native setup")
+    layers = android_resource_layers(src, profile)
+    resources, starts = {}, set()
+    for layer in layers:
+        for folder in (layer / "res").glob("*"):
+            kind = folder.name.split("-")[0]
+            if kind in ("drawable", "mipmap"):
+                for p in folder.glob("*.*"):
+                    resources.setdefault("@" + kind + "/" + p.name.split(".")[0], {})[folder.name] = p
+            elif kind == "values":
+                for p in folder.glob("*.xml"):
+                    content = p.read_bytes()
+                    if b"plash" not in content and b"windowBackground" not in content:
+                        continue
+                    for style in ET.fromstring(content).iter("style"):
+                        for item in style.findall("item"):
+                            key = item.get("name", "").split(":")[-1]
+                            value = (item.text or "").strip()
+                            if key == "windowSplashScreenAnimatedIcon":
+                                starts.add((value, "icon"))
+                            elif key in ("windowBackground", "background") and (
+                                    re.search("splash|launch|startup", style.get("name", ""), re.I)
+                                    or re.search("splash|launch|startup", value, re.I)):
+                                starts.add((value, "background"))
+
+    visited = set()
+
+    def visit(ref, role):
+        if not ref.startswith(("@drawable/", "@mipmap/")) or (ref, role) in visited:
+            return
+        visited.add((ref, role))
+        files = resources.get(ref, {})
+        if not files:
+            notes.add("unresolved " + ref + "; check merged resources and aliases")
+            return
+        densities = set()
+        for folder, p in files.items():
+            if p.suffix == ".xml":
+                tree = parse(p)
+                if tree is None:
+                    continue
+                for elem in tree.iter():
+                    for attr in ("src", "drawable"):
+                        child = elem.get(ns + attr, "")
+                        if elem.get(ns + "gravity") == "fill" and child:
+                            parents = [node for node in tree.iter() if elem in node.iter()]
+                            box = next((node for node in reversed(parents)
+                                        if node.get(ns + "width") and node.get(ns + "height")), None)
+                            if box is None:
+                                notes.add("verify aspect ratio of fill layer " + child)
+                            elif all(re.fullmatch(r"[0-9]+(?:\.[0-9]+)?dp", box.get(ns + k)) for k in ("width","height")):
+                                w, h = (float(box.get(ns + k)[:-2]) for k in ("width","height"))
+                                for asset in resources.get(child, {}).values():
+                                    if asset.suffix != ".xml":
+                                        dims = size(asset)
+                                        if dims and abs(dims[0]*h - dims[1]*w) > max(w,h):
+                                            notes.add("non-proportional fill: " + child)
+                        visit(child, "layer")
+                continue
+            if folder == "drawable-mdpi" and p.name == "splashscreen_logo.png" and file_hash(p) == "f84b9b17a4a1c7d7dd840cd272c07a6c3fd66d5a9826b64bb53facb6f176bc24":
+                errors.add("Expo template grid still active; regenerate native splash resources")
+            dims = size(p)
+            if not dims:
+                continue
+            dpi = next((d for d in folder.split("-") if d in ratios), None)
+            if dpi:
+                densities.add(dpi)
+            if role == "background" and not p.name.endswith(".9.png"):
+                if not any(re.search(r"-sw\d+dp\b", name) for name in files):
+                    notes.add("check full-window scaling of " + ref + " on phone and tablet")
+            if role == "icon" and ref.startswith("@drawable/") and dpi:
+                if min(dims) < 240 * ratios[dpi]:
+                    notes.add("check density and transparent padding of " + ref)
+                if dims[0] != dims[1]:
+                    notes.add("check non-square system icon " + ref)
+        if densities and max(ratios[d] for d in densities) < 4:
+            notes.add("check high-density coverage of " + ref)
+    for ref, role in starts:
+        visit(ref, role)
+    if expected_vectors:
+        actual = resources.get("@drawable/splashscreen_logo", {})
+        if any(p.suffix != ".xml" for p in actual.values()) or not expected_vectors.issubset(
+                {p.read_bytes().replace(b"\r\n", b"\n") for p in actual.values() if p.suffix == ".xml"}):
+            notes.add("verify regenerated Expo vector and obsolete density overrides")
+    if not starts:
+        notes.add("no explicit splash artwork found; verify platform default or app-owned screen")
+    return sorted(errors), sorted(notes)
+
+
+def splash_findings(android, profile=""):
+    try:
+        return splash_review(android, profile)
+    except (OSError, ValueError, TypeError, AttributeError, SyntaxError) as exc:
+        return [], ["UNVERIFIED splash inspection: " + type(exc).__name__]
+
+
 # Android launcher source checks. No SDK, network or image library required.
 def blank_launcher_png(path):
     """Fully transparent 8-bit GA/RGBA has zero alpha residuals under every PNG row filter."""
@@ -749,21 +971,7 @@ def launcher_review(android, profile=""):
                          adaptive.get("backgroundImage"), adaptive.get("monochromeImage")):
                 if path and not path.startswith(("https:", "http:", "$")) and not (android.parent / path).is_file():
                     errors.add("missing Expo launcher image")
-    # Explicit Gradle targets select the usual build type and flavor overlays.
-    variants = re.findall(r"(?:assemble|bundle|package|install)([A-Z]\w*?)(?=-|$)", profile)
-    layers = [src / "main"]
-    for suffix in ("Debug", "Profile", "Release"):
-        if not variants and suffix != "Release":
-            continue
-        if variants and not any(v.endswith(suffix) for v in variants):
-            continue
-        for v in variants:
-            if v.endswith(suffix) and v != suffix:
-                flavor = v[:-len(suffix)]
-                layers.append(src / (flavor[:1].lower() + flavor[1:]))
-        layers.append(src / suffix.lower())
-    layers.extend(src / (v[:1].lower() + v[1:]) for v in variants)
-    layers = list(dict.fromkeys(p for p in layers if p.is_dir()))
+    layers = android_resource_layers(src, profile)
     if not (src / "main/AndroidManifest.xml").is_file():
         errors.add("missing Android app manifest (generate native project first)")
         return sorted(errors), []
@@ -961,6 +1169,10 @@ def android_warnings(previous, log=None, profile=""):
     metrics = previous.get("metrics", {})
     play_settings(flag, versions)
     manifest_review(android, flag)
+    splash_errors, splash_notes = splash_findings(android, profile)
+    for item in splash_errors + splash_notes:
+        flag("Splash: " + item)
+    print("[splash] source errors:", len(splash_errors), "advisories:", len(splash_notes), file=sys.stderr)
     icon_errors, icon_notes = launcher_findings(android, profile)
     for item in icon_errors + icon_notes:
         flag("Launcher: " + item)
@@ -1013,7 +1225,7 @@ def android_warnings(previous, log=None, profile=""):
     print("[sunny-check] Android warning review; cached or unobserved tasks remain unverified.", file=sys.stderr)
     for label, count in findings.items():
         print("[sunny-check] WARNING:", label, "x", count, file=sys.stderr)
-    return dict(tools=versions, findings=findings, launcherErrors=icon_errors)
+    return dict(tools=versions, findings=findings, launcherErrors=icon_errors, splashErrors=splash_errors)
 
 
 def android_workspace(previous):
@@ -1110,6 +1322,7 @@ def android(state, args):
         # Other tasks such as Gradle lint may also depend on preBuild.
         inspection = re.fullmatch(r"gradle-(?:lint|test|check)\w*", profile, re.I)
         if not inspection and not profile.startswith("gradle-qa-apk-"):
+            require(not review["splashErrors"], "Android splash preflight failed; inspect Splash findings")
             require(not review["launcherErrors"], "Android launcher preflight failed; inspect Launcher findings")
         warning_ms = round((time.monotonic() - warning_start) * 1000)
         workspace = android_workspace(previous)
@@ -1229,6 +1442,7 @@ def main():
     p = argparse.ArgumentParser()
     commands = p.add_subparsers(dest="action", required=True)
     commands.add_parser("android-warnings").add_argument("--log", type=Path)
+    commands.add_parser("android-splash")
     commands.add_parser("android-icons")
     commands.add_parser("android-artifact").add_argument("file", type=Path)
     for name in ("start", "finish", "precheck", "reserve", "eas"):
@@ -1255,8 +1469,9 @@ def main():
     commands.add_parser("status")
     commands.add_parser("workflow")
     args = p.parse_args()
-    if args.action == "android-icons":
-        errors, notes = launcher_findings(ROOT / "android")
+    if args.action in ("android-icons", "android-splash"):
+        inspect = splash_findings if args.action == "android-splash" else launcher_findings
+        errors, notes = inspect(ROOT / "android")
         print(json.dumps(dict(errors=errors, advisories=notes)))
         return int(bool(errors))
     if args.action == "android-artifact":
