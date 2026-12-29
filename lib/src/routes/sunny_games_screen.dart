@@ -30,7 +30,7 @@ const List<_SunnyApp> _sunnyApps = [
     desc: 'Two Lights, One Versatile App!',
     iosLink: 'https://apps.apple.com/us/app/dual-flashlight/id6741048362',
     androidLink:
-        'https://play.google.com/store/apps/details?id=com.sunnyinnolab.dualflash',
+        'https://play.google.com/store/apps/details?id=com.sunnyinnolab.dualflash&referrer=utm_source%3Dfigure_out_original%26utm_medium%3Dreferral%26utm_campaign%3Dsunny_portfolio%26utm_content%3Dcatalog',
   ),
   _SunnyApp(
     name: 'World Movie Trailer',
@@ -47,7 +47,7 @@ const List<_SunnyApp> _sunnyApps = [
     iosLink:
         'https://apps.apple.com/ca/app/sky-peacemaker-finger-force/id6744907473',
     androidLink:
-        'https://play.google.com/store/apps/details?id=com.mwm.ffigher.gg',
+        'https://play.google.com/store/apps/details?id=com.mwm.ffigher.gg&referrer=utm_source%3Dfigure_out_original%26utm_medium%3Dreferral%26utm_campaign%3Dsunny_portfolio%26utm_content%3Dcatalog',
   ),
   _SunnyApp(
     name: 'Find Four',
@@ -56,7 +56,7 @@ const List<_SunnyApp> _sunnyApps = [
     iosLink:
         'https://apps.apple.com/ca/app/find-four-find-4-differences/id6478101361',
     androidLink:
-        'https://play.google.com/store/apps/details?id=com.mwm.findfour.gg',
+        'https://play.google.com/store/apps/details?id=com.mwm.findfour.gg&referrer=utm_source%3Dfigure_out_original%26utm_medium%3Dreferral%26utm_campaign%3Dsunny_portfolio%26utm_content%3Dcatalog',
   ),
 ];
 

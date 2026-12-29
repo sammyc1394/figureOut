@@ -15,7 +15,7 @@ import '../../word_text.dart';
 part 'settings_sound_options.dart';
 
 // Sunny Innovation Lab 공용 링크 (General Settings 기획서 slide 5)
-const String _sunnyHomepageUrl = 'https://ssongyc.github.io/sunny-homepage/';
+const String _sunnyHomepageUrl = 'https://sunnyinnolab.com/?utm_source=figure_out_original&utm_medium=referral&utm_campaign=sunny_portfolio&utm_content=footer';
 const String _termsUrl =
     'https://marmalade-neptune-dbe.notion.site/Terms-Conditions-c18656ce6c6045e590f652bf8291f28b?pvs=74';
 const String _privacyUrl =
