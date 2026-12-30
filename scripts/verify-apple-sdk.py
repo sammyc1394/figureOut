@@ -288,6 +288,12 @@ def gate(mode, target=None):
         sys.dont_write_bytecode = True
         from release_flow import cloud_stage
         cloud_stage(mode)
+    elif mode in ("runner", "eas-runner"):
+        # Direct local archives do not enter the cloud ledger. Keep this
+        # outside the date-dependent SDK warning handler.
+        sys.dont_write_bytecode = True
+        from release_flow import campaign_check
+        campaign_check()
     started = time.monotonic()
     try:
         inspect_target(mode, target)

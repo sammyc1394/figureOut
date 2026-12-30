@@ -32,7 +32,6 @@ function withSunnyArchive(mod) {
   const script = [
     'set -e',
     'if [ "$ACTION" = install ] || { [ "$PLATFORM_NAME" = iphoneos ] && [ "$CONFIGURATION" = Release ]; }; then',
-    '  if [ -z "$EAS_BUILD_ID$GITHUB_RUN_ID" ]; then python3 -I -B "$SRCROOT/../scripts/verify_utm.py"; fi',
     '  python3 -B "$SRCROOT/../scripts/verify-apple-sdk.py" runner',
     'fi', '',
   ].join('\\n');

@@ -14,6 +14,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reserve-archive", type=Path)
     archive = parser.parse_args().reserve_archive
+    flow.campaign_check()
     if archive:
         archive = archive.resolve(strict=True)
         flow.require(archive.suffix == ".xcarchive", "Expected an Xcode archive")

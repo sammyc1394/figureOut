@@ -115,7 +115,7 @@ def check_url(raw, hosts):
     return True
 
 
-def inspect(root, rev=None):
+def inspect(root, rev=None, managed=False):
     config, candidates, counts, errors = {}, {}, {}, []
     detected = False
     for name, text in sources(root, rev):
@@ -125,6 +125,8 @@ def inspect(root, rev=None):
         detected = detected or bool(GA.search(text))
         if "http" in text or "referrer=" in text:
             candidates[name] = text
+    if managed and not config.get("minimum"):
+        return ["Missing managed campaign inventory: " + CONFIG]
     if not detected and not config:
         print("[UTM] No GA4 integration detected", file=sys.stderr)
         return []
@@ -186,10 +188,17 @@ def install_web(root):
     allowed = [root / ".githooks", root / ".git/hooks"]
     if hook.parent not in allowed or (root / "scripts").is_symlink():
         raise ValueError("Review custom hooks or linked paths")
-    for target, content in [(root / SCRIPT, Path(__file__).read_text(encoding="utf8")), (hook, HOOK)]:
+    targets = [(root / SCRIPT, Path(__file__).read_text(encoding="utf8"))]
+    # A trusted template hook uses the installed checker outside the clone.
+    # Never replace it with a command that executes a checkout's Python code.
+    trusted = (hook.is_file() and not hook.is_symlink() and
+               hook.read_text(encoding="utf8").startswith("#!/bin/sh\n# Sunny UTM trusted pre-push\n"))
+    if not trusted:
+        targets.append((hook, HOOK))
+    for target, content in targets:
         if target.is_symlink() or (target.exists() and target.read_text(encoding="utf8") != content):
             raise ValueError("Preserve existing checker or hook and integrate manually")
-    for target, content in [(root / SCRIPT, Path(__file__).read_text(encoding="utf8")), (hook, HOOK)]:
+    for target, content in targets:
         if not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("x", encoding="utf8", newline="\n") as output:
@@ -203,8 +212,10 @@ def main():
     modes.add_argument("--install-web", type=Path)
     modes.add_argument("--pre-push", action="store_true")
     modes.add_argument("--root", type=Path)
+    parser.add_argument("--managed", action="store_true")
     args = parser.parse_args()
-    root = (args.install_web or args.root or Path(__file__).parent.parent).resolve()
+    root = (Path.cwd() if args.pre_push else
+            args.install_web or args.root or Path(__file__).parent.parent).resolve()
     if EXCLUDE.search(str(root)) or EXCLUDE.search(str(args.install_web or args.root or "")):
         raise ValueError("Excluded project")
     if args.install_web:
@@ -220,7 +231,7 @@ def main():
             if int(rev, 16) and rev not in revisions:
                 revisions.append(rev)
     for rev in revisions:
-        errors = inspect(root, rev)
+        errors = inspect(root, rev, args.managed or (rev and (root / CONFIG).is_file()))
         if errors:
             for error in errors[:30]:
                 print("[UTM]", error, file=sys.stderr)
