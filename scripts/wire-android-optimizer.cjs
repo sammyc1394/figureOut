@@ -32,12 +32,13 @@ function withSunnyArchive(mod) {
   const script = [
     'set -e',
     'if [ "$ACTION" = install ] || { [ "$PLATFORM_NAME" = iphoneos ] && [ "$CONFIGURATION" = Release ]; }; then',
+    '  if [ -z "$EAS_BUILD_ID$GITHUB_RUN_ID" ]; then python3 -I -B "$SRCROOT/../scripts/verify_utm.py"; fi',
     '  python3 -B "$SRCROOT/../scripts/verify-apple-sdk.py" runner',
     'fi', '',
   ].join('\\n');
   project.addBuildPhase([], 'PBXShellScriptBuildPhase', title, id, {
     shellPath: '/bin/sh', shellScript: script,
-    inputPaths: ['"$(SRCROOT)/../scripts/verify-apple-sdk.py"', '"$(SRCROOT)/../scripts/release_flow.py"'],
+    inputPaths: ['"$(SRCROOT)/../scripts/verify-apple-sdk.py"', '"$(SRCROOT)/../scripts/release_flow.py"', '"$(SRCROOT)/../scripts/verify_utm.py"'],
   });
   const ref = target.buildPhases.pop();
   objects.PBXShellScriptBuildPhase[ref.value].alwaysOutOfDate = 1;
@@ -91,6 +92,7 @@ function wire(root, preview = false) {
   const native = ['android/app/build.gradle','android/app/build.gradle.kts'].filter(exists);
   if (native.length > 1 || (!expo && !native.length)) throw Error('Missing or ambiguous Android app module');
   copy('release_flow.py');
+  copy('verify_utm.py');
   copy('android-optimizer.gradle');
   if (expo) {
     const dynamic = ['app.config.js','app.config.ts'].find(f => exists(f) && /\bplugins\s*:\s*\[/.test(read(f)));

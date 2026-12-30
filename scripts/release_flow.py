@@ -261,6 +261,7 @@ def cloud_stage(stage):
     start = state / ("runner-" + key + ".json")
     if stage in ("runner", "eas-runner"):
         if not start.exists():
+            campaign_check()
             put(start, dict(start=time.time()))
     elif stage in ("artifact", "eas-ipa") and start.exists():
         elapsed = round(time.time() - load(start)["start"], 1)
@@ -1309,6 +1310,14 @@ def compare_run(before, entry):
     return report
 
 
+def campaign_check(qa=False):
+    result = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "scripts/verify_utm.py")])
+    if qa and result.returncode == 1:
+        return ["UTM campaign link findings (see UTM log)"]
+    require(result.returncode == 0, "UTM campaign check failed or unavailable")
+    return []
+
+
 def android(state, args):
     profile = token(args.profile)
     active = state / ("active-" + profile + ".json")
@@ -1321,6 +1330,9 @@ def android(state, args):
         review = android_warnings(previous, profile=profile)
         # Other tasks such as Gradle lint may also depend on preBuild.
         inspection = re.fullmatch(r"gradle-(?:lint|test|check)\w*", profile, re.I)
+        if not inspection:
+            for warning in campaign_check(profile.startswith("gradle-qa-apk-")):
+                review["findings"][warning] = 1
         if not inspection and not profile.startswith("gradle-qa-apk-"):
             require(not review["splashErrors"], "Android splash preflight failed; inspect Splash findings")
             require(not review["launcherErrors"], "Android launcher preflight failed; inspect Launcher findings")
@@ -1469,6 +1481,8 @@ def main():
     commands.add_parser("status")
     commands.add_parser("workflow")
     args = p.parse_args()
+    if args.action in ("precheck", "reserve", "eas", "workflow", "upload", "check-upload"):
+        campaign_check()
     if args.action in ("android-icons", "android-splash"):
         inspect = splash_findings if args.action == "android-splash" else launcher_findings
         errors, notes = inspect(ROOT / "android")

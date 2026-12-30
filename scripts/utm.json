@@ -1,0 +1,6 @@
+{
+  "minimum": {
+    "lib/src/routes/sunny_games_screen.dart": 3,
+    "lib/src/routes/settings_screen.dart": 1
+  }
+}
